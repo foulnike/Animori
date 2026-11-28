@@ -55,7 +55,7 @@ Issues публичны: если обращение касается ваших
 | :--- | :--- | :--- |
 | AniList (`graphql.anilist.co`, `s4.anilist.co`, вход на `anilist.co`) | каталог, расписание; вход в аккаунт по вашему желанию | при входе — ваш токен. Программа только читает список и ничего не меняет в аккаунте |
 | Shikimori (`shikimori.io`, `shikimori.rip`) | русские названия и описания; перенос списка | при переносе — введённый вами ник |
-| Kodik, Anilibria и их сети доставки (`kodik-api.com`, `kodikplayer.com`, `*.kodik-cdn.com`, `*.solodcdn.com`, `i.kodikres.com`, `anilibria.top`) | поиск и воспроизведение видео | номер тайтла, который вы открыли |
+| Kodik, Anilibria и их сети доставки (`kodik-api.com`, `kodikplayer.com`, `*.kodik-cdn.com`, `*.solodcdn.com`, `i.kodikres.com`, `anilibria.top`, `cache.libria.fun`) | поиск и воспроизведение видео | номер тайтла, который вы открыли |
 | AnimeThemes (`api.animethemes.moe`, `*.animethemes.moe`) | опенинги и эндинги; функция доступна в настольном интерфейсе | номер тайтла |
 | YouTube, Dailymotion | трейлер, если вы его открыли; не на ТВ | — |
 | Яндекс Диск (`cloud-api.yandex.net`, `*.disk.yandex.*`, `*.dst.yandex.*`) | сохранение и загрузка копии списка по вашей команде | ваш токен и файл копии списка |
@@ -192,7 +192,7 @@ only the application's own requests do, while images and video load directly.
 | :--- | :--- | :--- |
 | AniList (`graphql.anilist.co`, `s4.anilist.co`, sign-in at `anilist.co`) | catalog, schedule; sign-in if you choose to | after sign-in, your token. The application only reads your list and never changes your account |
 | Shikimori (`shikimori.io`, `shikimori.rip`) | Russian titles and descriptions; list import | during import, the nickname you enter |
-| Kodik, Anilibria and their delivery networks (`kodik-api.com`, `kodikplayer.com`, `*.kodik-cdn.com`, `*.solodcdn.com`, `i.kodikres.com`, `anilibria.top`) | finding and playing video | the ID of the title you opened |
+| Kodik, Anilibria and their delivery networks (`kodik-api.com`, `kodikplayer.com`, `*.kodik-cdn.com`, `*.solodcdn.com`, `i.kodikres.com`, `anilibria.top`, `cache.libria.fun`) | finding and playing video | the ID of the title you opened |
 | AnimeThemes (`api.animethemes.moe`, `*.animethemes.moe`) | openings and endings; available in the desktop interface | the title ID |
 | YouTube, Dailymotion | a trailer, if you open one; not on TV | — |
 | Yandex Disk (`cloud-api.yandex.net`, `*.disk.yandex.*`, `*.dst.yandex.*`) | saving and loading a copy of your list on your command | your token and the list file |

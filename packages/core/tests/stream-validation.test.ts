@@ -20,6 +20,19 @@ describe('validateStreamUrl', () => {
     expect(validateStreamUrl('https://cache.anilibria.top/videos/720.m3u8').valid).toBe(true)
   })
 
+  it('accepts the AniLiberty HLS CDN over HTTPS', () => {
+    expect(validateStreamUrl('https://cache.libria.fun/videos/media/ts/123/1/720/index.m3u8')).toEqual({
+      valid: true,
+    })
+  })
+
+  it.each(['http://cache.libria.fun', 'https://other.libria.fun'])(
+    'rejects %s for AniLiberty streams',
+    (origin) => {
+      expect(validateStreamUrl(`${origin}/stream.m3u8`).valid).toBe(false)
+    },
+  )
+
   it('accepts animethemes subdomain', () => {
     expect(validateStreamUrl('https://v.animethemes.moe/Anime-OP1.webm').valid).toBe(true)
   })

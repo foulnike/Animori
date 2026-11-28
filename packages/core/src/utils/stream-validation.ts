@@ -11,6 +11,7 @@ const ALLOWED_STREAM_HOSTS: ReadonlyArray<string> = [
   'https://*.solodcdn.com/*',
   'https://anilibria.top/*',
   'https://*.anilibria.top/*',
+  'https://cache.libria.fun/*',
   'https://*.animethemes.moe/*',
 ]
 
