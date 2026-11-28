@@ -41,6 +41,8 @@
 Почта: foulnike@protonmail.com — вопросы, предложения, обращения.
 Также ошибки и пожелания можно оставить в [Issues](https://github.com/foulnike/Animori/issues).
 
+Присоединяйтесь к обсуждению AniMori в [Discussions](https://github.com/foulnike/Animori/discussions).
+
 ---
 
 > [!WARNING]
