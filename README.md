@@ -38,10 +38,7 @@
 
 ## Связь с разработчиком
 
-Почта: foulnike@protonmail.com — вопросы, предложения, обращения.
-Также ошибки и пожелания можно оставить в [Issues](https://github.com/foulnike/Animori/issues).
-
-Присоединяйтесь к обсуждению AniMori в [Discussions](https://github.com/foulnike/Animori/discussions).
+Вопросы по работе AniMori и предложения по улучшению можно обсудить в [Discussions](https://github.com/foulnike/Animori/discussions). Об ошибках сообщайте в [Issues](https://github.com/foulnike/Animori/issues), а для личных обращений пишите на [foulnike@protonmail.com](mailto:foulnike@protonmail.com).
 
 ---
 
