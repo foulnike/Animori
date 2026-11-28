@@ -1,6 +1,6 @@
 // Обновление на телефоне. Своего апдейтера у Tauri на Android нет: плагин только для десктопа, поэтому версию сверяем сами, а установку отдаём системе.
 
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { Bridge } from '@/bridge'
 import { Logger } from '@/utils/logger'
@@ -18,9 +18,6 @@ const SUFFIX: Record<string, string> = {
   'arm64-v8a': 'arm64',
 }
 
-/** Потолок длины: окно показывает кратко, полный список — в CHANGELOG. */
-const NOTES_LIMIT = 600
-
 export interface UpdateOffer {
   version: string
   notes: string
@@ -30,9 +27,45 @@ export interface UpdateOffer {
 /** Что показала проверка. Пусто — обновлять нечего или спросить не удалось. */
 export const updateOffer = ref<UpdateOffer | null>(null)
 
+export const updateNoteLines = computed(() =>
+  (updateOffer.value?.notes ?? '').split(/\r?\n/).map((line) => {
+    const heading = /^#{1,6}[ \t]+(.+)$/.exec(line)
+    return { heading: heading !== null, text: heading?.[1] ?? line.replace(/^[-*][ \t]+/, '• ') }
+  }),
+)
+
 /** Открыто ли окно обновления. Открыть его могут и рельс, и настройки, поэтому
  * состояние общее, а окно стоит в корне приложения рядом с карточкой персоны. */
 export const updateOpen = ref(false)
+
+const DOWNLOAD_EVENT = 'animori:update-download'
+type DownloadState = 'idle' | 'downloading' | 'failed'
+type UpdateBridge = {
+  abi?: () => string
+  install?: (url: string) => boolean
+  downloadState?: () => string
+}
+
+export const updateDownload = ref<DownloadState>('idle')
+
+function nativeUpdate(): UpdateBridge | undefined {
+  return (window as unknown as { AnimoriUpdate?: UpdateBridge }).AnimoriUpdate
+}
+
+function syncDownload(): void {
+  const state = nativeUpdate()?.downloadState?.()
+  updateDownload.value = state === 'downloading' || state === 'failed' ? state : 'idle'
+}
+
+export function watchUpdateDownload(): () => void {
+  window.addEventListener(DOWNLOAD_EVENT, syncDownload)
+  window.addEventListener('focus', syncDownload)
+  syncDownload()
+  return () => {
+    window.removeEventListener(DOWNLOAD_EVENT, syncDownload)
+    window.removeEventListener('focus', syncDownload)
+  }
+}
 
 /** Номер версии числами: '3.0.10' больше '3.0.9', чего строковое сравнение не даёт. */
 function numbers(version: string): number[] {
@@ -53,8 +86,7 @@ export function newer(found: string, have: string): boolean {
 
 /** Разрядность по устройству; вне Android моста нет. */
 function deviceAbi(): string {
-  const bridge = (window as unknown as { AnimoriUpdate?: { abi?: () => string } }).AnimoriUpdate
-  return bridge?.abi?.() ?? 'armeabi-v7a'
+  return nativeUpdate()?.abi?.() ?? 'armeabi-v7a'
 }
 
 /**
@@ -109,10 +141,9 @@ export async function checkUpdate(): Promise<UpdateOffer | null> {
     const url = pickAsset(release.assets, version)
     if (!url) return null
 
-    const notes = (release.body ?? '').trim()
     return {
       version,
-      notes: notes.length > NOTES_LIMIT ? `${notes.slice(0, NOTES_LIMIT).trimEnd()}…` : notes,
+      notes: (release.body ?? '').trim(),
       url,
     }
   }
@@ -132,7 +163,8 @@ export async function startUpdateCheck(): Promise<void> {
 /** Отдаёт файл системе. false — человек ушёл в настройки за правом установки,
  *  и скачивания не было: это не отказ, а ожидаемый первый шаг. */
 export function installUpdate(url: string): boolean {
-  const bridge = (window as unknown as { AnimoriUpdate?: { install?: (u: string) => boolean } })
-    .AnimoriUpdate
-  return bridge?.install?.(url) ?? false
+  if (updateDownload.value === 'downloading') return true
+  const started = nativeUpdate()?.install?.(url) ?? false
+  syncDownload()
+  return started
 }

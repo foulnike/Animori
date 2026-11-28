@@ -34,7 +34,7 @@ import {
   submitToken,
   type LoginStart,
 } from '../auth/session'
-import { checkUpdate, installUpdate, updateOffer } from '../update'
+import { checkUpdate, updateOffer, updateOpen } from '../update'
 import { pickTextFile } from '../load-file'
 import { saveXmlFile } from '../save-file'
 import BrandMark from '../components/BrandMark.vue'
@@ -343,17 +343,6 @@ async function onUpCheck(): Promise<void> {
     upBusy.value = false
     // Кнопка гасла disabled, и пульт стоял на крестике: возвращаем его к ответу, который теперь читается строкой ниже.
     restoreFocus(from, () => upBtn.value)
-  }
-}
-
-/** Отдаёт файл системе. false — прав на установку из неизвестных источников ещё нет:
- *  это ожидаемый первый шаг, а не отказ. */
-function onUpInstall(): void {
-  const offer = updateOffer.value
-  if (offer === null) return
-
-  if (!installUpdate(offer.url)) {
-    upNote.value = 'Система попросит разрешить установку — разрешите и нажмите кнопку ещё раз.'
   }
 }
 
@@ -1159,15 +1148,13 @@ onMounted(() => {
           </li>
         </ul>
 
-        <!-- Проверка обновления кнопкой прямо в панели, а не отдельным окном: окно поверх окна
-     на пульте негде развернуть. Одна кнопка ведёт и проверку, и установку — по состоянию. -->
         <button
           ref="upBtn"
           class="am-btn am-btn--soft am-up"
           :class="{ 'am-up--new': updateOffer !== null }"
           type="button"
           :disabled="upBusy"
-          @click="updateOffer !== null ? onUpInstall() : onUpCheck()"
+          @click="updateOffer ? (updateOpen = true) : onUpCheck()"
         >
           {{
             upBusy

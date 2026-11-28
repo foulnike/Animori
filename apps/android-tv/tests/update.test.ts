@@ -4,6 +4,7 @@
 // Мост подменён заглушкой ядра, окно — настоящее: `deviceAbi` читает разрядность из
 // `window.AnimoriUpdate`, и без окна проверить выбор между armv7 и arm64 нечем.
 
+import { createApp, h, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type MockBridgeHandle } from '@core-tests/bridge'
@@ -189,7 +190,7 @@ describe('отбор выпуска', () => {
     expect(offer?.version).toBe('3.2.0')
   })
 
-  it('заметки обрезаются до потолка, а короткие идут как есть', async () => {
+  it('сохраняет длинные и короткие заметки целиком', async () => {
     withAbi('arm64-v8a')
 
     const long = 'я'.repeat(900)
@@ -197,9 +198,8 @@ describe('отбор выпуска', () => {
       { tag_name: 'android-tv-v3.2.0', body: long, assets: [asset('AniMori_3.2.0_arm64.apk')] },
     ])
 
-    const cut = await update.checkUpdate()
-    expect(cut?.notes.length).toBeLessThanOrEqual(601)
-    expect(cut?.notes.endsWith('…')).toBe(true)
+    const complete = await update.checkUpdate()
+    expect(complete?.notes).toBe(long)
 
     bridge.setHttpResponse(RELEASES, {
       status: 200,
@@ -271,4 +271,104 @@ describe('передача файла системе', () => {
     expect(update.installUpdate('https://example.invalid/a.apk')).toBe(true)
     expect(given).toBe('https://example.invalid/a.apk')
   })
+
+  it('показывает загрузку при повторном открытии и разрешает повторить после ошибки', async () => {
+    const { default: UpdateBox } = await import('../src/app/components/UpdateBox.vue')
+    const open = ref(true)
+    let state = 'idle'
+    const install = vi.fn(() => {
+      state = 'downloading'
+      return true
+    })
+    ;(window as unknown as { AnimoriUpdate: unknown }).AnimoriUpdate = {
+      install,
+      downloadState: () => state,
+    }
+    update.updateOffer.value = {
+      version: '3.3.1',
+      notes: '### Добавлено\n- Онбординг.',
+      url: 'https://example.invalid/a.apk',
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () => h(UpdateBox, { open: open.value, onClose: () => (open.value = false) }),
+    })
+    app.mount(host)
+    const action = () => document.querySelector<HTMLButtonElement>('.am-modal__actions .am-up__go')!
+
+    try {
+      await nextTick()
+      expect(document.querySelector('.am-up__notes strong')?.textContent).toBe('Добавлено')
+      action().click()
+      await nextTick()
+      expect(action().getAttribute('aria-busy')).toBe('true')
+      expect(action().querySelector('.am-up__spinner')).not.toBeNull()
+      action().click()
+      expect(install).toHaveBeenCalledTimes(1)
+
+      document.querySelector<HTMLButtonElement>('.am-modal__actions .am-btn--ghost')!.click()
+      await nextTick()
+      expect(open.value).toBe(false)
+      open.value = true
+      await nextTick()
+      expect(action().getAttribute('aria-disabled')).toBe('true')
+
+      state = 'failed'
+      window.dispatchEvent(new Event('animori:update-download'))
+      await nextTick()
+      expect(action().querySelector('.am-up__spinner')).toBeNull()
+      expect(document.querySelector('.am-up__warn')?.textContent).toContain('Повторите попытку')
+      action().click()
+      expect(install).toHaveBeenCalledTimes(2)
+
+      state = 'idle'
+      window.dispatchEvent(new Event('animori:update-download'))
+      await nextTick()
+      expect(action().getAttribute('aria-busy')).toBeNull()
+      expect(document.querySelector('.am-up__warn')).toBeNull()
+    } finally {
+      app.unmount()
+      host.remove()
+    }
+  })
+})
+
+it('прокручивает список изменений с пульта и возвращает фокус к установке', async () => {
+  const { default: UpdateBox } = await import('../src/app/components/UpdateBox.vue')
+  update.updateOffer.value = {
+    version: '3.3.1',
+    notes: 'Изменение\n'.repeat(80),
+    url: 'https://example.invalid/a.apk',
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({ render: () => h(UpdateBox, { open: true }) })
+  app.mount(host)
+
+  try {
+    await nextTick()
+    const body = document.querySelector<HTMLElement>('#am-tv-update-notes')!
+    Object.defineProperties(body, { clientHeight: { value: 150 }, scrollHeight: { value: 500 } })
+    body.dispatchEvent(new Event('scroll'))
+    await nextTick()
+
+    const install = document.querySelector<HTMLButtonElement>('.am-modal__actions .am-up__go')!
+    const down = document.querySelector<HTMLButtonElement>('[aria-label="Прокрутить вниз"]')!
+    const key = (control: HTMLElement, name: string) =>
+      control.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+    install.focus()
+    key(install, 'ArrowUp')
+    expect(document.activeElement).toBe(down)
+
+    key(down, 'ArrowDown')
+    expect(body.scrollTop).toBeGreaterThan(0)
+    expect(document.activeElement).toBe(down)
+
+    key(down, 'ArrowRight')
+    expect(document.activeElement).toBe(install)
+  } finally {
+    app.unmount()
+    host.remove()
+  }
 })

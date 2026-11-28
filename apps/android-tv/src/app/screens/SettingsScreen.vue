@@ -17,7 +17,7 @@ import { clearHidden } from '@/core/recs'
 import { copyAdultTagRules, saveSetting, settings } from '@/core/settings'
 
 import { APPEARANCES, appearance, setAppearance, setVisualTheme, visualTheme } from '../appearance'
-import { checkUpdate, installUpdate, updateOffer } from '../update'
+import { checkUpdate, updateOffer, updateOpen } from '../update'
 import CloudBox from '../components/CloudBox.vue'
 import { currentRoute } from '../router'
 import CreditsBox from '../components/CreditsBox.vue'
@@ -133,17 +133,6 @@ async function onUpCheck(): Promise<void> {
     upBusy.value = false
     // Кнопка гасла disabled, и пульт стоял на крестике: возвращаем его к ответу, который теперь читается строкой ниже.
     restoreFocus(from, () => upBtn.value)
-  }
-}
-
-/** Отдаёт файл системе. false — прав на установку из неизвестных источников ещё нет:
- *  это ожидаемый первый шаг, а не отказ. */
-function onUpInstall(): void {
-  const offer = updateOffer.value
-  if (offer === null) return
-
-  if (!installUpdate(offer.url)) {
-    upNote.value = 'Система попросит разрешить установку — разрешите и нажмите кнопку ещё раз.'
   }
 }
 
@@ -715,7 +704,7 @@ onMounted(() => {
             :class="{ 'am-btn--soft': updateOffer !== null }"
             type="button"
             :disabled="upBusy"
-            @click="updateOffer !== null ? onUpInstall() : onUpCheck()"
+            @click="updateOffer ? (updateOpen = true) : onUpCheck()"
           >
             {{
               upBusy

@@ -28,4 +28,5 @@ export function startInsets(): void {
   window.addEventListener('resize', syncInsets)
   window.addEventListener('orientationchange', syncInsets)
   window.addEventListener('focus', syncInsets)
+  window.addEventListener('animori:insets', syncInsets)
 }

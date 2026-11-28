@@ -12,9 +12,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import java.io.File
+import java.io.IOException
 import java.net.URL
+import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : TauriActivity() {
+  private enum class DownloadState { IDLE, DOWNLOADING, FAILED }
+
+  private val updateDownload = AtomicReference(DownloadState.IDLE)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -59,6 +65,9 @@ class MainActivity : TauriActivity() {
         @JavascriptInterface
         fun abi(): String = Build.SUPPORTED_ABIS.firstOrNull() ?: "armeabi-v7a"
 
+        @JavascriptInterface
+        fun downloadState(): String = updateDownload.get().name.lowercase()
+
         /** false — ушли в настройки за правом установки, скачивания не было. */
         @JavascriptInterface
         fun install(url: String): Boolean {
@@ -66,7 +75,8 @@ class MainActivity : TauriActivity() {
             openInstallSetting()
             return false
           }
-          fetchAndInstall(url)
+          if (!url.startsWith("https://")) return false
+          fetchAndInstall(url, webView)
           return true
         }
       },
@@ -96,18 +106,23 @@ class MainActivity : TauriActivity() {
 
   /** Качает APK в свой кэш и отдаёт его системе. Целостность проверит сама
    * система: файл, подписанный чужим ключом, установка не примет вовсе. */
-  private fun fetchAndInstall(url: String) {
+  private fun fetchAndInstall(url: String, webView: WebView) {
+    if (updateDownload.getAndSet(DownloadState.DOWNLOADING) == DownloadState.DOWNLOADING) return
+
     val thread = Thread {
-      try {
+      val result = try {
         val file = File(cacheDir, "update.apk")
         if (file.exists()) file.delete()
 
-        URL(url).openStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+        val connection = URL(url).openConnection().apply {
+          connectTimeout = 15_000
+          readTimeout = 30_000
+        }
+        connection.getInputStream().use { input -> file.outputStream().use { input.copyTo(it) } }
 
         // Пустой или крошечный файл — не APK, а ответ с ошибкой.
         if (file.length() < 100_000) {
-          Log.e("AniMori", "обновление не скачалось: ${file.length()} байт")
-          return@Thread
+          throw IOException("обновление не скачалось: ${file.length()} байт")
         }
 
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
@@ -116,8 +131,14 @@ class MainActivity : TauriActivity() {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(intent)
+        DownloadState.IDLE
       } catch (ex: Exception) {
         Log.e("AniMori", "обновление не поставилось: ${ex.message}")
+        DownloadState.FAILED
+      }
+      updateDownload.set(result)
+      webView.post {
+        webView.evaluateJavascript("window.dispatchEvent(new Event('animori:update-download'))", null)
       }
     }
     thread.start()
