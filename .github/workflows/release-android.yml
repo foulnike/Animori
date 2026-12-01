@@ -103,7 +103,7 @@ jobs:
       # Java 17: его требует Android Gradle Plugin 8.x. Более новый не нужен,
       # а более старый Gradle 8.14 не примет вовсе.
       - name: Java
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           java-version: 17
           distribution: temurin
