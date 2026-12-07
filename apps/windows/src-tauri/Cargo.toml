@@ -62,7 +62,7 @@ strip = "symbols"
 # Версии не на глаз: их уже тянет wry (см. Cargo.lock); cfg(windows) обязателен — крейтов нет под другими ОС.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_System_Com",
   "Win32_System_WinRT",
