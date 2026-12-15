@@ -1,14 +1,14 @@
 // Плитка выдачи каталога: сборка строки для MediaTile в одном месте.
 // Появилась со страницей студии (3.10): поиск и она собирали одно и то же дважды.
 
-import type { MediaBrief } from '@/api/anilist-media'
+import type { MediaBrief, ServerEntry } from '@/api/anilist-media'
 import { regulatedByTags } from '@/core/adult'
 import { getEntry } from '@/core/collection'
 import { SOON_STATUS } from '@/core/media-looks'
 import { peekRussianName } from '@/core/media-title'
-import { peekPlayable, type PlayAsk, type PlayState } from '@/core/playable'
+import { peekPlayableMark, type PlayAsk, type PlayMark } from '@/core/playable'
 
-import { formatWord, partsShort, statusWord } from './labels'
+import { formatWord, partsShort } from './labels'
 
 /** Плитка выдачи. Всё готовится заранее: разметка ничего не считает. */
 export interface TileRow {
@@ -18,27 +18,23 @@ export interface TileRow {
   cover: string | null
   color: string | null
   score: string | null
-  mark: string | null
+  listStatus: string | null
   own: string | null
   repeat: number
   note: string | null
   done: number
+  ongoing: boolean
   soon: boolean
-  /** Есть ли тайтл у источников видео. null — ещё не спрашивали. */
-  play: PlayState | null
+  /** Состояние проверки доступности для значка на постере. */
+  play: PlayMark | null
   adult: boolean
   /** Регулируемое по тегам: синяя плашка; у взрослого её нет, там уже красная. */
   regulated: boolean
 }
 
 /** Оценка сервера для угла постера: у AniList она в сотнях. */
-function scoreText(brief: MediaBrief): string | null {
-  return brief.averageScore === null ? null : `${brief.averageScore}%`
-}
-
-/** Сколько всего частей у тайтла: теперь это всегда серии. */
-function partsCount(brief: MediaBrief): number | null {
-  return brief.episodes
+export function tileScore(averageScore: number | null): string | null {
+  return averageScore === null ? null : `${averageScore}%`
 }
 
 /** Короткая подпись под названием: вид и год. Счёт частей ушёл на постер. */
@@ -57,44 +53,35 @@ function notOut(brief: MediaBrief): boolean {
   return brief.status === SOON_STATUS
 }
 
-/** Своя закладка: сначала местный список, потом ответ сервера — свой список у нас есть и без входа. */
-function markText(brief: MediaBrief): string | null {
-  const mine = getEntry(brief.mediaId)
-  if (mine) return statusWord(mine.status)
-
-  return statusWord(brief.ownEntry?.status ?? null)
-}
-
-/** Свой счёт частей по той же лестнице: память, ответ сервера, ноль. */
-function ownSeen(brief: MediaBrief): number {
-  const mine = getEntry(brief.mediaId)
-  if (mine) return mine.progress
-
-  return brief.ownEntry?.progress ?? 0
-}
-
 /** Счёт на постере: свой прогресс, иначе размер тайтла; у анонса молчит — «0 эп.» не то же, что «12 эп.». */
-function ownText(brief: MediaBrief): string | null {
-  const parts = partsCount(brief)
-  const seen = ownSeen(brief)
+function ownText(parts: number | null, seen: number, soon: boolean): string | null {
   const short = partsShort()
 
   if (seen > 0) return parts === null ? `${seen} ${short}` : `${seen} / ${parts} ${short}`
-  if (notOut(brief)) return null
+  if (soon) return null
   return parts === null ? null : `${parts} ${short}`
 }
 
 /** Доля пройденного для полосы под постером. */
-function donePart(brief: MediaBrief): number {
-  const mine = getEntry(brief.mediaId)
-  const status = mine ? mine.status : (brief.ownEntry?.status ?? null)
+function donePart(parts: number | null, seen: number, status: string | null): number {
   if (status === 'COMPLETED') return 1
-
-  const parts = partsCount(brief)
-  const seen = ownSeen(brief)
   if (parts === null || parts <= 0 || seen <= 0) return 0
 
   return Math.min(1, seen / parts)
+}
+
+export function tileProgress(
+  entry: Pick<ServerEntry, 'status' | 'progress'> | null | undefined,
+  parts: number | null,
+  soon: boolean,
+): Pick<TileRow, 'listStatus' | 'own' | 'done'> {
+  const status = entry?.status ?? null
+  const seen = entry?.progress ?? 0
+  return {
+    listStatus: status,
+    own: ownText(parts, seen, soon),
+    done: donePart(parts, seen, status),
+  }
 }
 
 /** Название для плитки: русское, латиница, английское, номер. */
@@ -119,6 +106,7 @@ export function toPlayAsk(brief: MediaBrief): PlayAsk {
 /** Выписка сервера в плитку показа. */
 export function toTileRow(brief: MediaBrief): TileRow {
   const mine = getEntry(brief.mediaId)
+  const soon = notOut(brief)
 
   return {
     mediaId: brief.mediaId,
@@ -126,15 +114,14 @@ export function toTileRow(brief: MediaBrief): TileRow {
     facts: briefFacts(brief),
     cover: brief.cover,
     color: brief.color,
-    score: scoreText(brief),
-    mark: markText(brief),
-    own: ownText(brief),
+    score: tileScore(brief.averageScore),
+    ...tileProgress(mine ?? brief.ownEntry, brief.episodes, soon),
     repeat: mine?.repeat ?? 0,
     note: mine?.notes ?? null,
-    done: donePart(brief),
-    soon: notOut(brief),
+    ongoing: brief.status === 'RELEASING',
+    soon,
     // Спрашивается только память: сеть здесь задержала бы отрисовку полки целиком.
-    play: peekPlayable(brief.mediaId),
+    play: peekPlayableMark(brief.mediaId),
     adult: brief.isAdult,
     regulated: !brief.isAdult && regulatedByTags(brief.tags),
   }

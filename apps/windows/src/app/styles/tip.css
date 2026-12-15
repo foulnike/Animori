@@ -2,11 +2,12 @@
    Стиль здесь, а не в компоненте: узел живёт в body, и scoped-правила до него не достают. */
 
 .am-tip {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
   z-index: 60;
-  max-width: 280px;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 20px));
   padding: 7px 11px;
   font-size: 12px;
   font-weight: 500;
@@ -15,6 +16,7 @@
   text-align: center;
   /* Подпись бывает в две строки: перенос ставит вызывающий код. */
   white-space: pre-line;
+  overflow-wrap: anywhere;
   pointer-events: none;
   background: linear-gradient(165deg, var(--am-glass-2), var(--am-glass));
   border: 1px solid var(--am-line-soft);

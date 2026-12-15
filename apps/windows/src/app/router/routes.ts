@@ -3,6 +3,7 @@
 export const SCREEN_NAMES = [
   'home',
   'lists',
+  'tier-lists',
   'stats',
   'history',
   'search',
@@ -25,26 +26,25 @@ export const DEFAULT_ROUTE: Route = { name: 'home', params: {} }
 export type MenuItem = {
   name: ScreenName
   title: string
-  icon: string
 }
 
 // В меню нет карточек, студий, плеера и журнала — у них свои входы. История рядом со списками: список — планы, история — просмотренное. Подписи от имён раздельны: имя 'lists' в адресе и памяти отбора не меняется.
-export const MENU: ReadonlyArray<MenuItem> = [
-  { name: 'home', title: 'Главная', icon: '⌂' },
-  { name: 'lists', title: 'Моё', icon: '≡' },
-  // Статистика рядом со списками: она про то же, только числами. Знак не набирается: у ◔ и ◷ истории общая
-  // форма круга, в 18 px оба читались как «просто круг», а глифы местами отсутствуют в системных шрифтах.
-  { name: 'stats', title: 'Статистика', icon: 'stats' },
-  { name: 'history', title: 'История', icon: '◷' },
-  { name: 'search', title: 'Поиск', icon: '⌕' },
-  { name: 'settings', title: 'Настройки', icon: '⚙' },
-]
+export const MENU = [
+  { name: 'home', title: 'Главная' },
+  { name: 'lists', title: 'Моё' },
+  { name: 'tier-lists', title: 'Тир-листы' },
+  { name: 'stats', title: 'Статистика' },
+  { name: 'history', title: 'История' },
+  { name: 'search', title: 'Поиск' },
+  { name: 'settings', title: 'Настройки' },
+] as const satisfies readonly MenuItem[]
 
 /** Глубина экрана: по ней смена получает направление (navDirection). Вкладки вровень, карточка глубже,
  * студия и плеер глубже карточки; журнал глубже вкладок — вход из настроек это шаг внутрь. */
 export const SCREEN_DEPTH: Record<ScreenName, number> = {
   home: 0,
   lists: 0,
+  'tier-lists': 0,
   stats: 0,
   history: 0,
   search: 0,
@@ -58,6 +58,7 @@ export const SCREEN_DEPTH: Record<ScreenName, number> = {
 export const SCREEN_TITLES: Record<ScreenName, string> = {
   home: 'Главная',
   lists: 'Моё',
+  'tier-lists': 'Тир-листы',
   stats: 'Статистика',
   history: 'История',
   search: 'Поиск',

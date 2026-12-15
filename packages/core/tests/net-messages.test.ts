@@ -63,7 +63,7 @@ describe('тексты отказов AniList человеческие', () => {
 
     expectHuman(message)
     // При лимите единственно уместный совет — подождать, и текст обязан это называть.
-    expect(message.toLowerCase()).toMatch(/подожд|повторите/)
+    expect(message.toLowerCase()).toMatch(/подожд|повторить/)
   })
 
   it('пятисотка называет код и не велит ждать', async () => {

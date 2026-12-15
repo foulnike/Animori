@@ -161,8 +161,8 @@ watch(card, (now) => {
   <section class="am-page">
     <div v-if="mediaId === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="question" /></span>
-      <span>Выберите аниме</span>
-      <span>Откройте карточку из списков или поиска.</span>
+      <span>Аниме не выбрано</span>
+      <span>Карточка открывается из списков или поиска.</span>
     </div>
 
     <template v-else>
@@ -411,7 +411,7 @@ watch(card, (now) => {
                       role="img"
                       :aria-label="playHint(franchisePlay(work))"
                     />
-                    <span class="am-face__role am-face__role--here">вы здесь</span>
+                    <span class="am-face__role am-face__role--here">Текущий</span>
                   </span>
                   <span class="am-face__name">{{ franchiseName(work) }}</span>
                 </div>

@@ -13,6 +13,12 @@ import {
 
 import { Logger } from '@/utils/logger'
 
+import PlayerUpscale from '../../../../../packages/player-upscale/src/PlayerUpscale.vue'
+import {
+  qualityLabel,
+  usePlayerQuality,
+} from '../../../../../packages/player-upscale/src/use-player-quality'
+
 import { pushBackStop } from '../back-stop'
 
 import EmptyMark from '../components/EmptyMark.vue'
@@ -44,10 +50,10 @@ import {
 import {
   finishSpot,
   flushWatchKeep,
-  forgetSpot,
   peekShare,
   peekSpot,
   rememberSpot,
+  restartSpot,
   splitSpot,
   spotKey,
   whenWatchReady,
@@ -102,6 +108,7 @@ const LINE = {
   again: 'M20 12a8 8 0 1 1-8-8',
   tick: 'M5 12.5l4.5 4.5L19 7.5',
   left: 'M15 5l-7 7 7 7',
+  playlist: 'M5 6h14M5 12h14M5 18h8',
   // Край списка: стрелка в упор к черте.
   first: 'M6.5 6h11M12 19V9M7.5 14l4.5-5 4.5 5',
   last: 'M6.5 18h11M12 5v10M7.5 10l4.5 5 4.5-5',
@@ -240,7 +247,7 @@ const {
   episodes,
   episode,
   stream,
-  qualities,
+  height,
   current,
   sourceLabel,
   hasNext,
@@ -253,6 +260,9 @@ const {
   renew,
   openCard,
 } = usePlayer(mediaId)
+
+const { qualityOptions, qualityNow, upscale, upscaleEngine, pickQuality, upscaleFailed } =
+  usePlayerQuality(height, stream, pickHeight)
 
 /** Связь с hls.js на весь срок жизни экрана: буферы тяжёлые. */
 let playback: Playback | null = null
@@ -290,8 +300,6 @@ let meant = false
 const voiceRow = computed<VoiceRow | null>(
   () => voices.value.find((v) => v.key === voiceKey.value) ?? null,
 )
-
-const voiceLabel = computed<string>(() => voiceRow.value?.label ?? '')
 
 /** Подзаголовок: источник, озвучка со счётом серий и серия одной строкой. */
 const subLine = computed<string>(() => {
@@ -402,6 +410,7 @@ function setRate(next: number): void {
 }
 
 function toggleMute(): void {
+  wake()
   muted.value = !muted.value
 
   // Снять глушение при нулевой громкости нечем: поднимаем на один шаг.
@@ -454,13 +463,14 @@ function openMenu(name: 'tune' | 'lists', event: Event): void {
  * были
  * недостижимы с пульта — шаг вверх от кнопки водил фокус по рядам панели, но не в список. */
 watch(menu, (now) => {
-  if (now === '') {
-    dropMenuStop?.()
-    dropMenuStop = null
+  dropMenuStop?.()
+  dropMenuStop = null
 
+  if (now === '') {
     const back = menuFrom
     menuFrom = null
     if (back !== null && back.isConnected) back.focus()
+    wake()
     return
   }
 
@@ -654,7 +664,7 @@ async function onStreamDead(text: string, kind: DeadKind): Promise<void> {
   trouble.value = text
 }
 
-/** «Сначала»: человек не согласен с меткой. Забываем её, чтобы не спорить. */
+/** «Сначала»: оставляем в памяти явный сброс точки продолжения. */
 function doRestart(): void {
   if (veil.value) return
 
@@ -664,7 +674,7 @@ function doRestart(): void {
     resumeTimer = 0
   }
 
-  if (spot !== '') forgetSpot(spot)
+  restartSpot(spot)
 
   const el = videoEl.value
   if (el === null) return
@@ -779,6 +789,12 @@ function onStageMove(event: PointerEvent): void {
 function onStageTap(event: MouseEvent): void {
   if (veil.value) return
 
+  if (menu.value !== '') {
+    menu.value = ''
+    wake()
+    return
+  }
+
   const wasCalm = calm.value
   if (wasCalm) wake()
 
@@ -792,7 +808,7 @@ function onStageTap(event: MouseEvent): void {
   tapTimer = window.setTimeout(() => {
     tapTimer = 0
     // Первый тап, когда панель была спрятана, только её и вернул.
-    if (wasCalm) return
+    if (wasCalm || menu.value !== '') return
 
     doToggle()
   }, DOUBLE_TAP_WINDOW_MS)
@@ -904,7 +920,7 @@ function doPrev(): void {
 /** Выбор закрывает своё меню сам: меню, которое надо гасить, раздражает. */
 function takeHeight(height: number): void {
   menu.value = ''
-  pickHeight(height)
+  pickQuality(height)
 }
 
 function takeRate(next: number): void {
@@ -1071,12 +1087,6 @@ const leftKeys = computed<Key[]>(() => [
   },
   { tip: 'Следующая серия', sign: SIGN.next, off: !hasNext.value, run: nextEpisode },
 ])
-
-/** Подпись сросшейся кнопки: озвучка и серия вместе, чтобы ящик читался одним делом. */
-const pickNow = computed<string>(() => {
-  const voice = voiceLabel.value === '' ? 'Озвучка' : voiceLabel.value
-  return `${voice} · ${episode.value || '—'}`
-})
 
 /** Кормит мост прямоугольником кадра. Зовётся при открытии, при смене раскладки и перед уводом:
  * кадр мог сменить место. */
@@ -1404,7 +1414,7 @@ onBeforeUnmount(() => {
   <section class="am-page">
     <div v-if="mediaId === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="question" /></span>
-      <span>Выберите аниме</span>
+      <span>Аниме не выбрано</span>
       <button class="am-btn am-btn--soft" type="button" @click="navigate('search')">
         Открыть каталог
       </button>
@@ -1429,7 +1439,12 @@ onBeforeUnmount(() => {
       >
         <div class="am-play__main">
           <div class="am-play__head" data-zone="head">
-            <button class="am-play__back" type="button" @click="doExit">
+            <button
+              class="am-play__back"
+              type="button"
+              aria-label="Вернуться к карточке"
+              @click="doExit"
+            >
               <Icon :line="LINE.left" />
               <span class="am-play__back-word">Карточка</span>
             </button>
@@ -1437,6 +1452,27 @@ onBeforeUnmount(() => {
             <div class="am-play__title">
               <h2 class="am-play__name">{{ mainTitle }}</h2>
               <p v-if="subLine" class="am-play__sub">{{ subLine }}</p>
+            </div>
+
+            <div v-if="lite && !veil" class="am-play__devices">
+              <button
+                class="am-play__key"
+                type="button"
+                :aria-label="muted ? 'Включить звук' : 'Заглушить'"
+                @click="toggleMute"
+              >
+                <Icon :d="SIGN.sound" :line="muted ? LINE.cross : LINE.waves" />
+              </button>
+              <button
+                v-for="key in rightKeys"
+                :key="key.tip"
+                class="am-play__key"
+                type="button"
+                :aria-label="key.tip"
+                @click="key.run()"
+              >
+                <Icon :line="key.line" />
+              </button>
             </div>
           </div>
 
@@ -1448,11 +1484,20 @@ onBeforeUnmount(() => {
               playsinline
               preload="metadata"
             ></video>
+            <PlayerUpscale
+              v-if="upscale && upscaleEngine && videoEl && !veil && !pipOn"
+              :key="`${upscaleEngine}-${upscale}`"
+              :video="videoEl"
+              :limit="upscale"
+              :engine="upscaleEngine"
+              @failed="upscaleFailed"
+            />
 
             <button
               v-if="!veil"
               class="am-play__tap"
               type="button"
+              data-tap-feedback="off"
               :aria-label="calm ? 'Показать управление' : playing ? 'Пауза' : 'Смотреть'"
               @click="onStageTap($event)"
             ></button>
@@ -1526,12 +1571,15 @@ onBeforeUnmount(() => {
               class="am-play__deck"
               data-zone="bar"
               @focusin="onDeckFocus"
-              @pointerenter="deckHot = true"
+              @pointerenter="deckHot = $event.pointerType === 'mouse'"
               @pointerleave="deckHot = false"
             >
               <!-- Полоса времени своей строкой во всю ширину: в общем ряду она сжималась до обрубка между кнопками.
      Своя зона обхода: ряд кнопок стоит под ней, и в одной зоне с полосой до него было не дойти (player-input.ts). -->
               <div class="am-play__seek" data-zone="seek">
+                <span v-if="lite" class="am-play__seek-time" aria-hidden="true">{{
+                  clockText(at)
+                }}</span>
                 <div
                   class="am-play__line"
                   tabindex="0"
@@ -1551,14 +1599,19 @@ onBeforeUnmount(() => {
                   <span class="am-play__buf" :style="{ width: shareReady + '%' }" />
                   <span class="am-play__fill" :style="{ width: shareAt + '%' }" />
                   <span class="am-play__knob" :style="{ left: shareAt + '%' }" />
+                  <span
+                    v-if="hoverShare >= 0 && total > 0"
+                    class="am-play__bubble"
+                    :style="{ left: hoverShare + '%' }"
+                    aria-hidden="true"
+                    >{{ hoverText }}</span
+                  >
                 </div>
-
                 <span
-                  v-if="hoverShare >= 0 && total > 0"
-                  class="am-play__bubble"
-                  :style="{ left: hoverShare + '%' }"
+                  v-if="lite"
+                  class="am-play__seek-time am-play__seek-time--total"
                   aria-hidden="true"
-                  >{{ hoverText }}</span
+                  >{{ clockText(total) }}</span
                 >
               </div>
 
@@ -1566,7 +1619,7 @@ onBeforeUnmount(() => {
                 <div class="am-play__clip">
                   <button
                     v-for="key in leftKeys"
-                    :key="key.tip"
+                    :key="key.main ? 'play' : key.tip"
                     class="am-play__key"
                     :class="{ 'am-play__key--main': key.main === true }"
                     type="button"
@@ -1579,7 +1632,7 @@ onBeforeUnmount(() => {
 
                   <!-- Ползунок раскрывается по наведению: постоянная полоса рядом с кнопкой звука занимала место молча.
      На пульте наведения нет, поэтому там ползунка нет вовсе: кадр играет на полную, а тише делает приставка. -->
-                  <div class="am-play__sound">
+                  <div v-if="!lite" class="am-play__sound">
                     <button
                       class="am-play__key"
                       type="button"
@@ -1590,7 +1643,6 @@ onBeforeUnmount(() => {
                     </button>
 
                     <div
-                      v-if="!lite"
                       class="am-play__vol"
                       tabindex="0"
                       role="slider"
@@ -1607,7 +1659,7 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
 
-                  <span class="am-play__clock">
+                  <span v-if="!lite" class="am-play__clock">
                     {{ clockText(at) }}
                     <span class="am-play__clock-all">/ {{ clockText(total) }}</span>
                   </span>
@@ -1616,7 +1668,7 @@ onBeforeUnmount(() => {
                 <div class="am-play__clip am-play__clip--end">
                   <!-- Скорость и качество под одной шестерёнкой: скоростью крутят часто, качеством — изредка, и две
                        отдельные кнопки жрали место в ряду. Списки внутри одного меню, разделённые заголовками. -->
-                  <div class="am-play__pick">
+                  <div class="am-play__pick am-play__pick--tune">
                     <!-- Скорость и качество под одной шестерёнкой и тоже двумя столбцами: как и списки рядом,
                        каждый столбец крутится сам, а не один под другим. -->
                     <Transition name="am-play-menu">
@@ -1641,23 +1693,24 @@ onBeforeUnmount(() => {
                             </div>
                           </div>
 
-                          <div v-if="qualities.length > 0" class="am-play__col">
+                          <div v-if="qualityOptions.length > 0" class="am-play__col">
                             <span class="am-play__col-h">Качество</span>
                             <div
-                              v-for="quality in qualities"
-                              :key="'q' + quality.height"
+                              v-for="quality in qualityOptions"
+                              :key="quality"
                               class="am-play__cell"
                             >
                               <button
                                 class="am-play__opt"
-                                :class="{ 'am-play__opt--on': quality.on }"
+                                :class="{ 'am-play__opt--on': quality === qualityNow }"
                                 type="button"
-                                @click="takeHeight(quality.height)"
+                                :aria-pressed="quality === qualityNow"
+                                @click="takeHeight(quality)"
                               >
                                 <span class="am-play__opt-tick">
-                                  <Icon v-if="quality.on" :line="LINE.tick" />
+                                  <Icon v-if="quality === qualityNow" :line="LINE.tick" />
                                 </span>
-                                <span class="am-play__word-cut">{{ quality.label }}</span>
+                                <span class="am-play__word-cut">{{ qualityLabel(quality) }}</span>
                               </button>
                             </div>
                           </div>
@@ -1667,7 +1720,7 @@ onBeforeUnmount(() => {
 
                     <button
                       class="am-play__key"
-                      :class="{ 'am-play__key--on': rate !== NORMAL_RATE }"
+                      :class="{ 'am-play__key--on': menu === 'tune' || rate !== NORMAL_RATE }"
                       type="button"
                       aria-label="Скорость и качество"
                       :aria-expanded="menu === 'tune'"
@@ -1752,28 +1805,31 @@ onBeforeUnmount(() => {
                     </Transition>
 
                     <button
-                      class="am-play__key am-play__key--word"
+                      class="am-play__key"
+                      :class="{ 'am-play__key--on': menu === 'lists' }"
                       type="button"
+                      aria-label="Озвучка и серии"
                       :aria-expanded="menu === 'lists'"
                       @click="openMenu('lists', $event)"
                     >
-                      <span class="am-play__cut">{{ pickNow }}</span>
+                      <Icon :line="LINE.playlist" />
                     </button>
                   </div>
 
-                  <!-- Правые кнопки горят, когда их умение включено: кадр ушёл в окошко, трансляция нашла приёмник или уже идёт. -->
-                  <button
-                    v-for="key in rightKeys"
-                    :key="key.tip"
-                    class="am-play__key"
-                    :class="{ 'am-play__key--on': key.on === true }"
-                    type="button"
-                    :aria-label="key.tip"
-                    :aria-pressed="key.on"
-                    @click="key.run()"
-                  >
-                    <Icon :d="key.sign" :line="key.line" />
-                  </button>
+                  <template v-if="!lite">
+                    <button
+                      v-for="key in rightKeys"
+                      :key="key.tip"
+                      class="am-play__key"
+                      :class="{ 'am-play__key--on': key.on === true }"
+                      type="button"
+                      :aria-label="key.tip"
+                      :aria-pressed="key.on"
+                      @click="key.run()"
+                    >
+                      <Icon :d="key.sign" :line="key.line" />
+                    </button>
+                  </template>
                 </div>
               </div>
             </div>

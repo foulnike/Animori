@@ -318,7 +318,7 @@ describe('передача файла системе', () => {
       window.dispatchEvent(new Event('animori:update-download'))
       await nextTick()
       expect(action().querySelector('.am-up__spinner')).toBeNull()
-      expect(document.querySelector('.am-up__warn')?.textContent).toContain('Повторите попытку')
+      expect(document.querySelector('.am-up__warn')?.textContent).toContain('Подготовку можно повторить')
       action().click()
       expect(install).toHaveBeenCalledTimes(2)
 

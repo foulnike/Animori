@@ -59,6 +59,53 @@ describe('разбор ключа места остановки', () => {
 })
 
 describe('история просмотра', () => {
+  it.each([
+    ['kodik', '735', '', 'MC Entertainment'],
+    ['aniliberty', '9000', 'AniLiberty', 'AniLiberty'],
+  ] as const)('находит кадр серии и озвучку из истории в %s', async (id, voice, saved, label) => {
+    const { registerVideoSource } = await import('@/core/video')
+    const { watchSourceArtwork } = await import('../src/app/screens/watch-history')
+    const preview = 'https://img.example/episode-5.jpg'
+    const listEpisodes = vi.fn(async () => [
+      { number: 1, preview: 'https://img.example/episode-1.jpg' },
+      { number: 5, preview },
+    ])
+    const listVoices = vi.fn(async () => [
+      { id: 'other', label: 'Другая озвучка', episodes: 12 },
+      { id: voice, label, episodes: 12 },
+    ])
+    registerVideoSource({ id, label: id, listEpisodes, listVoices, resolve: async () => null })
+
+    await keep.whenWatchReady()
+    keep.rememberSpot(keep.spotKey(MEDIA, `${id}:${voice}`, 5), 120, 1440, {
+      ...what(),
+      voiceLabel: saved,
+    })
+
+    expect(await watchSourceArtwork(keep.peekHistory()[0]!, 23)).toEqual({
+      preview,
+      voiceLabel: label,
+    })
+    expect(listEpisodes).toHaveBeenCalledWith(
+      expect.objectContaining({ anilistId: MEDIA, shikimoriId: 23 }),
+      voice,
+    )
+    expect(listVoices).toHaveBeenCalledTimes(saved ? 0 : 1)
+  })
+
+  it.each([
+    [760, 1440, '12:40'],
+    [1390, 1440, '0:00'],
+    [4025, 8000, '1:07:05'],
+    [760, 0, '12:40'],
+  ])('показывает таймкод запуска для записи %i из %i', async (at, full, expected) => {
+    const { watchResumeText } = await import('../src/app/screens/watch-history')
+    await keep.whenWatchReady()
+    keep.rememberSpot(keep.spotKey(MEDIA, VOICE, 5), at, full, what())
+
+    expect(watchResumeText(keep.peekHistory()[0]!)).toBe(expected)
+  })
+
   it('пишет просмотр с номером серии, заголовком и обложкой', async () => {
     await keep.whenWatchReady()
     keep.rememberSpot(keep.spotKey(MEDIA, VOICE, 5), 760, 1440, what())
@@ -87,6 +134,16 @@ describe('история просмотра', () => {
 
     expect(keep.peekHistory()).toHaveLength(0)
     expect(keep.peekSpot(keep.spotKey(MEDIA, VOICE, 5))).toBe(0)
+  })
+
+  it('сохраняет точку продолжения при нулевом времени в начале загрузки', async () => {
+    await keep.whenWatchReady()
+    const key = keep.spotKey(MEDIA, VOICE, 5)
+    keep.rememberSpot(key, 760, 1440, what())
+    keep.rememberSpot(key, 0, 0, what())
+
+    expect(keep.peekSpot(key)).toBe(760)
+    expect(keep.peekHistory()[0]?.at).toBe(760)
   })
 
   it('сводит озвучки одной серии в одну строку, оставляя свежую', async () => {
@@ -174,9 +231,57 @@ describe('досмотренная серия', () => {
 
     expect(keep.peekHistory()[0]).toMatchObject({ at: 0, full: 0 })
   })
+
+  it('не восстанавливает старую секунду после завершения без новых данных истории', async () => {
+    await keep.whenWatchReady()
+    const key = keep.spotKey(MEDIA, VOICE, 5)
+    keep.rememberSpot(key, 760, 1440, what())
+    keep.finishSpot(key, 1440)
+
+    expect(keep.peekSpot(key)).toBe(0)
+  })
 })
 
 describe('продолжение из истории', () => {
+  it('показывает и восстанавливает сохранённое время при отсутствии отдельной метки', async () => {
+    const { watchResumeText } = await import('../src/app/screens/watch-history')
+    const history = {
+      '114129|1': {
+        mediaId: 114129,
+        episode: 1,
+        voiceKey: VOICE,
+        at: 2196,
+        full: 6236,
+        when: 1,
+      },
+    }
+    await bridge.bridge.storage.set(STORE_KEY, { history })
+    await keep.whenWatchReady()
+    const row = keep.peekHistory()[0]!
+    keep.resumeWatch(row)
+
+    expect(watchResumeText(row)).toBe('36:36')
+    expect(keep.peekSpot(keep.spotKey(row.mediaId, VOICE, 1))).toBe(2196)
+    expect(keep.peekSpot(keep.spotKey(row.mediaId, OTHER, 1))).toBe(0)
+  })
+
+  it('сохраняет явный сброс вместо старой секунды из истории', async () => {
+    await keep.whenWatchReady()
+    const key = keep.spotKey(MEDIA, VOICE, 5)
+    keep.rememberSpot(key, 760, 1440, what())
+    keep.restartSpot(key)
+    keep.rememberSpot(key, 8, 1440, what())
+    keep.flushWatchKeep()
+    await settle()
+
+    expect(keep.peekSpot(key)).toBe(0)
+    expect(keep.peekHistory()[0]?.at).toBe(760)
+    const stored = await bridge.bridge.storage.get<{ marks: Record<string, { at: number }> }>(
+      STORE_KEY,
+    )
+    expect(stored?.marks[key]?.at).toBe(0)
+  })
+
   it('делает запись нынешним выбором тайтла', async () => {
     await keep.whenWatchReady()
 

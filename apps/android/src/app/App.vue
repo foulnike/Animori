@@ -1,9 +1,17 @@
 <script setup lang="ts">
 // Корень приложения. Выбор экрана по адресу и подписка на смену; рамка — в AppShell. Окошко человека здесь же: открывают и состав тайтла, и ссылка из любого описания.
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, type Component } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onErrorCaptured,
+  onMounted,
+  type Component,
+} from 'vue'
 
 import { markFirstPaint } from '@/core/playable'
 
+import { dismissBoot } from '../../../../packages/startup/boot'
 import { refreshAuth, watchAuth } from './auth/session'
 import AppShell from './components/AppShell.vue'
 import NetToast from './components/NetToast.vue'
@@ -33,6 +41,11 @@ const SCREENS: Record<ScreenName, Component> = {
 const PersonSheet = defineAsyncComponent(() => import('./components/PersonSheet.vue'))
 
 const screen = computed<Component>(() => SCREENS[currentRoute.value.name])
+
+// Ошибка загрузки экрана оставляет доступной рамку приложения и выбор другого раздела.
+onErrorCaptured(() => {
+  void dismissBoot()
+})
 
 let stopRouter: (() => void) | null = null
 let stopAuth: (() => void) | null = null
@@ -74,7 +87,7 @@ onBeforeUnmount(() => {
 
 <template>
   <AppShell>
-    <component :is="screen" />
+    <component :is="screen" @vue:mounted="dismissBoot" />
   </AppShell>
 
   <!-- Рядом с рамкой, а не внутри неё: блюр рельса создаёт свой контекст

@@ -255,7 +255,7 @@ async function check(): Promise<void> {
       checkText.value = `Прокси ${probe.server} ответил за ${probe.latencyMs} мс, и запрос через него прошёл.`
     } else if (probe.reachable && !reached) {
       checkOk.value = false
-      checkText.value = `Прокси ${probe.server} ответил, но наружу не пустил: проверьте логин, пароль и вид прокси.`
+      checkText.value = `Прокси ${probe.server} ответил без доступа к сети. Нужно проверить логин, пароль и тип прокси.`
     } else if (!probe.reachable && reached) {
       checkOk.value = false
       checkText.value = `Прокси ${probe.server} не отвечает, а запрос всё равно прошёл — значит, он ушёл напрямую.`
@@ -377,7 +377,7 @@ onMounted(() => {
     <p class="am-meta">Адреса в обход прокси можно разделять запятыми или переносами строк.</p>
 
     <p v-if="badConfig" class="am-warn">
-      Проверьте адрес и порт. Сейчас используется прямое подключение.
+      Сейчас используется прямое подключение. Нужно проверить адрес и порт прокси.
     </p>
 
     <p v-if="passwordSet" class="am-meta">
@@ -398,7 +398,7 @@ onMounted(() => {
     </div>
 
     <p v-if="needsRestart" class="am-warn">
-      Перезапустите AniMori, чтобы применить настройки прокси.
+      Для применения настроек прокси нужен перезапуск AniMori.
     </p>
 
     <div class="am-row">

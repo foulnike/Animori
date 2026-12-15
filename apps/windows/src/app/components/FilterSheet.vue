@@ -3,24 +3,31 @@
 // Группы тегов закрыты (справочник ~1000), взрослое режется в core/adult, у года свои стрелки.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
-import { emptyPick, type CatalogPick, type CatalogTag, type FeedSort } from '@/api/anilist-catalog'
+import type { CatalogTag, FeedSort } from '@/api/anilist-catalog'
 import { genreAllowed, tagAllowed } from '@/core/adult'
 import { tagChoices } from '@/core/recs'
 
-import { formatWord, GENRE_CHOICES, genreWord } from '../labels'
+import { formatWord, GENRE_CHOICES, genreWord, statusWord } from '../labels'
+import {
+  countHomePick,
+  emptyHomePick,
+  HIDE_STATUS_CHOICES,
+  type HomePick,
+} from '../screens/home-pick'
 import { tagGroupWord, tagWord } from '../tag-words'
 import { holdDialog } from '../dialog-focus'
 
 import SakuraBloom from './SakuraBloom.vue'
+import TileMark from './TileMark.vue'
 
 const props = defineProps<{
   open: boolean
-  pick: CatalogPick
+  pick: HomePick
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'apply', pick: CatalogPick): void
+  (e: 'apply', pick: HomePick): void
 }>()
 
 /** Сколько находок показывать при поиске по тегам. */
@@ -66,7 +73,7 @@ interface TagGroup {
 /** Какая из двух границ года правится. */
 type YearSide = 'from' | 'till'
 
-const draft = ref<CatalogPick>(emptyPick())
+const draft = ref<HomePick>(emptyHomePick())
 const tags = ref<CatalogTag[]>([])
 const tagsBusy = ref(false)
 const hunt = ref('')
@@ -78,7 +85,6 @@ const tillText = ref('')
 let tagsAsked = false
 
 /** Прежний запрет прокрутки тела: возвращается как было, а не в пустоту. */
-let bodyKeep = ''
 /** Корень окна и снятие ловушки фокуса. */
 const root = ref<HTMLElement | null>(null)
 let unhold: (() => void) | null = null
@@ -95,13 +101,7 @@ const YEAR_FIELDS: ReadonlyArray<{ side: YearSide; title: string; hint: string }
 ]
 
 /** Сколько условий сейчас в черновике. Порядок не считается отбором. */
-const count = computed(
-  () =>
-    draft.value.genres.length +
-    draft.value.tags.length +
-    draft.value.formats.length +
-    (draft.value.yearFrom !== null || draft.value.yearTo !== null ? 1 : 0),
-)
+const count = computed(() => countHomePick(draft.value))
 
 /** Готовые промежутки: свежее и четыре десятилетия назад от нынешнего. */
 const spans = computed<YearSpan[]>(() => {
@@ -183,7 +183,7 @@ async function loadTags(): Promise<void> {
 }
 
 /** Снять или добавить значение в список отбора. */
-function toggled(list: string[], value: string): string[] {
+function toggled<T extends string>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 }
 
@@ -294,7 +294,7 @@ function onClose(): void {
 /** Сброс чистит черновик, но не закрывает меню: чаще всего сбрасывают,
     чтобы тут же собрать другой отбор. */
 function onReset(): void {
-  draft.value = emptyPick()
+  draft.value = emptyHomePick()
   fromText.value = ''
   tillText.value = ''
   hunt.value = ''
@@ -311,6 +311,7 @@ function onApply(): void {
     genres: [...draft.value.genres],
     tags: [...draft.value.tags],
     formats: [...draft.value.formats],
+    hiddenStatuses: [...draft.value.hiddenStatuses],
     yearFrom: swap ? till : from,
     yearTo: swap ? from : till,
     sort: draft.value.sort,
@@ -332,6 +333,7 @@ watch(
         genres: [...props.pick.genres],
         tags: [...props.pick.tags],
         formats: [...props.pick.formats],
+        hiddenStatuses: [...props.pick.hiddenStatuses],
         yearFrom: props.pick.yearFrom,
         yearTo: props.pick.yearTo,
         sort: props.pick.sort,
@@ -340,8 +342,6 @@ watch(
       tillText.value = props.pick.yearTo === null ? '' : String(props.pick.yearTo)
       hunt.value = ''
 
-      bodyKeep = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
       window.addEventListener('keydown', onKey)
       void loadTags()
       // Фокус — после отрисовки: корень окна появляется вместе с v-if.
@@ -353,14 +353,11 @@ watch(
 
     unhold?.()
     unhold = null
-    document.body.style.overflow = bodyKeep
     window.removeEventListener('keydown', onKey)
   },
 )
 
 onBeforeUnmount(() => {
-  // Снятие экрана при открытом меню оставило бы тело без прокрутки навсегда.
-  if (props.open) document.body.style.overflow = bodyKeep
   window.removeEventListener('keydown', onKey)
   unhold?.()
   unhold = null
@@ -379,24 +376,20 @@ onBeforeUnmount(() => {
             <span v-if="count > 0" v-tip="'Условий в отборе'" class="am-sheet__num">{{
               count
             }}</span>
-            <span class="am-bar__gap" />
-
-            <!-- Закрытие знаком: слово рядом с «Готово» читалось бы вторым действием.
-               Имя даёт aria-label: знак спрятан от чтецов, подсказка живёт слоем в body. -->
             <button
               v-tip="'Закрыть'"
-              class="am-sheet__close"
+              class="am-sheet__round am-sheet__close"
               type="button"
               aria-label="Закрыть"
               @click="onClose"
             >
               <SakuraBloom />
-              <span aria-hidden="true">×</span>
+              <TileMark name="close" />
             </button>
           </header>
 
           <div class="am-sheet__body">
-            <section class="am-part">
+            <section class="am-part am-part--wide">
               <h3 class="am-h3">Жанры</h3>
               <div class="am-wrap">
                 <button
@@ -404,6 +397,7 @@ onBeforeUnmount(() => {
                   :key="genre"
                   class="am-chip"
                   :class="{ 'am-chip--on': draft.genres.includes(genre) }"
+                  :aria-pressed="draft.genres.includes(genre)"
                   type="button"
                   @click="toggleGenre(genre)"
                 >
@@ -421,6 +415,7 @@ onBeforeUnmount(() => {
                   :key="span.key"
                   class="am-chip"
                   :class="{ 'am-chip--on': spanOn(span) }"
+                  :aria-pressed="spanOn(span)"
                   type="button"
                   @click="useSpan(span)"
                 >
@@ -487,6 +482,7 @@ onBeforeUnmount(() => {
                   :key="format"
                   class="am-chip"
                   :class="{ 'am-chip--on': draft.formats.includes(format) }"
+                  :aria-pressed="draft.formats.includes(format)"
                   type="button"
                   @click="toggleFormat(format)"
                 >
@@ -495,14 +491,31 @@ onBeforeUnmount(() => {
               </div>
             </section>
 
-            <section class="am-part">
+            <section class="am-part am-part--wide">
+              <h3 id="am-hidden-statuses" class="am-h3">Скрыть по статусу</h3>
+              <div class="am-wrap" role="group" aria-labelledby="am-hidden-statuses">
+                <button
+                  v-for="item in HIDE_STATUS_CHOICES"
+                  :key="item.key"
+                  class="am-chip"
+                  :class="{ 'am-chip--on': draft.hiddenStatuses.includes(item.key) }"
+                  :aria-pressed="draft.hiddenStatuses.includes(item.key)"
+                  type="button"
+                  @click="draft.hiddenStatuses = toggled(draft.hiddenStatuses, item.key)"
+                >
+                  {{ statusWord(item.key) }}
+                </button>
+              </div>
+            </section>
+
+            <section class="am-part am-part--wide">
               <h3 class="am-h3">Порядок</h3>
-              <div class="am-seg">
+              <div class="am-sheet__tabs" role="group" aria-label="Порядок">
                 <button
                   v-for="item in SORT_CHOICES"
                   :key="item.key"
-                  class="am-seg__btn"
-                  :class="{ 'am-seg__btn--on': draft.sort === item.key }"
+                  class="am-sheet__segment"
+                  :aria-pressed="draft.sort === item.key"
                   type="button"
                   @click="setSort(item.key)"
                 >
@@ -511,7 +524,7 @@ onBeforeUnmount(() => {
               </div>
             </section>
 
-            <section class="am-part">
+            <section class="am-part am-part--wide am-part--tags">
               <h3 class="am-h3">Теги</h3>
 
               <div v-if="chosenTags.length > 0" class="am-wrap am-part__chosen">
@@ -519,6 +532,7 @@ onBeforeUnmount(() => {
                   v-for="name in chosenTags"
                   :key="name"
                   class="am-chip am-chip--on"
+                  aria-pressed="true"
                   type="button"
                   @click="toggleTag(name)"
                 >
@@ -528,8 +542,14 @@ onBeforeUnmount(() => {
               </div>
 
               <label class="am-search am-part__hunt">
-                <span class="am-search__mark" aria-hidden="true">⌕</span>
-                <input v-model="hunt" class="am-input" type="search" placeholder="Найти тег" />
+                <TileMark name="search" class="am-search__mark" />
+                <input
+                  v-model="hunt"
+                  class="am-input"
+                  type="search"
+                  aria-label="Найти тег"
+                  placeholder="Найти тег"
+                />
               </label>
 
               <p v-if="tagsBusy" class="am-dim">Поднимаем справочник тегов…</p>
@@ -543,6 +563,7 @@ onBeforeUnmount(() => {
                     :key="tag.name"
                     class="am-chip"
                     :class="{ 'am-chip--on': draft.tags.includes(tag.name) }"
+                    :aria-pressed="draft.tags.includes(tag.name)"
                     type="button"
                     @click="toggleTag(tag.name)"
                   >
@@ -554,7 +575,12 @@ onBeforeUnmount(() => {
 
               <ul v-else class="am-folds">
                 <li v-for="group in groups" :key="group.key" class="am-fold">
-                  <button class="am-fold__hit" type="button" @click="toggleGroup(group.key)">
+                  <button
+                    class="am-fold__hit"
+                    type="button"
+                    :aria-expanded="openGroup === group.key"
+                    @click="toggleGroup(group.key)"
+                  >
                     <span class="am-fold__name">{{ group.title }}</span>
                     <span v-if="groupCount(group) > 0" class="am-fold__num">
                       {{ groupCount(group) }}
@@ -578,6 +604,7 @@ onBeforeUnmount(() => {
                       :key="tag.name"
                       class="am-chip"
                       :class="{ 'am-chip--on': draft.tags.includes(tag.name) }"
+                      :aria-pressed="draft.tags.includes(tag.name)"
                       type="button"
                       @click="toggleTag(tag.name)"
                     >
@@ -591,21 +618,29 @@ onBeforeUnmount(() => {
 
           <footer class="am-sheet__foot">
             <button
-              class="am-btn am-btn--ghost"
+              class="am-btn am-btn--ghost am-sheet__action am-sheet__action--quiet"
               type="button"
               :disabled="count === 0"
               @click="onReset"
             >
+              <TileMark name="eraser" />
               Сбросить фильтры
             </button>
-            <span class="am-bar__gap" />
-            <button class="am-btn am-btn--soft" type="button" @click="onApply">Готово</button>
+            <button
+              class="am-btn am-sheet__action am-sheet__action--primary"
+              type="button"
+              @click="onApply"
+            >
+              Готово
+            </button>
           </footer>
         </div>
       </div>
     </Transition>
   </Teleport>
 </template>
+
+<style scoped src="./editor-sheet.css"></style>
 
 <style scoped>
 /* Меню поверх всего: витрина под ним остаётся на месте, чтобы возврат
@@ -633,18 +668,7 @@ onBeforeUnmount(() => {
 }
 
 .am-sheet__box {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(760px, 100%);
-  max-height: min(86vh, 900px);
-  overflow: hidden;
-  background: var(--am-panel);
-  border: 1px solid var(--am-line);
-  border-radius: var(--am-r-drop);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
+  width: min(840px, 100%);
   animation: am-sheet-in var(--am-mid) var(--am-ease-soft) both;
 }
 
@@ -668,100 +692,41 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Шапка и низ держатся на месте, ездит только середина: иначе «Готово»
-   уезжает за край при длинном справочнике тегов. */
-.am-sheet__top,
-.am-sheet__foot {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 10px;
-  align-items: center;
-  padding: 14px clamp(14px, 1.8vw, 22px);
-  background: var(--am-panel-2);
-}
-
-.am-sheet__top {
-  border-bottom: 1px solid var(--am-line-soft);
-}
-
-.am-sheet__foot {
-  border-top: 1px solid var(--am-line-soft);
-}
-
 .am-sheet__num {
-  padding: 2px 9px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--am-bg);
-  background: linear-gradient(135deg, var(--am-accent), var(--am-accent-2));
-  border-radius: var(--am-r-cap);
+  color: var(--am-accent);
   font-variant-numeric: tabular-nums;
 }
 
-/* Цель нажатия 44px; круг и сакуру рисует вложенный слой, а кнопка остаётся
-   прямоугольной ради цели и кольца фокуса. Оттенки цветка — от --am-hover. */
-.am-sheet__close {
-  --am-bloom-deep: var(--am-bloom-base);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-bloom-base));
-  --am-bloom-shade: var(--am-sh-1);
-
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  padding: 0;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-
-  /* Ничего не красит: держит круглым только кольцо :focus-visible. */
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover,
-.am-sheet__close:focus-visible {
-  color: var(--am-text);
-}
-
-/* Знак поднят над цветком: тот лежит своим слоем, а по правилам рисования
-   слой накрывает обычное содержимое. Центровку держит place-items родителя. */
-.am-sheet__close > span {
-  position: relative;
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover > span,
-.am-sheet__close:focus-visible > span {
-  transform: translateY(-1px);
-}
-
 .am-sheet__body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 20px;
-  padding: clamp(14px, 1.8vw, 22px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: start;
+  column-gap: var(--am-sheet-gutter);
 }
 
 .am-part {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  padding-block: 14px;
+  border-block-end: 1px solid var(--am-line-soft);
+}
+
+.am-part--wide {
+  grid-column: 1 / -1;
+}
+
+.am-part--tags {
+  border-block-end: 0;
 }
 
 /* Общий заголовок держит нижний отступ, а здесь расстояниями ведает gap. */
 .am-part .am-h3 {
   margin: 0;
+  font-size: 14px;
 }
 
 /* Поле поиска в колонке тянется на всю ширину: у общего .am-search
@@ -780,7 +745,16 @@ onBeforeUnmount(() => {
 .am-wrap {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
+}
+
+.am-wrap > .am-chip {
+  padding-inline: 10px;
+  border-radius: var(--am-sheet-radius);
+}
+
+.am-part .am-input {
+  border-radius: var(--am-sheet-radius);
 }
 
 .am-chip__off {
@@ -793,17 +767,13 @@ onBeforeUnmount(() => {
 .am-folds {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
 .am-fold {
-  overflow: hidden;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-m);
+  border-block-start: 1px solid var(--am-line-soft);
 }
 
 .am-fold__hit {
@@ -812,7 +782,7 @@ onBeforeUnmount(() => {
   align-items: center;
   width: 100%;
   min-height: var(--am-ctl);
-  padding: 0 12px;
+  padding: 0 6px;
   font: inherit;
   font-size: 14px;
   color: var(--am-text);
@@ -833,12 +803,9 @@ onBeforeUnmount(() => {
 }
 
 .am-fold__num {
-  padding: 1px 8px;
   font-size: 11px;
   font-weight: 700;
   color: var(--am-accent);
-  background: var(--am-accent-soft);
-  border-radius: var(--am-r-cap);
   font-variant-numeric: tabular-nums;
 }
 
@@ -876,7 +843,7 @@ onBeforeUnmount(() => {
 }
 
 .am-fold__body {
-  padding: 4px 12px 12px;
+  padding: 4px 6px 12px;
 }
 
 .am-years {
@@ -887,7 +854,7 @@ onBeforeUnmount(() => {
 
 .am-years__one {
   display: flex;
-  flex: 1 1 140px;
+  flex: 1 1 100px;
   flex-direction: column;
   gap: 6px;
 }
@@ -973,7 +940,11 @@ onBeforeUnmount(() => {
     border-right: 0;
     border-bottom: 0;
     border-left: 0;
-    border-radius: var(--am-r-drop) var(--am-r-drop) 0 0;
+    border-radius: calc(2 * var(--am-sheet-radius)) calc(2 * var(--am-sheet-radius)) 0 0;
+  }
+
+  .am-sheet__body {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -981,11 +952,6 @@ onBeforeUnmount(() => {
   .am-sheet__veil,
   .am-sheet__box {
     animation: none;
-  }
-
-  .am-sheet__close:hover > span,
-  .am-sheet__close:focus-visible > span {
-    transform: none;
   }
 
   .am-fold__arrow,

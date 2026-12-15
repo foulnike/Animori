@@ -26,6 +26,7 @@ import { settings } from '@/core/settings'
 
 import BrandMark from './BrandMark.vue'
 import CloudHelp from './CloudHelp.vue'
+import SettingSection from './SettingSection.vue'
 import TileMark from './TileMark.vue'
 
 const props = defineProps<{
@@ -83,10 +84,6 @@ const askingCloud = ref(false)
 const strangerAsk = ref<CloudStranger | null>(null)
 
 const panelOpen = ref(false)
-
-function togglePanel(): void {
-  panelOpen.value = !panelOpen.value
-}
 
 function describe(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
@@ -463,23 +460,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="am-panel am-box" :class="{ 'am-panel--closed': !panelOpen }">
-    <div
-      class="am-bar am-panel__title"
-      role="button"
-      tabindex="0"
-      :aria-expanded="panelOpen"
-      @click="togglePanel"
-      @keydown.enter.prevent="togglePanel"
-      @keydown.space.prevent="togglePanel"
-    >
-      <h3 class="am-h3"><TileMark name="cloud" /> Облачная копия</h3>
-      <span class="am-bar__gap" />
-      <span class="am-flag" :class="{ 'am-flag--on': cloudOn() }">
+  <SettingSection v-model:open="panelOpen" title="Облачная копия" icon="cloud">
+    <template #status>
+      <span class="am-flag am-flag--section" :class="{ 'am-flag--on': cloudOn() }">
         <span class="am-flag__dot" aria-hidden="true" />
         {{ cloudOn() ? 'подключено' : 'не подключено' }}
       </span>
-    </div>
+    </template>
 
     <!-- Площадка строкой: знак, название, состояние и действия; служебные — значками с подсказками.
          Знак — components/BrandMark.vue: фирменного вектора Диска нет, узнаваемость даёт плита цвета. -->
@@ -498,7 +485,7 @@ onMounted(() => {
         aria-label="Справка по облачной копии"
         @click="helpOpen = true"
       >
-        i
+        <TileMark name="about" />
       </button>
 
       <span class="am-place__acts">
@@ -511,7 +498,7 @@ onMounted(() => {
             :disabled="cloudBusy"
             @click="onCloudCheck"
           >
-            ↻
+            <TileMark name="reload" />
           </button>
           <button
             v-tip="'Сменить токен'"
@@ -521,7 +508,7 @@ onMounted(() => {
             :disabled="cloudBusy || tokenOpen"
             @click="tokenOpen = true"
           >
-            🔑
+            <TileMark name="key" />
           </button>
           <button
             v-tip="'Отключить облако'"
@@ -531,7 +518,7 @@ onMounted(() => {
             :disabled="cloudBusy"
             @click="onCloudForget"
           >
-            ✕
+            <TileMark name="close" />
           </button>
         </template>
 
@@ -549,7 +536,7 @@ onMounted(() => {
     </div>
 
     <p v-if="cloudPlace === 'google'" class="am-meta">
-      Подключите Яндекс Диск для новых копий. Предыдущая копия осталась на Google Диске.
+      Для новых копий нужно подключение Яндекс Диска. Предыдущая копия осталась на Google Диске.
     </p>
 
     <template v-if="tokenNeeded()">
@@ -830,7 +817,7 @@ onMounted(() => {
     <!-- Справка отдельным узлом и модалкой: длинные объяснения нужны один
          раз, а в панели они стояли абзацами и мешали каждый день. -->
     <CloudHelp :open="helpOpen" :path="cloudPathText()" @close="helpOpen = false" />
-  </div>
+  </SettingSection>
 </template>
 
 <style scoped src="../screens/settings-screen.css"></style>

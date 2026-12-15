@@ -5,7 +5,8 @@ import { isFresh, LIFE_SHOTS } from '../core/cache-life'
 import { dbGet, dbSet } from '../core/db'
 import type { MediaCacheRecord, MediaClip, MediaShots, MediaShot } from '../core/types'
 import { Logger } from '../utils/logger'
-import { anilistQuery } from './anilist'
+import { fetchEpisodePreviews } from './episode-previews'
+import { once } from './rate-limit'
 import { fetchShiki } from './shikimori'
 
 /** Ключ записи на складе: номер AniList — он есть всегда, MAL разрешается не у всех тайтлов. */
@@ -29,19 +30,6 @@ interface ClipReply {
   image_url?: string | null
 }
 
-/** Ответ AniList о сериях: запасной источник кадров. */
-interface EpisodesReply {
-  Media?: { streamingEpisodes?: Array<{ thumbnail?: string | null } | null> | null } | null
-}
-
-const EPISODES_QUERY = `query ($id: Int!) {
-  Media(id: $id) {
-    streamingEpisodes {
-      thumbnail
-    }
-  }
-}`
-
 /** Обходы за кадрами одного тайтла: второй вызов ждёт первый, а не идёт рядом. */
 const pendingShots = new Map<number, Promise<MediaShots | null>>()
 
@@ -62,7 +50,7 @@ function shotUrl(domain: string | null, path: string | null | undefined): string
   if (clean === null) return null
 
   // Абсолютный адрес источник вправе отдать и сам — тогда домен не нужен.
-  if (clean.startsWith('http://') || clean.startsWith('https://')) return clean
+  if (clean.startsWith('http://') || clean.startsWith('https://')) return httpsOrNull(clean)
   if (domain === null) return null
 
   return `https://${domain}${clean.startsWith('/') ? '' : '/'}${clean}`
@@ -107,41 +95,48 @@ function readClips(reply: ClipReply[] | null): MediaClip[] {
 
 /** Запасные кадры: серии AniList. Пустой список — не отказ, а ответ. */
 async function fetchEpisodeShots(mediaId: number): Promise<MediaShot[] | null> {
-  try {
-    const reply = await anilistQuery<EpisodesReply>(EPISODES_QUERY, { id: mediaId })
-    const list = reply.data?.Media?.streamingEpisodes
+  const list = (await fetchEpisodePreviews([mediaId])).get(mediaId)?.streamingEpisodes
 
-    // Ни данных, ни пустого списка — отказ: пустоту запоминать нельзя.
-    if (!Array.isArray(list)) return null
+  if (!Array.isArray(list)) return null
 
-    const shots: MediaShot[] = []
-    for (const item of list) {
-      const url = textOrNull(item?.thumbnail)
-      // Размер один, поэтому оба поля — тот же адрес: см. заметку у MediaShot.
-      if (url !== null) shots.push({ original: url, preview: url })
-    }
-
-    return shots
-  } catch (e) {
-    Logger('WARN', `Кадры серий AniList для ${mediaId} не приехали`, e)
-    return null
+  const shots: MediaShot[] = []
+  for (const item of list) {
+    const url = httpsOrNull(item?.thumbnail)
+    if (url !== null) shots.push({ original: url, preview: url })
   }
+  return shots
+}
+
+/** Только галерея Шикимори, без запроса роликов. Её делят карточка и «Недавние серии». */
+export async function fetchTitleScreenshots(malId: number): Promise<MediaShot[] | null> {
+  const key = `SHOT1_GALLERY_${malId}`
+  return once(key, async () => {
+    const cached = await dbGet<MediaCacheRecord<MediaShot[]>>('mediaCache', key)
+    if (cached && isFresh(key, cached.ts, LIFE_SHOTS)) return cached.data
+
+    const reply = await fetchShiki<ShotReply[]>(`/api/animes/${malId}/screenshots`)
+    if (!Array.isArray(reply.data) || !reply.domain) return null
+
+    const shots = readShots(reply.data, reply.domain)
+    void dbSet('mediaCache', { key, data: shots, ts: Date.now() })
+    return shots
+  })
 }
 
 /** Что удалось добыть у Шикимори, или null, если оба зеркала промолчали. */
 async function fetchShikiShots(
   malId: number,
 ): Promise<{ shots: MediaShot[]; clips: MediaClip[] } | null> {
-  const [shotsReply, clipsReply] = await Promise.all([
-    fetchShiki<ShotReply[]>(`/api/animes/${malId}/screenshots`),
+  const [shots, clipsReply] = await Promise.all([
+    fetchTitleScreenshots(malId),
     fetchShiki<ClipReply[]>(`/api/animes/${malId}/videos`),
   ])
 
   // Оба ответа пусты — это отказ, а не «кадров нет»: такую пустоту нельзя класть на склад.
-  if (shotsReply.data === null && clipsReply.data === null) return null
+  if (shots === null && clipsReply.data === null) return null
 
   return {
-    shots: readShots(shotsReply.data, shotsReply.domain),
+    shots: shots ?? [],
     clips: readClips(clipsReply.data),
   }
 }

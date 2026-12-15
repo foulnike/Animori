@@ -235,7 +235,7 @@ async function check(): Promise<void> {
 
     if (probe.outcome === 'invalid') {
       checkOk.value = false
-      checkText.value = 'Проверьте адрес и порт прокси.'
+      checkText.value = 'Нужно проверить адрес и порт прокси.'
       return
     }
 
@@ -246,7 +246,7 @@ async function check(): Promise<void> {
       checkText.value = `Прокси ${probe.server} ответил за ${probe.latencyMs} мс, и запрос через него прошёл.`
     } else if (probe.reachable && !reached) {
       checkOk.value = false
-      checkText.value = `Прокси ${probe.server} ответил, но наружу не пустил: проверьте логин, пароль и вид прокси.`
+      checkText.value = `Прокси ${probe.server} ответил без доступа к сети. Нужно проверить логин, пароль и тип прокси.`
     } else if (!probe.reachable && reached) {
       checkOk.value = false
       checkText.value = `Прокси ${probe.server} не отвечает, а запрос всё равно прошёл — значит, он ушёл напрямую.`
@@ -309,7 +309,7 @@ onMounted(() => {
     </div>
 
     <p v-if="badConfig" class="am-warn">
-      Проверьте адрес и порт. Сейчас используется прямое подключение.
+      Сейчас используется прямое подключение. Нужно проверить адрес и порт прокси.
     </p>
     <p v-if="needsRestart" class="am-warn">Для применения настроек требуется перезапуск.</p>
     <div class="am-settings-actions">
@@ -382,7 +382,7 @@ onMounted(() => {
             @change="onBypass"
           />
         </label>
-        <p class="am-meta">Разделяйте адреса запятыми или переносами строк.</p>
+        <p class="am-meta">Адреса разделяются запятыми или переносами строк.</p>
       </template>
     </SettingsSheet>
 

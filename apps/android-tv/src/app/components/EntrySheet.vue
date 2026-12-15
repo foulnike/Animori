@@ -495,7 +495,7 @@ onBeforeUnmount(() => {
               v-model="draft"
               class="am-input am-note"
               rows="3"
-              placeholder="Личная заметка, остаётся в вашем списке"
+              placeholder="Личная заметка"
             />
           </section>
         </div>

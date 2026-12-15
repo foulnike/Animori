@@ -47,6 +47,12 @@ interface AniSkip {
   stop?: number | null
 }
 
+interface AniPreview {
+  thumbnail?: string | null
+  preview?: string | null
+  src?: string | null
+}
+
 interface AniEpisode {
   id?: string
   name?: string | null
@@ -57,6 +63,7 @@ interface AniEpisode {
   hls_480?: string | null
   hls_720?: string | null
   hls_1080?: string | null
+  preview?: (AniPreview & { optimized?: AniPreview | null }) | null
 }
 
 interface AniRelease {
@@ -250,6 +257,32 @@ function absolute(link: string | null | undefined): string | null {
   return SITE_BASE + (link.startsWith('/') ? '' : '/') + link
 }
 
+function episodePreview(raw: AniEpisode['preview']): string | undefined {
+  for (const link of [
+    raw?.optimized?.thumbnail,
+    raw?.thumbnail,
+    raw?.optimized?.preview,
+    raw?.preview,
+    raw?.optimized?.src,
+    raw?.src,
+  ]) {
+    if (typeof link !== 'string' || !link.trim()) continue
+    try {
+      const url = new URL(link.trim(), SITE_BASE)
+      if (
+        ['https://anilibria.top', 'https://aniliberty.top'].includes(url.origin) &&
+        !url.username &&
+        !url.password &&
+        url.pathname.startsWith('/storage/releases/episodes/previews/')
+      ) {
+        return url.href
+      }
+    } catch {
+      // Пробуем следующий размер картинки из ответа.
+    }
+  }
+}
+
 function toTracks(raw: AniEpisode): VideoTrack[] {
   const rows: Array<[number, string | null | undefined]> = [
     [1080, raw.hls_1080],
@@ -308,6 +341,7 @@ export const anilibertySource: VideoSource = {
       number: raw.ordinal as number,
       title: raw.name ?? undefined,
       durationSec: typeof raw.duration === 'number' ? raw.duration : undefined,
+      preview: episodePreview(raw.preview),
       opening: toSkip(raw.opening),
       ending: toSkip(raw.ending),
     }))

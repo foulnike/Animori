@@ -236,7 +236,9 @@ async function askMirrors<T>(
 
   Logger('ERROR', `Все зеркала Shikimori недоступны для ${req.path}`, { mirrorFailures })
   // Путь уходит в журнал: в полосе он читался бы как служебная абракадавра.
-  throw new Error('Все зеркала Шикимори недоступны. Проверьте интернет или включите VPN.')
+  throw new Error(
+    'Все зеркала Шикимори недоступны. Стоит проверить подключение к интернету или воспользоваться VPN.',
+  )
 }
 
 /**
@@ -271,7 +273,7 @@ export async function fetchShikiGraphql<T = unknown>(
     (text) => {
       const reply = JSON.parse(text) as GraphqlReply<T>
       if (reply.data === undefined || reply.data === null) {
-        throw new Error('Шикимори вернул пустой ответ. Попробуйте позже.')
+        throw new Error('Шикимори вернул пустой ответ. Запрос можно повторить позже.')
       }
       return reply.data
     },

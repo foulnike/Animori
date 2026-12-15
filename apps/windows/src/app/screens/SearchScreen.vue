@@ -12,9 +12,10 @@ import { onPlayableChange, peekPlayable, primePlayable, requestPlayable } from '
 import { Logger } from '@/utils/logger'
 
 import EmptyMark from '../components/EmptyMark.vue'
-import { searchWord } from '../search-keep'
+import ListSearch from '../components/ListSearch.vue'
 import MediaTile from '../components/MediaTile.vue'
 import { navigate } from '../router'
+import { searchWord } from '../search-keep'
 import { toPlayAsk, toTileRow, type TileRow } from '../tile-row'
 
 /** Пауза после последнего нажатия: почти полсекунды ловит слово целиком, а ожиданием не ощущается. */
@@ -36,15 +37,20 @@ const HOLD_COUNT = 12
 const word = searchWord
 const rows = ref<TileRow[]>([])
 const busy = ref(false)
-const trouble = ref('')
+const trouble = ref(false)
 const total = ref<number | null>(null)
 const hasNext = ref(false)
 const page = ref(1)
+const lastAsked = ref('')
 
 const asked = computed(() => tidyWord(word.value))
+const searchable = computed(() => isSearchable(asked.value))
+const waiting = computed(
+  () => busy.value || (searchable.value && !lastAsked.value && !trouble.value),
+)
 
 /** Набранного мало для похода в каталог: показываем подсказку вместо пустоты. */
-const short = computed(() => asked.value !== '' && !isSearchable(asked.value))
+const short = computed(() => asked.value !== '' && !searchable.value && !lastAsked.value)
 
 /** Счётчик говорит о показанном: точное число приезжает с последней страницы,
  * до того — счёт по своей выдаче с честным плюсом («27 и ещё»), а не выдуманный потолок. */
@@ -66,9 +72,6 @@ let titleRun = 0
 let playRun = 0
 let timer: ReturnType<typeof setTimeout> | null = null
 
-/** Слово, по которому выдача уже на экране: тот же вопрос второй раз не задаётся. */
-let lastAsked = ''
-
 /** Найденные выписки этого показа: по ним плитки перерисовываются с названиями. */
 let briefs: MediaBrief[] = []
 
@@ -78,10 +81,6 @@ let seenTimer: ReturnType<typeof setTimeout> | null = null
 
 /** Идущий подъём меток со склада: заказ в сеть ждёт его, вопросы о дисковом — худшие. */
 let priming: Promise<void> = Promise.resolve()
-
-function describe(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
-}
 
 function redraw(): void {
   rows.value = briefs.map(toTileRow)
@@ -164,13 +163,15 @@ function onSeen(mediaId: number): void {
 /** Снимает показанное вместе с идущим ответом: слово стёрли или в нём меньше знаков, чем стоит нести. */
 function drop(): void {
   run++
-  lastAsked = ''
+  titleRun++
+  playRun++
+  lastAsked.value = ''
   briefs = []
   rows.value = []
   page.value = 1
   total.value = null
   hasNext.value = false
-  trouble.value = ''
+  trouble.value = false
   busy.value = false
 
   // Отложенный заказ меток теперь про снятую выдачу: спрашивать о ней нечего.
@@ -191,7 +192,7 @@ async function search(add = false, force = false): Promise<void> {
 
   if (!add && !force) {
     // Слово не изменилось: выдача по нему уже на экране. Сюда приходят возвраты каретки, смена раскладки и правка, вернувшая слово к прежнему виду.
-    if (wordNow === lastAsked) return
+    if (wordNow === lastAsked.value) return
 
     // Одну-две буквы каталог понимает как «отдай что угодно»: такую страницу не читают, а стоит она полного запроса. Ждём остальных знаков или Enter.
     if (!isSearchable(wordNow)) {
@@ -203,10 +204,10 @@ async function search(add = false, force = false): Promise<void> {
   const mine = ++run
 
   busy.value = true
-  trouble.value = ''
+  trouble.value = false
 
   if (!add) {
-    lastAsked = wordNow
+    lastAsked.value = wordNow
     briefs = []
     rows.value = []
     page.value = 1
@@ -223,8 +224,8 @@ async function search(add = false, force = false): Promise<void> {
 
     if (found === null) {
       // Отказ не считается заданным вопросом: иначе повтор того же слова после «попробуйте ещё раз» упирался бы в защиту от повтора и не делал ничего.
-      lastAsked = ''
-      trouble.value = 'Каталог не ответил. Попробуйте ещё раз через минуту.'
+      if (!add) lastAsked.value = ''
+      trouble.value = true
       return
     }
 
@@ -239,8 +240,9 @@ async function search(add = false, force = false): Promise<void> {
   } catch (e) {
     if (mine !== run) return
 
-    lastAsked = ''
-    trouble.value = describe(e)
+    if (!add) lastAsked.value = ''
+    trouble.value = true
+    Logger('WARN', 'Поиск: каталог не ответил', e)
   } finally {
     if (mine === run) busy.value = false
   }
@@ -252,15 +254,16 @@ async function search(add = false, force = false): Promise<void> {
 }
 
 /** Набор слова: запрос уходит после паузы, а не на каждую букву. */
-function onType(): void {
+function onType(value: string): void {
+  const previous = asked.value
+  word.value = value
+  if (asked.value === previous) return
   if (timer !== null) clearTimeout(timer)
+  timer = null
 
-  // Пустому полю ждать нечего: выдачу надо снять сразу, заодно снимается и ответ по стёртому слову, который иначе доехал бы в пустой экран.
-  if (asked.value === '') {
-    timer = null
-    drop()
-    return
-  }
+  // Запрос мог ещё идти, пока человек вводит новое слово.
+  drop()
+  if (!searchable.value) return
 
   timer = setTimeout(() => {
     timer = null
@@ -270,6 +273,7 @@ function onType(): void {
 
 /** Enter: спросить набранное немедленно и как есть. Так ищут короткие имена и повторяют после отказа. */
 function onEnter(): void {
+  if (busy.value || !asked.value) return
   if (timer !== null) clearTimeout(timer)
   timer = null
 
@@ -278,6 +282,7 @@ function onEnter(): void {
 
 /** Добор следующей страницы. */
 function onMore(): void {
+  if (busy.value || !hasNext.value) return
   void search(true)
 }
 
@@ -293,7 +298,7 @@ onMounted(() => {
       await initCollection()
       redraw()
       // Возврат со слова в строке: выдача собирается заново по нему же.
-      if (asked.value !== '') void search()
+      if (asked.value !== '' && timer === null) void search()
     } catch (e) {
       Logger('WARN', 'Поиск: свой список поднять не вышло', e)
     }
@@ -317,181 +322,169 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="am-page">
-    <label class="am-hunt">
-      <span class="am-hunt__mark" aria-hidden="true">⌕</span>
-      <input
-        v-model="word"
-        class="am-hunt__field"
-        type="search"
-        aria-label="Название аниме"
-        placeholder="Название аниме"
-        @input="onType"
-        @keyup.enter="onEnter"
+  <section class="am-page am-search" aria-label="Поиск по каталогу">
+    <header class="am-search__toolbar">
+      <ListSearch
+        label="Название аниме"
+        :model-value="word"
+        :count="rows.length > 0 ? countText : undefined"
+        :count-hint="countTip"
+        @update:model-value="onType"
+        @submit="onEnter"
       />
-      <span v-if="rows.length > 0" v-tip="countTip" class="am-hunt__num">
-        {{ countText }}
-      </span>
-    </label>
-
-    <p v-if="trouble" class="am-error">{{ trouble }}</p>
-
-    <ul v-if="busy && rows.length === 0" class="am-grid">
-      <li v-for="n in HOLD_COUNT" :key="n" class="am-hold">
-        <span class="am-skeleton am-hold__art" />
-        <span class="am-skeleton am-hold__line" />
-      </li>
-    </ul>
-
-    <div v-else-if="asked === ''" class="am-empty">
-      <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-      <span>Начните вводить название.</span>
-    </div>
-
-    <div v-else-if="short" class="am-empty">
-      <span class="am-empty__mark"><EmptyMark name="keyboard" /></span>
-      <span>Введите от {{ MIN_WORD_LEN }} символов или нажмите Enter для поиска.</span>
-    </div>
-
-    <div v-else-if="rows.length === 0 && !busy" class="am-empty">
-      <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-      <span>Ничего не нашлось.</span>
-      <span>Попробуйте другое слово.</span>
-    </div>
-
-    <!-- v-seen сообщает о первом показе плитки: только о показанных спрашиваются источники.
-         Директива в app/see-tile.ts, зарегистрирована глобально в main.ts. -->
-    <ul v-else class="am-grid">
-      <MediaTile
-        v-for="row in rows"
-        :key="row.mediaId"
-        v-seen="() => onSeen(row.mediaId)"
-        :title="row.title"
-        :facts="row.facts"
-        :cover="row.cover"
-        :color="row.color"
-        :score="row.score"
-        :mark="row.mark"
-        :own="row.own"
-        :done="row.done"
-        :soon="row.soon"
-        :play="row.play"
-        :adult="row.adult"
-        :regulated="row.regulated"
-        stack-tags
-        @open="open(row.mediaId)"
-      />
-    </ul>
-
-    <div v-if="hasNext" class="am-more">
-      <button class="am-btn am-btn--soft" type="button" :disabled="busy" @click="onMore">
-        {{ busy ? 'Загрузка…' : 'Показать ещё' }}
+      <button
+        class="am-btn am-btn--soft am-search__button"
+        type="button"
+        :disabled="!asked || busy"
+        @click="onEnter"
+      >
+        Найти
       </button>
+    </header>
+
+    <div v-settle-layout class="am-search__results" :aria-busy="waiting">
+      <ul
+        v-if="waiting && rows.length === 0"
+        class="am-grid am-search__grid"
+        aria-label="Загрузка результатов"
+      >
+        <li v-for="n in HOLD_COUNT" :key="n" class="am-search__hold">
+          <span class="am-skeleton am-hold__art" />
+          <span class="am-skeleton am-search__hold-line" />
+        </li>
+      </ul>
+
+      <div v-else-if="!asked" class="am-empty am-search__empty">
+        <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
+        <h2>Поиск по названию аниме</h2>
+      </div>
+
+      <div v-else-if="trouble && rows.length === 0" class="am-empty am-search__empty">
+        <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
+        <h2>Каталог не ответил</h2>
+        <button class="am-btn am-search__button" type="button" @click="onEnter">Повторить</button>
+      </div>
+
+      <div v-else-if="short" class="am-empty am-search__empty">
+        <span class="am-empty__mark"><EmptyMark name="keyboard" /></span>
+        <p>Автопоиск начинается от {{ MIN_WORD_LEN }} символов. Enter запускает поиск сразу.</p>
+      </div>
+
+      <div v-else-if="rows.length === 0" class="am-empty am-search__empty">
+        <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
+        <h2>Ничего не найдено</h2>
+      </div>
+
+      <ul v-else v-settle-layout class="am-grid am-search__grid">
+        <MediaTile
+          v-for="row in rows"
+          :key="row.mediaId"
+          v-seen="() => onSeen(row.mediaId)"
+          :title="row.title"
+          :facts="row.facts"
+          :cover="row.cover"
+          :color="row.color"
+          :score="row.score"
+          :list-status="row.listStatus"
+          :repeat="row.repeat"
+          :note="row.note"
+          :own="row.own"
+          :done="row.done"
+          :ongoing="row.ongoing"
+          :soon="row.soon"
+          :play="row.play"
+          :adult="row.adult"
+          :regulated="row.regulated"
+          @open="open(row.mediaId)"
+        />
+      </ul>
+
+      <div v-if="hasNext" class="am-search__more">
+        <p v-if="trouble" class="am-search__message" role="status">
+          Не удалось загрузить следующую страницу.
+        </p>
+        <button
+          class="am-btn am-btn--soft am-search__button"
+          type="button"
+          :disabled="busy"
+          @click="onMore"
+        >
+          {{ busy ? 'Загрузка…' : trouble ? 'Повторить' : 'Показать ещё' }}
+        </button>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-/* Поле поиска — главный предмет экрана, а не одна из контролок в ряду.
-   Обёртка — label: клик по капсуле целиком ставит курсор в поле. */
-.am-hunt {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-height: clamp(48px, 5vw, 60px);
-  padding: 0 clamp(16px, 1.6vw, 24px);
-  cursor: text;
-  background: var(--am-glass);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  box-shadow: inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur)) saturate(1.4);
-  transition:
-    border-color var(--am-mid) var(--am-ease),
-    box-shadow var(--am-mid) var(--am-ease);
-}
-
-/* Свечение вместо обводки поверх капсулы: два кольца одно в другом
-   выглядели браком рисования. */
-.am-hunt:focus-within {
-  border-color: rgb(var(--am-accent-rgb) / 0.6);
-  box-shadow:
-    inset 0 1px 0 var(--am-edge),
-    var(--am-sh-glow);
-}
-
-.am-hunt__mark {
-  font-size: 18px;
-  color: var(--am-faint);
-  transition: color var(--am-mid) var(--am-ease);
-}
-
-.am-hunt:focus-within .am-hunt__mark {
-  color: var(--am-accent);
-}
-
-/* Своё поле без рамки и фона: рамка живёт на капсуле выше. */
-.am-hunt__field {
-  flex: 1 1 auto;
+.am-search {
+  gap: 16px;
   min-width: 0;
-  font: inherit;
-  font-size: clamp(14px, 1.1vw, 16px);
-  color: var(--am-text);
-  background: none;
-  border: 0;
 }
 
-.am-hunt__field::placeholder {
-  color: var(--am-faint);
-}
-
-.am-hunt__field:focus {
-  outline: none;
-}
-
-/* Крестик очистки у type=search рисуется темным квадратом на светлой теме:
-   приводим его к цвету текста. */
-.am-hunt__field::-webkit-search-cancel-button {
-  cursor: pointer;
-  filter: grayscale(1) opacity(0.6);
-}
-
-/* Счётчик внутри поля: отдельная строка ради одного числа сдвигала
-   всю выдачу вниз. */
-.am-hunt__num {
-  flex: 0 0 auto;
-  padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--am-dim);
-  background: var(--am-fill-2);
-  border-radius: var(--am-r-cap);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Заглушка — элемент сетки, а общий .am-hold в слое тем сам сетка:
-   внутри .am-grid его надо вернуть в колонку. */
-.am-hold {
+.am-search__toolbar {
   display: flex;
-  flex-direction: column;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.am-search .am-search__button {
+  min-height: 38px;
+  padding-inline: 16px;
+  border-radius: 6px;
+  box-shadow: none;
+  transform: none;
+}
+
+.am-search__toolbar .am-search__button {
+  margin-inline-start: auto;
+}
+
+.am-search__grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--am-tile)), 1fr));
+  gap: clamp(12px, 1.15vw, 22px);
+}
+
+.am-search__hold {
+  display: grid;
   gap: 9px;
 }
 
-.am-hold__art {
-  display: block;
-  aspect-ratio: 2 / 3;
-}
-
-.am-hold__line {
+.am-search__hold-line {
   display: block;
   width: 72%;
   height: 12px;
-  border-radius: var(--am-r-s);
+  border-radius: 4px;
 }
 
-.am-more {
-  display: flex;
-  justify-content: center;
-  padding: 6px 0 10px;
+.am-search__empty {
+  gap: 10px;
+  min-height: 190px;
+  text-align: center;
+}
+
+.am-search__empty h2,
+.am-search__empty p,
+.am-search__message {
+  margin: 0;
+}
+
+.am-search__empty h2 {
+  color: var(--am-text);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.am-search__more {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.am-search__message {
+  color: var(--am-dim);
+  font-size: 13px;
 }
 </style>

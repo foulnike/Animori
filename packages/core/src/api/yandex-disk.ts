@@ -71,15 +71,17 @@ function problem(status: number, text: string, what: string): string {
   const words = said(text)
   const tail = words === '' ? '' : `: ${words}`
 
-  if (status === 401) return 'Яндекс Диск не принял токен. Проверьте токен или получите новый.'
+  if (status === 401)
+    return 'Яндекс Диск не принял токен. Можно проверить токен или получить новый.'
   if (status === 403) {
     return `Токен Яндекс Диска не даёт доступа к папке приложения${tail}`
   }
   if (status === 404) return `На Яндекс Диске этого нет${tail}`
   if (status === 409) return `Яндекс Диск не может это сделать сейчас${tail}`
   if (status === 413) return 'Копия больше, чем Яндекс Диск принимает одним файлом'
-  if (status === 423) return 'Файл копии занят другой работой на Диске: повторите через минуту'
-  if (status === 429) return 'Яндекс Диск просит сбавить темп: повторите через минуту'
+  if (status === 423) return 'Файл копии сейчас занят. Запрос можно повторить через минуту.'
+  if (status === 429)
+    return 'Яндекс Диск ограничил частоту запросов. Запрос можно повторить через минуту.'
   if (status === 507) return 'На Яндекс Диске не хватает места для копии'
   if (status >= 500) return `Яндекс Диск ответил ошибкой ${status}: это на их стороне`
 
@@ -91,9 +93,10 @@ function publicProblem(status: number, text: string, what: string): string {
   const words = said(text)
   const tail = words === '' ? '' : `: ${words}`
 
-  if (status === 404) return 'По этой ссылке ничего нет: проверьте её или опубликуйте копию заново'
+  if (status === 404)
+    return 'По этой ссылке нет копии. Возможно, ссылка неверна или нужна новая публикация.'
   if (status === 429) {
-    return 'Яндекс ограничил скачивание по этой ссылке: повторите позже'
+    return 'Яндекс ограничил скачивание по этой ссылке. Запрос можно повторить позже.'
   }
   if (status >= 500) return `Яндекс Диск ответил ошибкой ${status}: это на их стороне`
 
@@ -109,7 +112,7 @@ function offline(e: unknown, what: string): string {
     typeof e === 'object' && e !== null && 'kind' in e ? (e as { kind: unknown }).kind : ''
 
   if (kind === 'timeout') return `${what}: Яндекс Диск не ответил вовремя`
-  return `${what}: запрос до Яндекс Диска не дошёл — проверьте сеть`
+  return `${what}: запрос до Яндекс Диска не дошёл. Стоит проверить подключение.`
 }
 
 /** Тело ответа объектом. Разбор один на всех, кто спрашивает метаданные. */
@@ -186,7 +189,7 @@ const okStatus = (status: number): boolean => status >= 200 && status < 300
  */
 export async function connect(token: string): Promise<DiskResult<true>> {
   const what = 'Проверка токена'
-  if (token.trim() === '') return { ok: false, problem: 'Введите токен Яндекс Диска' }
+  if (token.trim() === '') return { ok: false, problem: 'Для подключения нужен токен Яндекс Диска' }
 
   try {
     const step = await Bridge.cloud.connect(token)

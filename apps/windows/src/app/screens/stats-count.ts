@@ -16,7 +16,7 @@ import { formatWord, statusList, statusWord } from '../labels'
 /**
  * Отбор показа — тот же, что у строк списка и счётчиков «Моё»: взрослое прячет тумблер, а не этот экран. Свой счёт у статистики разошёлся бы с соседней вкладкой на глазах, и причину никто бы не нашёл.
  */
-const VIEW: EntryFilter = { hideAdult: true }
+export const STATS_VIEW: EntryFilter = { hideAdult: true }
 
 /** Сколько лет рисуется столбиками: без потолка. Ряд уезжает за край по горизонтали, и список
  *  с пятнадцатью годами никого не лишает — обрезанный ряд молчал бы об отброшенных годах. */
@@ -141,6 +141,7 @@ export interface StatsSummary {
    * Просмотрено по году выпуска аниме. Ось другая, чем у `years`: там «когда досмотрели», здесь «когда вышло» — сортировка кота одна, а год разный.
    */
   releases: ReleaseBar[]
+  decades: ReleaseBar[]
   /** Просмотрено серий у аниме без известного года выпуска: в гистограмму они не попадают. */
   episodesNoYear: number
 }
@@ -165,6 +166,7 @@ export function emptyStats(): StatsSummary {
     scores: [],
     years: [],
     releases: [],
+    decades: [],
     episodesNoYear: 0,
   }
 }
@@ -343,7 +345,7 @@ function formatSlices(counts: ReadonlyMap<string, number>, total: number): PieSl
 }
 
 /** Год и месяц из даты снимка ГГГГ-ММ-ДД; всё прочее, включая пустоту, — «даты нет». */
-function dateParts(date: string | null): { year: number; month: number } | null {
+export function dateParts(date: string | null): { year: number; month: number } | null {
   if (typeof date !== 'string') return null
 
   const hit = /^(\d{4})-(\d{2})-\d{2}$/.exec(date)
@@ -373,7 +375,7 @@ export function buildStats(): StatsSummary {
   let watchedMinutes = 0
 
   for (const entry of eachEntry()) {
-    if (!matchesEntry(entry, VIEW)) continue
+    if (!matchesEntry(entry, STATS_VIEW)) continue
 
     summary.titles += 1
 
@@ -457,15 +459,15 @@ export function buildStats(): StatsSummary {
   }
 
   // Суммы по сериям берём у отборов ядра: своя арифметика рядом с чужой разошлась бы на фильтрах.
-  summary.episodes = totalProgress(VIEW)
-  summary.meanScore = averageScore(VIEW)
+  summary.episodes = totalProgress(STATS_VIEW)
+  summary.meanScore = averageScore(STATS_VIEW)
   summary.hidden = Math.max(0, entryCount() - summary.titles)
 
   const time = watchTime(watchedMinutes)
   summary.hours = time.hours
   summary.days = time.days
 
-  const byStatus = countByStatus(VIEW)
+  const byStatus = countByStatus(STATS_VIEW)
   summary.completed = byStatus.get('COMPLETED') ?? 0
   summary.running = (byStatus.get('CURRENT') ?? 0) + (byStatus.get('REPEATING') ?? 0)
 
@@ -531,23 +533,30 @@ export function buildStats(): StatsSummary {
     }
   })
 
-  // Годы выпуска: только те, где что-то смотрели, и с потолком — иначе столбики стали бы в ниточку.
-  const releasedYears = [...yearReleases.keys()].sort((a, b) => a - b)
-  const releaseShare = heightsOf(releasedYears.map((year) => yearReleases.get(year)?.episodes ?? 0))
-  summary.releases = releasedYears.map((year, at) => {
-    const bucket = yearReleases.get(year) ?? blankAccum()
-
-    return {
-      year,
-      titles: bucket.titles,
-      episodes: bucket.episodes,
-      hours: round1(bucket.minutes / 60),
-      meanScore: bucket.rated > 0 ? round2(bucket.sum / bucket.rated) : 0,
-      share: releaseShare[at] ?? 0,
-    }
-  })
+  summary.releases = releaseBars(yearReleases)
+  const decades = new Map<number, Accum>()
+  for (const [year, total] of yearReleases) {
+    const decade = Math.floor(year / 10) * 10
+    const bucket = decades.get(decade) ?? blankAccum()
+    addAccum(bucket, total)
+    decades.set(decade, bucket)
+  }
+  summary.decades = releaseBars(decades)
 
   return summary
+}
+
+function releaseBars(buckets: ReadonlyMap<number, Accum>): ReleaseBar[] {
+  const ordered = [...buckets].sort(([a], [b]) => a - b)
+  const shares = heightsOf(ordered.map(([, bucket]) => bucket.episodes))
+  return ordered.map(([year, bucket], at) => ({
+    year,
+    titles: bucket.titles,
+    episodes: bucket.episodes,
+    hours: round1(bucket.minutes / 60),
+    meanScore: bucket.rated > 0 ? round2(bucket.sum / bucket.rated) : 0,
+    share: shares[at] ?? 0,
+  }))
 }
 
 /**
@@ -558,7 +567,7 @@ export function looklessIds(): number[] {
   const ids: number[] = []
 
   for (const entry of eachEntry()) {
-    if (!matchesEntry(entry, VIEW)) continue
+    if (!matchesEntry(entry, STATS_VIEW)) continue
 
     // И вид, и длина живут в двух местах: память списка (приехала с ним) и добранный склад обликов.
     const look = peekLook(entry.mediaId)

@@ -10,6 +10,7 @@ import {
   entryCount,
   forgetCollection,
   initCollection,
+  pullFromAniListByNick,
   pullFromMalFile,
   pullFromShikimori,
   refreshFromServer,
@@ -41,6 +42,7 @@ import CloudBox from '../components/CloudBox.vue'
 import CreditsBox from '../components/CreditsBox.vue'
 import DateField from '../components/DateField.vue'
 import ProxyBox from '../components/ProxyBox.vue'
+import SettingSection from '../components/SettingSection.vue'
 import TileMark from '../components/TileMark.vue'
 import { tagWord } from '../tag-words'
 import { pickTextFile } from '../load-file'
@@ -54,14 +56,17 @@ const version = __ANIMORI_VERSION__
 
 const desktop = isDesktop()
 
-const adultEntry = currentRoute.value.params.id === 'adult'
-const adultHeading = ref<HTMLElement | null>(null)
-const openPanels = ref<Record<string, boolean>>({ adult: adultEntry })
-
-function togglePanel(name: string): void {
-  openPanels.value[name] = !openPanels.value[name]
-  if (name === 'adult' && !openPanels.value.adult) closeAge()
-}
+const entryPanel = currentRoute.value.params.id
+const adultSection = ref<InstanceType<typeof SettingSection> | null>(null)
+const importSection = ref<InstanceType<typeof SettingSection> | null>(null)
+const openPanels = ref({
+  adult: entryPanel === 'adult',
+  import: entryPanel === 'import',
+  data: false,
+  look: false,
+  about: false,
+  debug: false,
+})
 
 const system = systemName()
 
@@ -71,14 +76,6 @@ const DATASET_URL = 'https://github.com/foulnike/animori-data'
 /// Внешние ссылки из окна открываются только оболочкой: target="_blank" в WebView2 отбрасывается молча, без окна и без ошибки.
 function onDatasetLink(): void {
   void Bridge.shell.openExternal(DATASET_URL)
-}
-
-/** Адрес репозитория и просьба при нём. В «О программе», а не окном при запуске: окно на старте читается вымогательством.
- * Звезда значит «пригодилась», issue — «сломалось», и обе вещи делаются в одном месте. */
-const REPO_URL = 'https://github.com/foulnike/Animori'
-
-function onRepoLink(): void {
-  void Bridge.shell.openExternal(REPO_URL)
 }
 
 /**
@@ -137,7 +134,11 @@ async function onLogger(): Promise<void> {
 }
 
 /** Спрошено ли подтверждение переноса: даже слияние двигает записи, а замена вычищает список целиком. */
-const asking = ref(false)
+type AniListImportSource = 'nick' | 'account'
+const asking = ref<AniListImportSource | null>(null)
+const anilistImport = ref<AniListImportSource | null>(null)
+const anilistNick = ref(settings.anilistNick)
+const anilistNote = ref('')
 
 /** Спрошено ли подтверждение удаления: местные записи вернуть потом неоткуда — их нет ни на каком сервере. */
 const askingDrop = ref(false)
@@ -274,15 +275,16 @@ function onLogin(): void {
 /** Отключение счёта: связь рвётся, список остаётся местным (3.16) — раньше выход уносил список совсем. */
 function onLogout(): void {
   void guard(async () => {
-    note.value = ''
-    asking.value = false
+    anilistNote.value = ''
+    asking.value = null
 
     await logout()
     const left = await unlinkCollection()
     login.value = null
     await readState()
 
-    note.value = left > 0 ? `Аккаунт отключён. Записей в списке: ${left}.` : 'Аккаунт отключён.'
+    anilistNote.value =
+      left > 0 ? `Аккаунт отключён. Записей в списке: ${left}.` : 'Аккаунт отключён.'
   })
 }
 
@@ -298,26 +300,38 @@ function onManual(): void {
 /** Перенос списка с AniList одним из двух способов; зовётся только из подтверждения, никогда сам.
  * Итог говорится числами: после слияния важно не общее число, а что стало с набранным здесь. */
 function onPull(mode: PullMode): void {
-  asking.value = false
+  const source = asking.value
+  const nick = anilistNick.value.trim()
+  if (!source || busy.value || (source === 'nick' && !nick)) return
+  asking.value = null
+  anilistImport.value = source
 
   void guard(async () => {
-    note.value = ''
-    const done = await refreshFromServer(mode)
+    anilistNote.value = ''
+    const done =
+      source === 'nick' ? await pullFromAniListByNick(nick, mode) : await refreshFromServer(mode)
     await readState()
 
-    note.value = importResultText(done)
+    anilistNote.value = importResultText(done)
+  }).finally(() => {
+    anilistImport.value = null
   })
 }
 
 /** Нажатие на кнопку переноса: сначала вопрос, действие потом. */
-function onAsk(): void {
-  note.value = ''
+function onAsk(source: AniListImportSource): void {
+  if (busy.value || (source === 'nick' && !anilistNick.value.trim())) return
+  anilistNote.value = ''
   error.value = ''
-  asking.value = true
+  asking.value = source
 }
 
 function onCancel(): void {
-  asking.value = false
+  asking.value = null
+}
+
+function rememberAniListNick(): void {
+  void saveSetting('anilistNick', 'am_anilist_nick', anilistNick.value.trim())
 }
 
 /** Ник запоминается по уходу из поля: набирать его заново на телевизоре пультом — то ещё удовольствие. */
@@ -648,7 +662,8 @@ function updateWide(event: MediaQueryListEvent): void {
 
 onMounted(() => {
   wideWindow.addEventListener('change', updateWide)
-  if (adultEntry) void nextTick(() => adultHeading.value?.focus())
+  if (entryPanel === 'adult') void nextTick(() => adultSection.value?.focus())
+  if (entryPanel === 'import') void nextTick(() => importSection.value?.focus())
 
   void guard(refreshAuth)
   void readState()
@@ -658,25 +673,18 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
 </script>
 
 <template>
-  <section class="am-page">
+  <section v-settle-layout class="am-page">
     <div class="am-set">
       <div class="am-set__col am-set__col--split">
         <div id="am-set-main" class="am-set__col">
           <!-- Импорт списка: две половины одного вида. У каждой знак сервиса,
          название, строка состояния, кнопки и свои ответы. -->
-          <div class="am-panel am-box" :class="{ 'am-panel--closed': !openPanels.import }">
-            <h3
-              class="am-h3 am-panel__title"
-              role="button"
-              tabindex="0"
-              :aria-expanded="Boolean(openPanels.import)"
-              @click="togglePanel('import')"
-              @keydown.enter.prevent="togglePanel('import')"
-              @keydown.space.prevent="togglePanel('import')"
-            >
-              <TileMark name="download" /> Импорт списка
-            </h3>
-
+          <SettingSection
+            ref="importSection"
+            v-model:open="openPanels.import"
+            title="Импорт списка"
+            icon="download"
+          >
             <!-- AniList. Знак берёт components/BrandMark.vue из файла
            src/app/brand/anilist.svg: фирменный вектор, а не наш рисунок. -->
             <div class="am-serv">
@@ -685,12 +693,8 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
 
                 <span class="am-serv__text">
                   <span class="am-serv__name">AniList</span>
-                  <span class="am-serv__note">
-                    {{
-                      authStatus.authorized
-                        ? `Подключён ${expiryText(authStatus.expiresAt)}.`
-                        : 'Нужен вход в аккаунт.'
-                    }}
+                  <span v-if="authStatus.authorized" class="am-serv__note">
+                    Подключён {{ expiryText(authStatus.expiresAt) }}.
                   </span>
                 </span>
 
@@ -700,15 +704,46 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                 </span>
               </div>
 
+              <form class="am-row" @submit.prevent="onAsk('nick')">
+                <label class="am-field">
+                  <input
+                    v-model.trim="anilistNick"
+                    class="am-input"
+                    type="text"
+                    aria-label="Никнейм AniList"
+                    placeholder="Никнейм AniList"
+                    :disabled="busy"
+                    @change="rememberAniListNick"
+                  />
+                </label>
+                <button
+                  class="am-btn am-list-import"
+                  type="submit"
+                  :disabled="busy || !anilistNick"
+                  :aria-busy="anilistImport === 'nick'"
+                >
+                  <span
+                    v-if="anilistImport === 'nick'"
+                    class="am-list-import__spin"
+                    aria-hidden="true"
+                  />
+                  {{ anilistImport === 'nick' ? 'Переносим…' : 'Импортировать' }}
+                </button>
+              </form>
+
+              <p v-if="anilistImport === 'nick'" class="am-meta" role="status">
+                Идёт перенос, не закрывайте окно.
+              </p>
+
               <p v-if="!desktop" class="am-meta">
-                Вход работает только в приложении. Запустите <code>npm run tauri dev</code>.
+                Для входа нужен запуск приложения через <code>npm run tauri dev</code>.
               </p>
 
               <template v-else>
                 <div class="am-row">
                   <button
                     v-if="!authStatus.authorized"
-                    class="am-btn"
+                    class="am-btn am-btn--ghost"
                     type="button"
                     :disabled="busy"
                     @click="onLogin"
@@ -726,8 +761,8 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                   </button>
 
                   <template v-if="authStatus.authorized">
-                    <button class="am-btn" type="button" :disabled="busy" @click="onAsk">
-                      {{ busy ? 'Импорт…' : 'Импортировать' }}
+                    <button class="am-btn" type="button" :disabled="busy" @click="onAsk('account')">
+                      {{ anilistImport === 'account' ? 'Переносим…' : 'Импортировать из аккаунта' }}
                     </button>
                     <button
                       class="am-btn am-btn--ghost"
@@ -738,31 +773,6 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                       Отключить
                     </button>
                   </template>
-                </div>
-
-                <!-- Вопрос перед переносом: одно число и два способа рядом. Разницу говорят подписи
-               кнопок, поэтому абзац объяснений здесь убран — он повторял их втрое длиннее. -->
-                <div v-if="asking" class="am-ask">
-                  <p class="am-ask__text">
-                    При замене текущие записи ({{ listCount }}) будут удалены.
-                  </p>
-
-                  <div class="am-row">
-                    <button class="am-btn" type="button" :disabled="busy" @click="onPull('merge')">
-                      Добавить недостающее
-                    </button>
-                    <button
-                      class="am-btn am-btn--ghost"
-                      type="button"
-                      :disabled="busy"
-                      @click="onPull('replace')"
-                    >
-                      Заменить текущий список
-                    </button>
-                    <button class="am-btn am-btn--ghost" type="button" @click="onCancel">
-                      Отмена
-                    </button>
-                  </div>
                 </div>
 
                 <!-- Показывается только после нажатия: до него окна входа нет
@@ -790,9 +800,32 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                     Сохранить
                   </button>
                 </div>
-
-                <p v-if="error" class="am-error">{{ error }}</p>
               </template>
+
+              <div v-if="asking" class="am-ask">
+                <p class="am-ask__text">
+                  При замене текущие записи ({{ listCount }}) будут удалены.
+                </p>
+                <div class="am-row">
+                  <button class="am-btn" type="button" :disabled="busy" @click="onPull('merge')">
+                    Добавить недостающее
+                  </button>
+                  <button
+                    class="am-btn am-btn--ghost"
+                    type="button"
+                    :disabled="busy"
+                    @click="onPull('replace')"
+                  >
+                    Заменить текущий список
+                  </button>
+                  <button class="am-btn am-btn--ghost" type="button" @click="onCancel">
+                    Отмена
+                  </button>
+                </div>
+              </div>
+
+              <p v-if="anilistNote" class="am-note" role="status">{{ anilistNote }}</p>
+              <p v-if="error" class="am-error">{{ error }}</p>
             </div>
 
             <!-- Шикимори. Знак тоже фирменный, из src/app/brand/shikimori.svg. -->
@@ -811,21 +844,21 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                     v-model="shikiNick"
                     class="am-input"
                     type="text"
-                    aria-label="Имя открытого профиля Шикимори"
-                    placeholder="Имя открытого профиля"
+                    aria-label="Никнейм Шикимори"
+                    placeholder="Никнейм Шикимори"
                     :disabled="shikiBusy"
                     @change="onShikiNick"
                   />
                 </label>
                 <button
                   v-tip="'Забрать список с Шикимори: слиянием или с заменой'"
-                  class="am-btn am-shiki-import"
+                  class="am-btn am-list-import"
                   type="button"
                   :disabled="shikiBusy || !shikiNick.trim()"
                   :aria-busy="shikiBusy"
                   @click="onShikiAsk"
                 >
-                  <span v-if="shikiBusy" class="am-shiki-import__spin" aria-hidden="true" />
+                  <span v-if="shikiBusy" class="am-list-import__spin" aria-hidden="true" />
                   {{ shikiBusy ? 'Переносим…' : 'Импортировать' }}
                 </button>
               </div>
@@ -874,8 +907,10 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                 <span class="am-serv__text">
                   <span class="am-serv__name">MyAnimeList</span>
                   <span class="am-serv__note">
-                    Перейдите
-                    <button class="am-link" type="button" @click="onMalExportLink">сюда</button>
+                    Файл XML можно выгрузить на
+                    <button class="am-link" type="button" @click="onMalExportLink">
+                      MyAnimeList
+                    </button>
                     → «Export my anime list».
                   </span>
                 </span>
@@ -899,8 +934,8 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
              список целиком. -->
               <div v-if="askingMal && malFile" class="am-ask">
                 <p class="am-ask__text">
-                  Файл: {{ malFile.name }}, записей в нём {{ malFile.count }}. Записей у вас:
-                  {{ listCount }}.
+                  Файл: {{ malFile.name }}, записей в нём {{ malFile.count }}. Записей в моём
+                  списке: {{ listCount }}.
                 </p>
 
                 <div class="am-row">
@@ -929,22 +964,10 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
               <p v-if="malNote" class="am-note">{{ malNote }}</p>
               <p v-if="malError" class="am-error">{{ malError }}</p>
             </div>
-          </div>
+          </SettingSection>
 
           <!-- Данные: что лежит на этом диске и что с этим можно сделать. -->
-          <div class="am-panel am-box" :class="{ 'am-panel--closed': !openPanels.data }">
-            <h3
-              class="am-h3 am-panel__title"
-              role="button"
-              tabindex="0"
-              :aria-expanded="Boolean(openPanels.data)"
-              @click="togglePanel('data')"
-              @keydown.enter.prevent="togglePanel('data')"
-              @keydown.space.prevent="togglePanel('data')"
-            >
-              <TileMark name="data" /> Данные
-            </h3>
-
+          <SettingSection v-model:open="openPanels.data" title="Данные" icon="data">
             <ul class="am-facts">
               <li class="am-fact">
                 <span class="am-fact__name">Записей в списке</span>
@@ -1081,45 +1104,32 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
             </div>
 
             <p v-if="note" class="am-note">{{ note }}</p>
-          </div>
+          </SettingSection>
         </div>
         <div class="am-set__col">
-          <div class="am-panel am-box" :class="{ 'am-panel--closed': !openPanels.look }">
-            <h3
-              class="am-h3 am-panel__title"
-              role="button"
-              tabindex="0"
-              :aria-expanded="Boolean(openPanels.look)"
-              @click="togglePanel('look')"
-              @keydown.enter.prevent="togglePanel('look')"
-              @keydown.space.prevent="togglePanel('look')"
-            >
-              <TileMark name="look" /> Оформление
-            </h3>
-
-            <div class="am-skins">
+          <SettingSection v-model:open="openPanels.look" title="Оформление" icon="look">
+            <div class="am-set-choice" role="group" aria-label="Цветовая тема">
               <button
                 v-for="item in APPEARANCES"
                 :key="item.name"
                 v-tip="item.hint"
-                class="am-skins__btn"
-                :class="{ 'am-skins__btn--on': item.name === appearance }"
+                class="am-set-choice__button"
                 type="button"
+                :aria-pressed="item.name === appearance"
                 @click="setAppearance(item.name)"
               >
-                <span class="am-skins__mark" aria-hidden="true">{{ item.mark }}</span>
-                <span class="am-skins__name">{{ item.title }}</span>
+                <TileMark :name="item.icon" />
+                {{ item.title }}
               </button>
             </div>
 
             <div
-              class="am-family am-family--settings"
+              class="am-set-choice am-set-choice--family"
               role="group"
               aria-label="Оформление интерфейса"
             >
               <button
-                class="am-family__btn"
-                :class="{ 'am-family__btn--on': visualTheme === 'standard' }"
+                class="am-set-choice__button"
                 type="button"
                 :aria-pressed="visualTheme === 'standard'"
                 @click="setVisualTheme('standard')"
@@ -1127,8 +1137,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                 Стандартная
               </button>
               <button
-                class="am-family__btn"
-                :class="{ 'am-family__btn--on': visualTheme === 'lain' }"
+                class="am-set-choice__button"
                 type="button"
                 :aria-pressed="visualTheme === 'lain'"
                 @click="setVisualTheme('lain')"
@@ -1136,51 +1145,46 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                 Lain
               </button>
             </div>
-          </div>
+          </SettingSection>
 
-          <div class="am-panel am-box" :class="{ 'am-panel--closed': !openPanels.adult }">
-            <h3
-              ref="adultHeading"
-              class="am-h3 am-panel__title"
-              role="button"
-              tabindex="0"
-              :aria-expanded="Boolean(openPanels.adult)"
-              @click="togglePanel('adult')"
-              @keydown.enter.prevent="togglePanel('adult')"
-              @keydown.space.prevent="togglePanel('adult')"
+          <SettingSection
+            ref="adultSection"
+            v-model:open="openPanels.adult"
+            title="Контент 18+"
+            icon="adult"
+            @update:open="
+              (expanded) => {
+                if (!expanded) closeAge()
+              }
+            "
+          >
+            <div
+              class="am-set-choice am-adult-control"
+              role="group"
+              aria-label="Фильтрация контента 18+"
             >
-              <TileMark name="adult" /> Контент 18+
-            </h3>
-
-            <div class="am-adult-control" role="radiogroup" aria-label="Фильтрация контента 18+">
               <button
-                class="am-adult-mode"
-                :class="{ 'am-adult-mode--active': adultMode === 'full' }"
+                class="am-set-choice__button am-adult-mode"
                 type="button"
-                role="radio"
-                :aria-checked="adultMode === 'full'"
+                :aria-pressed="adultMode === 'full'"
                 @click="setAdultMode('full')"
               >
                 <span class="am-adult-mode__chip am-adult-mode__chip--muted">18+</span>
                 <span><strong>Скрыто</strong></span>
               </button>
               <button
-                class="am-adult-mode"
-                :class="{ 'am-adult-mode--active': adultMode === 'partial' }"
+                class="am-set-choice__button am-adult-mode"
                 type="button"
-                role="radio"
-                :aria-checked="adultMode === 'partial'"
+                :aria-pressed="adultMode === 'partial'"
                 @click="setAdultMode('partial')"
               >
                 <span class="am-adult-mode__chip am-adult-mode__chip--blue">18+</span>
                 <span><strong>Частично</strong></span>
               </button>
               <button
-                class="am-adult-mode"
-                :class="{ 'am-adult-mode--active': adultMode === 'none' }"
+                class="am-set-choice__button am-adult-mode"
                 type="button"
-                role="radio"
-                :aria-checked="adultMode === 'none'"
+                :aria-pressed="adultMode === 'none'"
                 @click="setAdultMode('none')"
               >
                 <span class="am-adult-mode__chip am-adult-mode__chip--red">18+</span>
@@ -1202,7 +1206,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
             <div v-if="adultMode === 'partial' && ageVerified" class="am-adult-options">
               <p class="am-adult-options__title">Синие теги</p>
               <p class="am-adult-options__hint">
-                Выберите, какие категории скрывать, и задайте порог для каждой.
+                Для каждой категории можно настроить свой порог скрытия.
               </p>
               <label v-for="(rule, name) in adultTagRules" :key="name" class="am-adult-tag">
                 <input
@@ -1239,7 +1243,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
             <!-- Вопрос о возрасте стоит под тумблером, а не отдельным окном: уход с экрана его
            закрывает. Поле даты своё: системное на тёмных темах выбивалось из стекла. -->
             <div v-if="askingAge" class="am-age">
-              <p class="am-age__ask">Укажите ваш возраст</p>
+              <p class="am-age__ask">Возрастная группа</p>
 
               <div class="am-age__row">
                 <DateField
@@ -1257,22 +1261,10 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
 
               <p v-if="ageError" class="am-error">{{ ageError }}</p>
             </div>
-          </div>
+          </SettingSection>
 
           <Teleport defer to="#am-set-right" :disabled="wide">
-            <div class="am-panel am-box" :class="{ 'am-panel--closed': !openPanels.about }">
-              <h3
-                class="am-h3 am-panel__title"
-                role="button"
-                tabindex="0"
-                :aria-expanded="Boolean(openPanels.about)"
-                @click="togglePanel('about')"
-                @keydown.enter.prevent="togglePanel('about')"
-                @keydown.space.prevent="togglePanel('about')"
-              >
-                <TileMark name="about" /> О программе
-              </h3>
-
+            <SettingSection v-model:open="openPanels.about" title="О программе" icon="about">
               <ul class="am-facts">
                 <li class="am-fact">
                   <span class="am-fact__name">Версия</span>
@@ -1290,42 +1282,6 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                 </li>
               </ul>
 
-              <!-- Плашка репозитория: не строка заметок, а приглашение — свой фон и своё сердце,
-           нажимается вся плашка. Почему именно здесь и так — у REPO_URL в скрипте. -->
-              <button class="am-repo" type="button" @click="onRepoLink">
-                <svg
-                  class="am-repo__heart"
-                  viewBox="0 0 16 16"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <!-- Градиент сердцу задан классами: stop-color через var() в атрибуте не читается,
-               только css-свойством; оттенок из темы, на всех трёх темах сердце своё. -->
-                  <defs>
-                    <linearGradient
-                      id="am-repo-heart"
-                      x1="2.4"
-                      y1="2.4"
-                      x2="13.6"
-                      y2="13.6"
-                      gradientUnits="userSpaceOnUse"
-                    >
-                      <stop class="am-repo__stop" offset="0" />
-                      <stop class="am-repo__stop am-repo__stop--end" offset="1" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    fill="url(#am-repo-heart)"
-                    d="M8 14.1S1.9 10.3 1.9 6.1C1.9 3.9 3.7 2.4 5.5 2.4 6.8 2.4 7.6 3.1 8 4c.4-.9 1.2-1.6 2.5-1.6 1.8 0 3.6 1.5 3.6 3.7 0 4.2-6.1 8-6.1 8Z"
-                  />
-                </svg>
-
-                <span class="am-repo__text">
-                  AniMori — бесплатное приложение без рекламы и телеметрии. Поддержите проект
-                  звёздочкой на GitHub. Там же можно сообщить об ошибке.
-                </span>
-              </button>
-
               <!-- Свежесть датасета — единственное, за чем человеку приходится следить
            руками, поэтому про просрочку говорим словами, а не одной цифрой выше. -->
               <p v-if="datasetStale" class="am-stale">
@@ -1337,7 +1293,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
 
               <!-- Источники и права — последнее в панели: дальше читать нечего. -->
               <CreditsBox />
-            </div>
+            </SettingSection>
           </Teleport>
         </div>
       </div>
@@ -1347,24 +1303,10 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
         <ProxyBox />
 
         <Teleport defer to="#am-set-main" :disabled="!wide">
-          <div class="am-panel am-box" :class="{ 'am-panel--closed': !openPanels.debug }">
-            <h3
-              class="am-h3 am-panel__title"
-              role="button"
-              tabindex="0"
-              :aria-expanded="Boolean(openPanels.debug)"
-              @click="togglePanel('debug')"
-              @keydown.enter.prevent="togglePanel('debug')"
-              @keydown.space.prevent="togglePanel('debug')"
-            >
-              <TileMark name="debug" /> Отладка
-            </h3>
-
-            <p class="am-meta am-fine">Журнал ошибок, сетевых запросов и событий хранилища.</p>
-
+          <SettingSection v-model:open="openPanels.debug" title="Отладка" icon="debug">
             <div class="am-row">
               <button class="am-btn am-btn--ghost" type="button" @click="toLog">
-                Журнал отладки
+                <TileMark name="note" /> Журнал отладки
               </button>
 
               <!-- Консоль движка: F12 в установленном приложении не работает, а из журнала её не
@@ -1376,7 +1318,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                 :disabled="busy"
                 @click="onDevtools"
               >
-                Консоль разработчика
+                <TileMark name="debug" /> Консоль разработчика
               </button>
             </div>
 
@@ -1385,7 +1327,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
               <span class="am-switch__name">Записывать журнал отладки</span>
             </label>
             <p v-if="debugNote" class="am-note" role="status">{{ debugNote }}</p>
-          </div>
+          </SettingSection>
         </Teleport>
       </div>
     </div>

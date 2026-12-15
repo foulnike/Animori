@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
     </ul>
 
     <div v-if="rows.length >= limit" class="am-log__more">
-      <button class="am-btn am-btn--soft" type="button" @click="onMore">Показать ещё</button>
+      <button class="am-btn am-btn--more" type="button" @click="onMore">Показать ещё</button>
     </div>
   </section>
 </template>

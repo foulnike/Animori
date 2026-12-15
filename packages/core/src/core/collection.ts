@@ -1,6 +1,11 @@
 // Хозяин коллекции: единственный источник правды о списке. Правки здесь, на сервер не уезжают. Перенос из трёх источников (AniList, Шикимори, файл MAL) идёт через одни слияние и замещение.
 
-import { fetchUserList, fetchViewer, type RawListEntry } from '../api/anilist-list'
+import {
+  fetchPublicUserList,
+  fetchUserList,
+  fetchViewer,
+  type RawListEntry,
+} from '../api/anilist-list'
 import { importMalList } from '../api/mal-import'
 import { importShikiList } from '../api/shikimori-list'
 import { Logger } from '../utils/logger'
@@ -109,6 +114,7 @@ let initInFlight: Promise<number> | null = null
 
 /** Идущий перенос: второй вызов ждёт первый, а не шлёт свой запрос. */
 let refreshInFlight: Promise<PullResult> | null = null
+let publicAniListInFlight = false
 
 /** Идущий перенос с Шикимори. Страж свой: чужой итог переноса с AniList соврал бы в числах. */
 let shikiInFlight: Promise<ShikiPullResult> | null = null
@@ -262,6 +268,7 @@ function replaceFromServer(raw: RawListEntry[]): PullResult {
 /**
  * Перенос с сервера в память; по прямому действию человека. Без входа — отказ; идущий перенос переиспользуется. */
 export async function refreshFromServer(mode: PullMode = 'merge'): Promise<PullResult> {
+  if (publicAniListInFlight) throw new Error('Импорт уже идёт.')
   if (refreshInFlight) return refreshInFlight
 
   refreshInFlight = (async () => {
@@ -310,12 +317,37 @@ export async function refreshFromServer(mode: PullMode = 'merge'): Promise<PullR
   }
 }
 
+/** Публичный список импортируется как внешняя коллекция, без привязки аккаунта. */
+export async function pullFromAniListByNick(
+  nick: string,
+  mode: PullMode = 'merge',
+): Promise<PullResult> {
+  if (publicAniListInFlight || refreshInFlight || shikiInFlight || malInFlight) {
+    throw new Error('Импорт уже идёт.')
+  }
+  publicAniListInFlight = true
+  try {
+    await initCollection()
+    const raw = await fetchPublicUserList(nick)
+    if (raw.length === 0) throw new Error('В открытом списке AniList нет доступных записей.')
+
+    const done = mode === 'replace' ? replaceFromServer(raw) : mergeFromServer(raw)
+    await saveSnapshotNow({ backup: true })
+    touched()
+    Logger('DB', `Публичный список AniList импортирован (${done.mode}): ${raw.length} записей`)
+    return done
+  } finally {
+    publicAniListInFlight = false
+  }
+}
+
 /**
  * Перенос с Шикимори по нику; правила те же, что у AniList. Хозяин списка НЕ меняется: хозяин — счёт AniList. */
 export async function pullFromShikimori(
   nick: string,
   mode: PullMode = 'merge',
 ): Promise<ShikiPullResult> {
+  if (publicAniListInFlight) throw new Error('Импорт уже идёт.')
   if (shikiInFlight) return shikiInFlight
 
   shikiInFlight = (async () => {
@@ -375,6 +407,7 @@ export async function pullFromMalFile(
   xml: string,
   mode: PullMode = 'merge',
 ): Promise<MalPullResult> {
+  if (publicAniListInFlight) throw new Error('Импорт уже идёт.')
   if (malInFlight) return malInFlight
 
   malInFlight = (async () => {

@@ -40,7 +40,7 @@ import {
 } from './home-activity'
 
 /**
- * Без панели: календарик живёт внутри плашки приветствия, где своя стеклянная карточка была бы второй карточкой внутри карточки. Остаётся только содержание — сетка и модалка дня.
+ * В баннере календарь использует компактную подложку по ширине сетки.
  */
 const props = withDefaults(defineProps<{ bare?: boolean }>(), { bare: false })
 
@@ -576,8 +576,7 @@ onBeforeUnmount(() => {
 }
 
 /*
- * Внутри плашки приветствия. Не карточка в карточке, а лунка: сквозь просвет стекла с крупной розеткой квадраты
- * тонули в лепестках. Отсюда плотная подложка и ни одной своей тени, ширина — от года (max-content).
+ * В баннере плотность задаёт подложка: чернила проходят мимо сетки, а цвет клеток сохраняется.
  */
 .am-act--bare {
   /* Правый край плашки: год прижат вправо, и под ним — подпись с переключателями. По умолчанию
@@ -585,12 +584,14 @@ onBeforeUnmount(() => {
   align-self: flex-end;
   width: max-content;
   max-width: 100%;
-  padding: 10px 12px 12px;
-  background: color-mix(in srgb, var(--am-panel) 92%, transparent);
+  padding: 8px clamp(8px, 1vw, 12px) 7px;
+  background:
+    linear-gradient(180deg, rgb(var(--am-accent-rgb) / 0.045), transparent 44px),
+    color-mix(in srgb, var(--am-panel) 88%, transparent);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-l);
+  border-radius: 8px;
   box-shadow: inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(7px);
 }
 
 /*

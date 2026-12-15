@@ -42,10 +42,10 @@ import {
 import {
   finishSpot,
   flushWatchKeep,
-  forgetSpot,
   peekShare,
   peekSpot,
   rememberSpot,
+  restartSpot,
   splitSpot,
   spotKey,
   whenWatchReady,
@@ -629,7 +629,7 @@ async function onStreamDead(text: string, kind: DeadKind): Promise<void> {
   trouble.value = text
 }
 
-/** «Сначала»: человек не согласен с меткой. Забываем её, чтобы не спорить. */
+/** «Сначала»: оставляем в памяти явный сброс точки продолжения. */
 function doRestart(): void {
   if (veil.value) return
 
@@ -639,7 +639,7 @@ function doRestart(): void {
     resumeTimer = 0
   }
 
-  if (spot !== '') forgetSpot(spot)
+  restartSpot(spot)
 
   const el = videoEl.value
   if (el === null) return
@@ -1196,7 +1196,7 @@ onBeforeUnmount(() => {
   <section class="am-page">
     <div v-if="mediaId === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="question" /></span>
-      <span>Выберите аниме</span>
+      <span>Аниме не выбрано</span>
       <button class="am-btn am-btn--soft" type="button" @click="navigate('search')">
         Открыть каталог
       </button>
@@ -1237,7 +1237,6 @@ onBeforeUnmount(() => {
               playsinline
               preload="metadata"
             ></video>
-
             <button
               v-if="!veil"
               class="am-play__tap"
@@ -1429,6 +1428,7 @@ onBeforeUnmount(() => {
                             class="am-play__opt"
                             :class="{ 'am-play__opt--on': quality.on }"
                             type="button"
+                            :aria-pressed="quality.on"
                             @click="takeHeight(quality.height)"
                           >
                             <span class="am-play__opt-tick">

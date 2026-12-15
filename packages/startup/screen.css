@@ -1,0 +1,343 @@
+:root {
+  --am-start-bg: #000;
+  --am-start-text: #f1f5fc;
+  --am-start-muted: #a7a5bc;
+  --am-start-accent: #aa8cff;
+  --am-start-glow: rgb(167 129 255 / 9%);
+  --am-start-halo: radial-gradient(ellipse 32% 40% at 50% 43%, var(--am-start-glow), transparent);
+  background-color: var(--am-start-bg);
+}
+
+[data-am-skin='dark'] {
+  --am-start-bg: #070a10;
+  --am-start-text: #e9eef8;
+  --am-start-muted: #b2a7c7;
+  --am-start-glow: rgb(167 129 255 / 24%);
+}
+
+[data-am-skin='light'] {
+  --am-start-bg: #f2f5fb;
+  --am-start-text: #211a37;
+  --am-start-muted: #625875;
+  --am-start-accent: #6546ab;
+  --am-start-glow: rgb(157 111 231 / 28%);
+  --am-start-mark-filter: saturate(1.2) brightness(0.78);
+}
+
+[data-am-family='lain'] {
+  --am-start-text: #e4f8fa;
+  --am-start-muted: #91b5bd;
+  --am-start-accent: #8ee9ff;
+  --am-start-signal: #ff405f;
+  --am-start-glow: rgb(65 206 235 / 9%);
+  --am-start-scan: rgb(142 233 255 / 11%);
+  --am-start-mark-filter: hue-rotate(-64deg) saturate(1.2) brightness(1.15);
+  --am-start-halo:
+    radial-gradient(ellipse 33% 43% at 50% 43%, var(--am-start-glow), transparent),
+    repeating-linear-gradient(0deg, var(--am-start-scan) 0 1px, transparent 1px 5px);
+  --am-start-halo-mask: radial-gradient(ellipse 52% 56% at 50% 45%, #000 12%, transparent 85%);
+}
+
+[data-am-family='lain'][data-am-skin='dark'] {
+  --am-start-bg: #05070b;
+  --am-start-text: #d9f5f7;
+  --am-start-glow: rgb(65 206 235 / 23%);
+}
+
+[data-am-family='lain'][data-am-skin='light'] {
+  --am-start-bg: #cbd9da;
+  --am-start-text: #0a171b;
+  --am-start-muted: #36555c;
+  --am-start-accent: #006b83;
+  --am-start-signal: #c32942;
+  --am-start-glow: rgb(55 202 220 / 30%);
+  --am-start-scan: rgb(0 79 96 / 12%);
+  --am-start-mark-filter: hue-rotate(-64deg) saturate(1.55) brightness(0.65);
+}
+
+/* Пока интро идёт, отрисовка главного экрана не должна проступать у края окна. */
+:root:has(> body > #boot:not([data-revealing])) {
+  overflow: hidden;
+}
+
+body:has(> #boot:not([data-revealing])) > #app {
+  opacity: 0;
+}
+
+.am-start {
+  --am-start-length: 2200ms;
+  --am-start-type-delay: 960ms;
+  --am-start-type-step: 68ms;
+  --am-start-mark-size: clamp(66px, 15vmin, 124px);
+  --am-start-title-size: clamp(27px, 5.2vmin, 46px);
+  --am-start-signature-size: clamp(106px, 15vmin, 132px);
+  --am-start-credit-gap: 10px;
+  --am-start-safe-top: 0px;
+  --am-start-safe-bottom: 0px;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: var(--am-start-safe-top) 16px var(--am-start-safe-bottom);
+  background: var(--am-start-bg);
+  color: var(--am-start-text);
+}
+
+[data-am-start='tv'] .am-start {
+  --am-start-mark-size: clamp(64px, 14vmin, 148px);
+  --am-start-title-size: clamp(27px, 5.4vmin, 56px);
+  --am-start-signature-size: clamp(106px, 16vmin, 148px);
+  --am-start-credit-gap: 14px;
+}
+
+[data-am-start='phone'] .am-start {
+  --am-start-mark-size: clamp(64px, 22vmin, 104px);
+  --am-start-title-size: clamp(27px, 8.7vmin, 38px);
+  --am-start-signature-size: 112px;
+  --am-start-credit-gap: 12px;
+  --am-start-safe-top: max(env(safe-area-inset-top, 0px), var(--am-sys-top, 0px));
+  --am-start-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--am-sys-bottom, 0px));
+}
+
+[data-am-reload] .am-start::before,
+[data-am-reload] .am-start__lockup {
+  display: none;
+}
+
+:root:not([data-am-appearance-ready]) .am-start::before,
+:root:not([data-am-appearance-ready]) .am-start__lockup,
+:root:not([data-am-appearance-ready]) .am-start__wait {
+  visibility: hidden;
+}
+
+.am-start[data-intro-pending]::before,
+.am-start[data-intro-pending] *,
+.am-start[data-intro-pending] *::before {
+  animation-play-state: paused;
+}
+
+[data-am-reload] .am-start {
+  --am-start-length: 150ms;
+}
+
+.am-start::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--am-start-halo);
+  mask-image: var(--am-start-halo-mask, none);
+  animation: am-start-glow 1450ms ease-out both;
+  content: '';
+}
+
+.am-start__lockup {
+  display: grid;
+  justify-items: center;
+  row-gap: clamp(4px, 1.2vmin, 8px);
+  padding-block-end: clamp(8px, 4vmin, 24px);
+}
+
+.am-start__mark {
+  display: block;
+  width: var(--am-start-mark-size);
+  height: var(--am-start-mark-size);
+  filter: var(--am-start-mark-filter, none);
+  animation: am-start-bloom 850ms cubic-bezier(0.22, 0.75, 0.22, 1) both;
+}
+
+.am-start__title {
+  margin: 0;
+  font:
+    500 var(--am-start-title-size) / 1.1 system-ui,
+    sans-serif;
+  letter-spacing: -0.035em;
+  animation: am-start-title 530ms cubic-bezier(0.2, 0.72, 0.26, 1) 400ms both;
+}
+
+[data-am-family='lain'] .am-start__title {
+  font-family: 'Lucida Console', 'Cascadia Mono', ui-monospace, monospace;
+  letter-spacing: 0.015em;
+  text-shadow: 1px 1px 0 color-mix(in srgb, var(--am-start-signal) 58%, transparent);
+}
+
+.am-start__credit {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-block-start: var(--am-start-credit-gap);
+  animation: am-start-appear var(--am-start-type-delay) step-end both;
+}
+
+.am-start__by {
+  color: var(--am-start-muted);
+  font:
+    400 clamp(12px, 2.4vmin, 15px) / 1 ui-monospace,
+    monospace;
+}
+
+.am-start__signature {
+  display: block;
+  width: var(--am-start-signature-size);
+  height: auto;
+  fill: currentColor;
+}
+
+.am-start__letters > g {
+  animation: am-start-appear
+    calc(var(--am-start-type-delay) + var(--am-start-type-step) * var(--am-start-letter)) step-end
+    both;
+}
+
+.am-start__letters > :nth-child(1) {
+  --am-start-letter: 1;
+}
+.am-start__letters > :nth-child(2) {
+  --am-start-letter: 2;
+}
+.am-start__letters > :nth-child(3) {
+  --am-start-letter: 3;
+}
+.am-start__letters > :nth-child(4) {
+  --am-start-letter: 4;
+}
+.am-start__letters > :nth-child(5) {
+  --am-start-letter: 5;
+}
+.am-start__letters > :nth-child(6) {
+  --am-start-letter: 6;
+}
+.am-start__letters > :nth-child(7) {
+  --am-start-letter: 7;
+}
+.am-start__letters > :nth-child(8) {
+  --am-start-letter: 8;
+}
+.am-start__letters > :nth-child(9) {
+  --am-start-letter: 9;
+}
+
+.am-start__cursor {
+  fill: var(--am-start-signal, var(--am-start-accent));
+  transform: translateX(783px);
+  animation: am-start-type calc(var(--am-start-type-step) * 9) steps(9, end)
+    var(--am-start-type-delay) both;
+}
+
+.am-start__wait {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--am-start-safe-bottom) + clamp(16px, 8%, 72px));
+  width: 108px;
+  height: 2px;
+  margin-inline: auto;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--am-start-accent) 20%, transparent);
+  animation: am-start-wait var(--am-start-length) step-end both;
+}
+
+.am-start__wait::before {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--am-start-accent);
+  animation: am-start-progress 1500ms cubic-bezier(0.32, 0.08, 0.54, 0.97) var(--am-start-length)
+    infinite;
+  content: '';
+}
+
+@keyframes am-start-glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  60% {
+    opacity: 0.94;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0.62;
+    transform: scale(1);
+  }
+}
+
+@keyframes am-start-bloom {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.74) rotate(-9deg);
+  }
+  66% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.04) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0);
+  }
+}
+
+@keyframes am-start-title {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes am-start-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes am-start-type {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(783px);
+  }
+}
+
+@keyframes am-start-wait {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes am-start-progress {
+  from {
+    transform: translateX(-105%);
+  }
+  to {
+    transform: translateX(275%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .am-start::before,
+  .am-start__mark,
+  .am-start__title,
+  .am-start__credit,
+  .am-start__letters > g,
+  .am-start__cursor,
+  .am-start__wait,
+  .am-start__wait::before {
+    animation: none;
+  }
+}

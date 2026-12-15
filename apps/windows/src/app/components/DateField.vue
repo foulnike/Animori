@@ -271,6 +271,7 @@ watch(
   font-weight: 600;
   letter-spacing: 0.1em;
   font-variant-numeric: tabular-nums;
+  border-radius: var(--am-sheet-radius, var(--am-r-cap));
 }
 
 .am-date--fit .am-date__input {
@@ -295,6 +296,7 @@ watch(
 .am-date__today,
 .am-date__wipe {
   min-height: var(--am-touch);
+  border-radius: var(--am-sheet-radius, var(--am-r-cap));
 }
 
 .am-date__today {

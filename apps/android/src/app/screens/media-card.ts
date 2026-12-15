@@ -650,7 +650,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
       if (mine !== run) return
 
       if (!found) {
-        trouble.value = 'Сервер не отдал это аниме. Попробуйте позже.'
+        trouble.value = 'Сервер не вернул карточку аниме. Запрос можно повторить позже.'
         return
       }
 

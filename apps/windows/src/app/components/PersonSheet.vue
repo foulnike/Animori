@@ -36,6 +36,7 @@ import { holdDialog } from '../dialog-focus'
 import PersonSummary from './PersonSummary.vue'
 import RichText from './RichText.vue'
 import SakuraBloom from './SakuraBloom.vue'
+import TileMark from './TileMark.vue'
 
 const props = defineProps<{ start: PersonTarget }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -177,7 +178,7 @@ function characterWork(item: StaffCard['characters'][number]): string {
 
 function shownTabs(): Tab[] {
   const out: Tab[] = []
-  if (biography.value) out.push('desc')
+  if (current.value.kind === 'staff' || biography.value) out.push('desc')
   if (current.value.kind === 'staff') {
     if (staffCharacters().length > 0) out.push('characters')
     if (shownWorks().length > 0) out.push('works')
@@ -447,72 +448,62 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="root"
-    class="am-sheet am-sheet--veil"
+    class="am-card-window am-person-window"
     role="dialog"
     aria-modal="true"
-    aria-label="Карточка персоны"
+    :aria-label="current.kind === 'character' ? 'Персонаж' : 'Автор'"
     @click.self="emit('close')"
   >
-    <div class="am-sheet__box">
-      <!-- Шапка стоит на месте: прокручивается только тело ниже. -->
-      <header class="am-sheet__head">
+    <div class="am-card-window__panel">
+      <header class="am-card-window__bar">
+        <span class="am-ps-kind">{{ current.kind === 'character' ? 'Персонаж' : 'Автор' }}</span>
+        <div class="am-ps-acts">
+          <button
+            v-if="depth > 0"
+            v-tip="'Шаг назад'"
+            class="am-card-window__icon am-ps-back"
+            type="button"
+            aria-label="Назад"
+            @click="goBackPerson"
+          >
+            <TileMark name="chevron" />
+          </button>
+          <button class="am-ps-close" type="button" aria-label="Закрыть" @click="emit('close')">
+            <SakuraBloom />
+            <TileMark name="close" />
+          </button>
+        </div>
+      </header>
+
+      <div ref="box" class="am-card-window__body am-ps-body">
         <div class="am-ps-top">
           <div class="am-ps-portrait">
             <img
               v-if="largeImage()"
-              class="am-ps-portrait__img"
+              class="am-poster am-ps-portrait__img"
               :src="largeImage()!"
-              :alt="fullName()"
+              alt=""
               decoding="async"
             />
-            <span v-else class="am-ps-portrait__img am-ps-portrait__img--empty" aria-hidden="true">
+            <span
+              v-else
+              class="am-poster am-ps-portrait__img am-ps-portrait__img--empty"
+              aria-hidden="true"
+            >
               {{ fullName().slice(0, 1) }}
             </span>
           </div>
 
           <div class="am-ps-names">
-            <p class="am-ps-names__full">{{ fullName() }}</p>
+            <h2 class="am-card-window__title am-ps-names__full">{{ fullName() }}</h2>
             <p v-if="ruPerson" class="am-ps-names__russian">{{ ruPerson.russian }}</p>
             <p v-if="nativeName()" class="am-ps-names__native">{{ nativeName() }}</p>
             <p v-if="altNames().length" class="am-ps-names__alt">
               {{ altNames().join(' · ') }}
             </p>
           </div>
-
-          <!-- Управление окном одной группой в правом углу: шаг назад по цепочке
-               стоит рядом с закрытием, а не отдельной строкой над шапкой. -->
-          <div class="am-ps-acts">
-            <button
-              v-if="depth > 0"
-              v-tip="'Шаг назад'"
-              class="am-ps-back"
-              type="button"
-              @click="goBackPerson"
-            >
-              <!-- Стрелка нарисована, а не набрана знаком ← из шрифта:
-                   глиф шёл тоньше остального интерфейса. -->
-              <span class="am-ps-back__sign" aria-hidden="true">
-                <svg class="am-ps-back__chev" viewBox="0 0 16 16">
-                  <path d="M9.9 3.3 5.2 8l4.7 4.7" />
-                </svg>
-              </span>
-              <span class="am-ps-back__word">Назад</span>
-            </button>
-
-            <button
-              class="am-sheet__close"
-              type="button"
-              aria-label="Закрыть"
-              @click="emit('close')"
-            >
-              <SakuraBloom />
-              <span aria-hidden="true">×</span>
-            </button>
-          </div>
         </div>
-      </header>
 
-      <div ref="box" class="am-sheet__body">
         <PersonSummary
           v-if="summary.length"
           :key="current.kind + ':' + current.personId"
@@ -529,18 +520,15 @@ onBeforeUnmount(() => {
 
         <!-- Описание -->
         <template v-else>
-          <!-- Пока русский источник не ответил, вместо описания заглушка:
-               чужой текст, который подменится русским, читать хуже пустой полосы. -->
-          <span v-if="ruWait" class="am-skeleton am-ps-skel" />
-          <span v-if="ruWait" class="am-skeleton am-ps-skel am-ps-skel--short" />
-
           <!-- Недоезд говорится прямо и лечится кнопкой: молчаливый постер
                заставлял перезагружать всё окно. -->
           <div v-if="cardFailed || (ruFailed && !biography)" class="am-ps-fail">
             <p class="am-ps-fail__word">
               {{ cardFailed ? 'Не удалось загрузить карточку' : 'Не удалось загрузить описание' }}
             </p>
-            <button class="am-btn am-btn--ghost" type="button" @click="retry">Повторить</button>
+            <button class="am-btn am-btn--ghost am-ps-action" type="button" @click="retry">
+              Повторить
+            </button>
           </div>
 
           <div v-if="!busy && shownTabs().length > 1" class="am-ps-tabs" role="tablist">
@@ -558,6 +546,10 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
+          <template v-if="ruWait && shownTab() === 'desc'">
+            <span class="am-skeleton am-ps-skel" />
+            <span class="am-skeleton am-ps-skel am-ps-skel--short" />
+          </template>
           <p v-if="shownTab() === 'desc' && biography && !biography.fromShiki" class="am-ps-lang">
             Описание AniList
           </p>
@@ -580,7 +572,7 @@ onBeforeUnmount(() => {
           </div>
           <button
             v-if="shownTab() === 'desc' && longDesc() && !expanded"
-            class="am-btn am-btn--ghost am-ps-wide"
+            class="am-btn am-btn--ghost am-ps-wide am-ps-action"
             type="button"
             @click="expanded = true"
           >
@@ -617,13 +609,17 @@ onBeforeUnmount(() => {
               >
                 <img
                   v-if="work.cover"
-                  class="am-ps-work__art"
+                  class="am-poster am-ps-work__art"
                   :src="work.cover"
                   :alt="workName(work)"
                   loading="lazy"
                   decoding="async"
                 />
-                <span v-else class="am-ps-work__art am-ps-work__art--empty" aria-hidden="true">
+                <span
+                  v-else
+                  class="am-poster am-ps-work__art am-ps-work__art--empty"
+                  aria-hidden="true"
+                >
                   {{ workName(work).slice(0, 1) }}
                 </span>
                 <span class="am-ps-work__name">{{ workName(work) }}</span>
@@ -704,83 +700,43 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-.am-sheet {
-  position: fixed;
-  inset: 0;
+.am-person-window {
   z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(12px, 3vw, 40px);
-  background: var(--am-veil);
-  backdrop-filter: blur(8px);
-  animation: am-veil-in var(--am-mid) var(--am-ease-soft) both;
 }
 
-/* Два этажа: шапка и прокручиваемое тело. Подвала больше нет: единственная
-   его кнопка уводила на AniList, а пустая полка со границей только ела высоту. */
-.am-sheet__box {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 16px;
-  width: 100%;
-  max-width: 820px;
-  max-height: min(90vh, 940px);
-  padding: clamp(18px, 2.2vw, 28px);
-  overflow: hidden;
-  background: linear-gradient(165deg, var(--am-glass-2), var(--am-glass));
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-xl);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur-strong)) saturate(1.5);
-  animation: am-sheet-in var(--am-mid) var(--am-ease) both;
+.am-ps-kind {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--am-dim);
+  text-transform: uppercase;
 }
 
-@keyframes am-veil-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes am-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-}
-
-.am-sheet__head {
+.am-ps-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.am-sheet__body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-right: 4px;
-  overflow-y: auto;
+  gap: 14px;
 }
 
 .am-ps-tabs {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--am-line-soft);
 }
 
 .am-ps-tab {
-  height: var(--am-ctl);
-  padding: 0 15px;
+  min-height: 34px;
+  padding: 4px 11px;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   color: var(--am-dim);
   cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--am-window-radius);
 }
 
 .am-ps-tab:hover,
@@ -805,108 +761,42 @@ onBeforeUnmount(() => {
   margin-left: auto;
 }
 
-/* Цель нажатия 44px; круг и сакуру рисует вложенный слой, а кнопка остаётся прямоугольной —
-   так держатся попадание курсора и кольцо фокуса. Оттенки цветка от --am-hover, тень мелкая (--am-sh-1). */
-.am-sheet__close {
+.am-ps-close {
   --am-bloom-deep: var(--am-bloom-base);
   --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-bloom-base));
-  --am-bloom-shade: var(--am-sh-1);
 
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
+  width: 36px;
+  height: 36px;
   padding: 0;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
   color: var(--am-dim);
   cursor: pointer;
   background: none;
   border: 0;
-
-  /* Ничего не красит: держит круглым только кольцо :focus-visible. */
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
+  border-radius: 50%;
 }
 
-.am-sheet__close:hover,
-.am-sheet__close:focus-visible {
-  color: var(--am-text);
-}
-
-/* Знак поднят над цветком: слой цветка накрыл бы обычное содержимое.
-   Центровку держит place-items родителя, и сдвиг её не сбивает. */
-.am-sheet__close > span {
+.am-ps-close :deep(.am-tile-mark) {
   position: relative;
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
+  color: inherit;
 }
 
-.am-sheet__close:hover > span,
-.am-sheet__close:focus-visible > span {
-  transform: translateY(-1px);
-}
-
-/* Шаг назад по цепочке «персонаж → сэйю»: капсула со знаком в кружке,
-   как у кнопки возврата в шапке приложения. */
-.am-ps-back {
-  display: flex;
-  flex: none;
-  gap: 8px;
-  align-items: center;
-  height: var(--am-ctl);
-  padding: 0 14px 0 6px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
-}
-
-.am-ps-back:hover,
-.am-ps-back:focus-visible {
+.am-ps-close:is(:hover, :focus-visible) {
   color: var(--am-text);
-  background: var(--am-hover);
-  border-color: rgb(var(--am-accent-rgb) / 0.45);
 }
 
-/* Кружок знака: без него стрелка проваливалась в подложку капсулы. */
-.am-ps-back__sign {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  color: var(--am-accent);
-  background: var(--am-accent-soft);
-  border-radius: var(--am-r-cap);
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-ps-back:hover .am-ps-back__sign,
-.am-ps-back:focus-visible .am-ps-back__sign {
-  transform: translateX(-2px);
-}
-
-.am-ps-back__word {
-  white-space: nowrap;
+.am-ps-back :deep(.am-tile-mark) {
+  rotate: 180deg;
 }
 
 /* Шапка */
 .am-ps-top {
   display: flex;
   gap: clamp(14px, 1.6vw, 22px);
-  align-items: flex-start;
+  align-items: center;
 }
 
 .am-ps-portrait {
@@ -915,12 +805,8 @@ onBeforeUnmount(() => {
 
 .am-ps-portrait__img {
   display: block;
-  width: clamp(92px, 8vw, 128px);
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
+  width: clamp(74px, 7vw, 112px);
   background: var(--am-fill-2);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-leaf);
 }
 
 .am-ps-portrait__img--empty {
@@ -937,6 +823,7 @@ onBeforeUnmount(() => {
   gap: 4px;
   min-width: 0;
   padding-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 /* У параграфов браузерные маргины, зазор держит только gap раскладки. */
@@ -945,10 +832,7 @@ onBeforeUnmount(() => {
 }
 
 .am-ps-names__full {
-  font-size: clamp(17px, 1.6vw, 22px);
-  font-weight: 700;
-  line-height: 1.22;
-  letter-spacing: -0.01em;
+  font-size: clamp(20px, 2.45vw, 36px);
 }
 
 /* Русское имя читается первым по смыслу, поэтому ярче оригинала. */
@@ -995,18 +879,25 @@ onBeforeUnmount(() => {
   margin: 0 7px;
 }
 
-/* Описание лежит на своей подложке: стена текста без границ не читалась.
-   Переносы и разметку держит сам RichText, здесь только типографика. */
 .am-ps-desc {
   flex: none;
   margin: 0;
-  padding: 14px 16px;
   font-size: 14px;
   line-height: 1.65;
-  color: var(--am-dim);
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-l);
+  color: var(--am-text);
+}
+
+.am-ps-action,
+.am-ps-body :deep(.am-person-summary__toggle) {
+  border-radius: var(--am-window-radius);
+}
+
+.am-ps-body :deep(.am-person-summary) {
+  border-radius: var(--am-window-radius);
+}
+
+.am-ps-body :deep(.am-person-summary__facts) {
+  margin-top: 6px;
 }
 
 /* Длинное описание складывается по высоте, а не режется по символам: рез размеченного текста ломал теги.
@@ -1072,14 +963,8 @@ onBeforeUnmount(() => {
 .am-ps-work__art {
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
   background: var(--am-fill-2);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-m);
-  transition:
-    border-color var(--am-fast) var(--am-ease),
-    transform var(--am-fast) var(--am-ease);
+  transition: transform var(--am-fast) var(--am-ease);
 }
 
 .am-ps-work__art--empty {
@@ -1091,7 +976,6 @@ onBeforeUnmount(() => {
 
 .am-ps-work:hover .am-ps-work__art,
 .am-ps-work:focus-visible .am-ps-work__art {
-  border-color: rgb(var(--am-accent-rgb) / 0.55);
   transform: translateY(-2px);
 }
 
@@ -1114,12 +998,10 @@ onBeforeUnmount(() => {
 
 .am-ps-voices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: 8px;
 }
 
-/* Строка сэйю — кнопка: из неё открывается его карточка в этом же окне.
-   Капсула такая же, как у авторов в блоке людей карточки. */
 .am-ps-va {
   display: flex;
   gap: 11px;
@@ -1133,7 +1015,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   background: var(--am-fill-1);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  border-radius: var(--am-window-radius);
   transition:
     background-color var(--am-fast) var(--am-ease),
     border-color var(--am-fast) var(--am-ease),
@@ -1157,7 +1039,7 @@ onBeforeUnmount(() => {
   height: 40px;
   object-fit: cover;
   background: var(--am-fill-2);
-  border-radius: var(--am-r-cap);
+  border-radius: 4px;
 }
 
 .am-ps-va__art--empty {
@@ -1185,8 +1067,6 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-/* Стрелка говорит, что строка ведёт дальше: без неё клик не угадать. Свой кружок не для красоты:
-   голая стрелка у края капсулы проваливалась в фон и стояла без своего места. */
 .am-ps-va__go {
   display: grid;
   flex: none;
@@ -1195,8 +1075,7 @@ onBeforeUnmount(() => {
   height: 26px;
   margin-left: auto;
   color: var(--am-faint);
-  background: var(--am-fill-2);
-  border-radius: var(--am-r-cap);
+  border-radius: 4px;
   transition:
     color var(--am-fast) var(--am-ease),
     background-color var(--am-fast) var(--am-ease),
@@ -1211,7 +1090,6 @@ onBeforeUnmount(() => {
 }
 
 /* Шеврон линиями: толщина и скругление концов не зависят от шрифта. */
-.am-ps-back__chev,
 .am-ps-va__chev {
   width: 13px;
   height: 13px;
@@ -1249,26 +1127,7 @@ onBeforeUnmount(() => {
   color: var(--am-dim);
 }
 
-/* Узкое окно: портрет и имена встают колонкой, иначе имена сжимает в нить. */
 @media (max-width: 620px) {
-  .am-ps-top {
-    flex-wrap: wrap;
-  }
-
-  .am-ps-portrait__img {
-    width: 84px;
-  }
-
-  /* Слово у кнопки назад уходит: в углу с закрытием на узком окне хватает
-     только знака. */
-  .am-ps-back {
-    padding: 0 6px;
-  }
-
-  .am-ps-back__word {
-    display: none;
-  }
-
   /* На узком окне постер работы чуть мельче: четырёх колонок по 104
      в тело окна уже не влезало, и полка открывалась полупостером. */
   .am-ps-works {
@@ -1277,15 +1136,6 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .am-sheet,
-  .am-sheet__box {
-    animation: none;
-  }
-
-  .am-sheet__close:hover > span,
-  .am-sheet__close:focus-visible > span,
-  .am-ps-back:hover .am-ps-back__sign,
-  .am-ps-back:focus-visible .am-ps-back__sign,
   .am-ps-work:hover .am-ps-work__art,
   .am-ps-work:focus-visible .am-ps-work__art,
   .am-ps-va:hover,

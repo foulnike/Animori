@@ -2,11 +2,13 @@
 // Рамка окна — рельс меню, шапка, сменный экран; о экранах знает только имена из routes.ts. Рельс всегда сложен: раскрывается под курсором или фокусом поверх сетки; мышью фокус снимается сразу.
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 
-import { APPEARANCES, appearance, setAppearance, setVisualTheme, visualTheme } from '../appearance'
+import { visualTheme } from '../appearance'
 import { currentRoute, goBack, navigate, navDirection } from '../router'
 import { MENU, SCREEN_TITLES } from '../router/routes'
+import { flushTierLists } from '../screens/tier-lists'
 
 import AppMark from './AppMark.vue'
+import TileMark from './TileMark.vue'
 
 const version = __ANIMORI_VERSION__
 
@@ -15,6 +17,17 @@ const title = computed(() => SCREEN_TITLES[active.value])
 
 /** Имя экрана из меню: берётся из самого состава, а не перечисляется вторично. */
 type MenuName = (typeof MENU)[number]['name']
+
+const menuMarks: Record<MenuName, string> = {
+  home: 'm3 10.5 9-7.5 9 7.5M5 9v11h5v-6h4v6h5V9',
+  lists: 'M4 5h.01M4 12h.01M4 19h.01M9 5h11M9 12h11M9 19h11',
+  'tier-lists': 'm12 3 8.5 4.5-8.5 4.5-8.5-4.5ZM3.5 12l8.5 4.5 8.5-4.5M3.5 16.5l8.5 4.5 8.5-4.5',
+  stats: 'M4 20h16M6.5 16.5v-5m5.5 5V4m5.5 12.5V8',
+  history: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0ZM12 7.5V12l3 2',
+  search: 'm15 15 5.5 5.5M17 10.25a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0Z',
+  settings:
+    'M9.8 3.2h4.4l.5 2.4 1.6.9 2.3-.8 2.2 3.8-1.8 1.6v1.8l1.8 1.6-2.2 3.8-2.3-.8-1.6.9-.5 2.4H9.8l-.5-2.4-1.6-.9-2.3.8-2.2-3.8L5 12.9v-1.8L3.2 9.5l2.2-3.8 2.3.8 1.6-.9Zm4.9 8.8a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0Z',
+}
 
 // «Назад» — только экранам, куда пришли изнутри: на экранах меню он увёл бы в пустую историю окна. Журнал обязателен: в меню его нет, и без «Назад» из него не выйти.
 const BACK_SCREENS: ReadonlyArray<string> = ['media', 'studio', 'log']
@@ -103,17 +116,23 @@ function onPick(name: MenuName, e: MouseEvent): void {
 }
 
 /** Обновление окна целиком, как в браузере: одна кнопка на все экраны. */
-function onReload(): void {
+async function onReload(): Promise<void> {
+  await flushTierLists()
   window.location.reload()
 }
 </script>
 
 <template>
-  <div class="am-shell">
+  <div
+    class="am-shell"
+    :class="{
+      'am-shell--feature': visualTheme === 'standard' && active === 'home',
+      'am-shell--compact': ['lists', 'tier-lists', 'stats', 'history', 'search'].includes(active),
+      'am-shell--player': active === 'player',
+    }"
+  >
     <aside class="am-side">
       <div class="am-side__brand">
-        <!-- Знак приложения отдельным компонентом: три темы ему нужны всегда,
-             и держать их в разметке рельса было не место. -->
         <AppMark class="am-side__logo" />
 
         <span class="am-side__name">AniMori</span>
@@ -126,27 +145,15 @@ function onReload(): void {
           v-tip="item.title"
           class="am-side__item"
           :class="{ 'am-side__item--on': item.name === active }"
+          :aria-current="item.name === active ? 'page' : undefined"
           type="button"
           @click="onPick(item.name, $event)"
         >
-          <span
-            v-if="item.icon === 'stats'"
-            class="am-side__icon am-side__icon--stats"
-            aria-hidden="true"
-          >
-            <!-- Столбики нарисованы, а не набраны знаком: готового глифа «диаграмма» нет, а ◔ от ◷
-                 истории отличался одной залитой четвертью и в 18 px читался как тот же круг. -->
-            <svg class="am-side__mark" viewBox="0 0 20 20" fill="none">
-              <path d="M4 16V9.5M10 16V4M16 16v-9.5" />
+          <span class="am-side__badge" aria-hidden="true">
+            <svg class="am-side__icon" viewBox="0 0 24 24" focusable="false">
+              <path :d="menuMarks[item.name]" />
             </svg>
           </span>
-          <span
-            v-else
-            class="am-side__icon"
-            :class="`am-side__icon--${item.name}`"
-            aria-hidden="true"
-            >{{ item.icon }}</span
-          >
           <span class="am-side__text">{{ item.title }}</span>
         </button>
       </nav>
@@ -156,67 +163,29 @@ function onReload(): void {
 
     <div class="am-body">
       <header class="am-top">
-        <!-- Стрелка нарисована, а не набрана знаком ←: текстовая стрелка
-             в каждом шрифте своя, и к остальным знакам интерфейса она не подходит. -->
-        <button v-if="canGoBack" class="am-top__back" type="button" @click="goBack">
-          <span class="am-top__sign" aria-hidden="true">
-            <svg class="am-top__arrow" viewBox="0 0 16 16">
-              <path d="M9.9 3.3 5.2 8l4.7 4.7" />
-            </svg>
-          </span>
+        <button
+          v-if="canGoBack"
+          v-tip="'Назад'"
+          class="am-top__back"
+          aria-label="Назад"
+          type="button"
+          @click="goBack"
+        >
+          <svg class="am-top__arrow" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M8.5 5.5 4 10l4.5 4.5M4 10h12" />
+          </svg>
           <span class="am-top__word">Назад</span>
         </button>
         <h1 class="am-top__title">{{ title }}</h1>
 
-        <span class="am-top__gap" />
-
-        <!-- v-tip рисует плашку, но не даёт имени скринридеру: у молчаливых кнопок
-             доступное имя задаётся явно, тем же текстом. -->
-        <div class="am-skin" role="group" aria-label="Тема оформления">
-          <button
-            v-for="item in APPEARANCES"
-            :key="item.name"
-            v-tip="item.title"
-            :aria-label="item.title"
-            class="am-skin__btn"
-            :class="{ 'am-skin__btn--on': item.name === appearance }"
-            type="button"
-            :aria-pressed="item.name === appearance"
-            @click="setAppearance(item.name)"
-          >
-            <span aria-hidden="true">{{ item.mark }}</span>
-          </button>
-        </div>
-
-        <div class="am-family" role="group" aria-label="Семейство интерфейса">
-          <button
-            class="am-family__btn"
-            :class="{ 'am-family__btn--on': visualTheme === 'standard' }"
-            type="button"
-            :aria-pressed="visualTheme === 'standard'"
-            @click="setVisualTheme('standard')"
-          >
-            Стандартная
-          </button>
-          <button
-            class="am-family__btn"
-            :class="{ 'am-family__btn--on': visualTheme === 'lain' }"
-            type="button"
-            :aria-pressed="visualTheme === 'lain'"
-            @click="setVisualTheme('lain')"
-          >
-            Lain
-          </button>
-        </div>
-
         <button
-          v-tip="'Обновить окно'"
-          aria-label="Обновить окно"
-          class="am-top__icon"
+          v-tip="'Перезагрузить окно'"
+          aria-label="Перезагрузить окно"
+          class="am-top__reload"
           type="button"
           @click="onReload"
         >
-          <span aria-hidden="true">⟳</span>
+          <TileMark name="reload" class="am-top__reload-mark" />
         </button>
       </header>
 
@@ -237,72 +206,61 @@ function onReload(): void {
 </template>
 
 <style scoped>
-/* Место под рельс держит отступ, а не колонка сетки: с fixed-рельсом сетка ставила тело в узкую колонку.
-   Ширина по сложенному рельсу: раскрытый ложится поверх содержимого и места не требует. */
+/* Колонка сохраняет ширину сложенного рельса при раскрытии меню. */
 .am-shell {
+  display: grid;
+  grid-template-columns: var(--am-side-slim) minmax(0, 1fr);
   min-height: 100vh;
-  padding-left: var(--am-side-slim);
 }
 
-/* Рельс оторван от краёв окна: прижатое стекло читалось бы тёмной полосой.
-   Поверх шапки (z-index: 5), чтобы не уезжать под её размытие; обрезка держит подписи сложенными. */
+/* Рельс закрепляется у верхнего края при прокрутке документа, как шапка. */
 .am-side {
-  position: fixed;
-  top: 14px;
-  bottom: 14px;
-  left: 14px;
+  --am-side-pad: 12px;
+  --am-side-icon-size: 20px;
+  --am-side-icon-center: calc((var(--am-side-slim) - 1px) / 2 - var(--am-side-pad));
+
+  position: sticky;
+  top: 0;
   z-index: 6;
   display: flex;
   flex-direction: column;
+  align-self: start;
   gap: 16px;
-  width: calc(var(--am-side-slim) - 14px);
-  padding: 18px 12px 16px;
-  overflow: hidden;
+  width: var(--am-side-slim);
+  height: 100vh;
+  padding: 18px var(--am-side-pad) 16px;
+  overflow: clip;
+  border-right: 1px solid var(--am-line-soft);
+  transition: width var(--am-mid) var(--am-ease);
+}
+
+.am-side::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  pointer-events: none;
   background: var(--am-glass-rail);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-xl);
-  box-shadow:
-    var(--am-sh-1),
-    inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur-strong)) saturate(1.3);
-  transition:
-    width var(--am-mid) var(--am-ease),
-    box-shadow var(--am-mid) var(--am-ease);
+  backdrop-filter: blur(var(--am-blur-strong));
 }
 
 /* Фокус равен курсору: иначе обход меню с клавиатуры шёл бы по слепым значкам.
    После мышиного выбора фокус снимает onPick: это правило держало бы рельс разложенным. */
-.am-side:hover,
-.am-side:focus-within {
-  width: calc(var(--am-side) - 14px);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
+.am-side:is(:hover, :focus-within) {
+  width: var(--am-side);
 }
 
-/* Логотип сдвинут так, чтобы его центр совпал с центрами значков меню:
-   6 + 17 ровно 14 + 9. Иначе при раскрытии ряд подпрыгивал бы влево. */
+/* Центр логотипа и значков совпадает в обоих состояниях рельса. */
 .am-side__brand {
   display: flex;
   gap: 11px;
   align-items: center;
-  padding: 2px 6px 6px;
+  padding: 2px 6px 6px calc(var(--am-side-icon-center) - 17px);
 }
 
-/* Здесь только размер и ореол: сам знак и его темы живут в AppMark.vue.
-   Ореол без сдвига: со сдвигом центр свечения не совпадал с центром эмблемы. */
 .am-side__logo {
-  flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 12px;
-  box-shadow: 0 0 22px rgb(var(--am-accent-rgb) / 0.35);
-}
-
-/* На AMOLED ореол убирается: знак там сам тёмный, и свечение вокруг него
-   на чистом чёрном читается грязным пятном. */
-:global(html[data-am-skin='amoled']) .am-side__logo {
-  box-shadow: none;
 }
 
 /* Подписи рельса гаснут вместе; display: none нельзя — текст вскакивал бы рывком.
@@ -341,12 +299,11 @@ function onReload(): void {
 }
 
 .am-side__item {
-  position: relative;
   display: flex;
   gap: 12px;
   align-items: center;
   min-height: var(--am-touch);
-  padding: 0 14px;
+  padding: 0 0 0 calc(var(--am-side-icon-center) - var(--am-touch) / 2);
   font: inherit;
   font-weight: 550;
   color: var(--am-dim);
@@ -354,19 +311,33 @@ function onReload(): void {
   cursor: pointer;
   background: none;
   border: 0;
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease);
+  transition: color var(--am-fast) var(--am-ease);
 }
 
-.am-side__item:hover {
+.am-side__item:is(:hover, :focus-visible),
+.am-side__item--on {
   color: var(--am-text);
+}
+
+.am-side__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--am-touch);
+  height: var(--am-touch);
+  border: 1px solid transparent;
+  border-radius: 50%;
+  transition:
+    background-color var(--am-fast) var(--am-ease),
+    border-color var(--am-fast) var(--am-ease);
+}
+
+.am-side__item:hover .am-side__badge {
   background: var(--am-fill-1);
 }
 
-.am-side__item--on {
-  color: var(--am-text);
+.am-side__item--on .am-side__badge {
+  border-color: rgb(var(--am-accent-rgb) / 0.5);
   background: linear-gradient(
     100deg,
     rgb(var(--am-accent-rgb) / 0.22),
@@ -374,13 +345,16 @@ function onReload(): void {
   );
 }
 
-/* Сложенный рельс: пункт — узкий бокс со значком по центру, скрытая подпись места не занимает.
-   Раскрытие (:hover, :focus-within) возвращает обычную раскладку с подписью у левого края. */
-.am-side:not(:hover):not(:focus-within) .am-side__item {
-  justify-content: center;
-  padding: 0;
-  gap: 0;
+.am-side__item:focus-visible {
+  outline: none;
 }
+
+.am-side__item:focus-visible .am-side__badge {
+  outline: 2px solid var(--am-accent);
+  outline-offset: 2px;
+}
+
+/* Скрытая подпись не занимает место в сложенном рельсе. */
 .am-side:not(:hover):not(:focus-within) .am-side__text {
   width: 0;
   height: 0;
@@ -388,50 +362,20 @@ function onReload(): void {
   opacity: 0;
 }
 
-/* Активный пункт помечен подложкой, а не каплей слева: капля повторяла штрих заголовков.
-   Подложку видно и в узком рельсе, где подписи скрыты, — она единственная метка. */
-
-/* Значок пункта — в своём квадрате с центровкой по двум осям: text-align ровнял лишь по горизонтали,
-   и ряд плясал. line-height равен высоте квадрата, чтобы глиф встал ровно в середину. */
 .am-side__icon {
-  display: grid;
   flex: none;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  font-size: 16px;
-  line-height: 18px;
-}
-
-/* Лупа в системных шрифтах мельче соседних знаков: кегль чуть больше,
-   чтобы все значки читались одной величиной. */
-.am-side__icon--search {
-  font-size: 18px;
-  line-height: 16px;
-}
-
-/* Рисованный знак статистики живёт в том же квадрате 18×18, но заметно меньше него самого:
-   наборный глиф в кегле 16 px занимает лишь часть квадрата, а полотно 18 px залило бы рамку
-   целиком и знак выглядел бы крупнее соседей. Обводка non-scaling: уменьшая полотно, держим
-   толщину линии в 2 px, иначе на светлой теме штрих сел бы в фон. */
-.am-side__icon--stats {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-}
-
-.am-side__mark {
-  width: 14px;
-  height: 14px;
-  overflow: visible;
-}
-
-.am-side__mark path {
-  stroke: currentColor;
-  stroke-width: 2;
+  width: var(--am-side-icon-size);
+  height: var(--am-side-icon-size);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
   stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  transition: color var(--am-fast) var(--am-ease);
+}
+
+.am-side__item--on .am-side__icon {
+  color: var(--am-accent);
 }
 
 .am-side__foot {
@@ -457,7 +401,8 @@ function onReload(): void {
   display: flex;
   gap: 12px;
   align-items: center;
-  padding: 14px clamp(18px, 2vw, 44px);
+  padding-block: 14px;
+  padding-inline: var(--am-page-gutter);
 }
 
 /* Граница шапки — перетекание вниз, а не линия: жёсткий край резал плитки пополам.
@@ -478,67 +423,44 @@ function onReload(): void {
   z-index: 1;
 }
 
-/* «Назад» — капсула со знаком в кружке слева. Отступ слева меньше правого:
-   у кружка своя подложка, и равные отступы читались бы дырой перед ним. */
 .am-top__back {
   display: inline-flex;
-  gap: 8px;
+  flex: 0 0 auto;
+  gap: 6px;
   align-items: center;
-  min-height: 34px;
-  padding: 0 15px 0 5px;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   color: var(--am-dim);
   cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
   transition:
     color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease),
-    box-shadow var(--am-mid) var(--am-ease);
+    background-color var(--am-fast) var(--am-ease);
 }
 
-/* Едет одна стрелка, а не вся кнопка: сдвиг капсулы тащил за собой
-   рамку и кольцо фокуса, а они должны стоять на месте. */
-.am-top__back:hover,
-.am-top__back:focus-visible {
+.am-top__back:is(:hover, :focus-visible) {
   color: var(--am-text);
   background: var(--am-fill-2);
-  border-color: rgb(var(--am-accent-rgb) / 0.45);
-  box-shadow: 0 8px 20px rgb(var(--am-accent-rgb) / 0.16);
 }
 
-/* Кружок со стрелкой: акцентная подложка держит знак как отдельное
-   действие, а не как букву перед словом. */
-.am-top__sign {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  color: var(--am-accent);
-  background: var(--am-accent-soft);
-  border-radius: var(--am-r-cap);
-  transition:
-    background-color var(--am-fast) var(--am-ease),
-    transform var(--am-fast) var(--am-ease);
-}
-
-.am-top__back:hover .am-top__sign,
-.am-top__back:focus-visible .am-top__sign {
-  background: rgb(var(--am-accent-rgb) / 0.22);
-  transform: translateX(-2px);
+.am-top__back:focus-visible {
+  outline: 2px solid var(--am-accent);
+  outline-offset: 2px;
 }
 
 .am-top__arrow {
-  width: 14px;
-  height: 14px;
+  width: 19px;
+  height: 19px;
   fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
+  stroke: currentcolor;
+  stroke-width: 1.65;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -550,156 +472,103 @@ function onReload(): void {
   letter-spacing: -0.012em;
 }
 
-.am-top__gap {
-  flex: 1;
-}
-
-/* Family selector remains part of the standard header; Lain only changes its
-   visual tokens in styles/lain.css. */
-.am-family {
-  display: inline-flex;
-  flex: none;
-  gap: 3px;
-  align-items: center;
-  padding: 3px;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-}
-
-.am-family__btn {
-  min-width: 96px;
-  min-height: 34px;
-  padding: 0 13px;
-  font: inherit;
-  font-size: 11px;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: var(--am-r-cap);
-}
-
-.am-family__btn:hover,
-.am-family__btn:focus-visible {
-  color: var(--am-text);
-  background: var(--am-fill-2);
-}
-
-.am-family__btn--on {
-  color: var(--am-text);
-  background: var(--am-fill-3);
-  box-shadow: inset 0 0 0 1px var(--am-line-soft);
-}
-
-/* Переключатель тем: три знака в одной капсуле. Подписи живут в подсказке:
-   три слова в шапке шумели бы громче заголовка экрана. */
-.am-skin {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-}
-
-/* Знаки тем разной высоты (солнце, луна, круг), поэтому центр считается
-   от кнопки, а не от строки текста. */
-.am-skin__btn {
+.am-top__reload {
   display: grid;
-  place-items: center;
-  width: 30px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
   padding: 0;
-  font: inherit;
-  font-size: 12px;
-  line-height: 1;
-  color: var(--am-faint);
-  cursor: pointer;
-  background: none;
   border: 0;
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-mid) var(--am-ease);
-}
-
-.am-skin__btn:hover,
-.am-skin__btn:focus-visible {
-  color: var(--am-text);
-}
-
-.am-skin__btn > span {
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-/* Знак поднимается вместо подсветки целой кнопки: подложка здесь
-   занята выбранной темой. */
-.am-skin__btn:hover > span,
-.am-skin__btn:focus-visible > span {
-  transform: translateY(-1px);
-}
-
-.am-skin__btn--on {
-  color: var(--am-text);
-  background: var(--am-glass-2);
-  box-shadow:
-    var(--am-sh-1),
-    inset 0 1px 0 var(--am-edge);
-}
-
-/* Круглая кнопка справа: обновляет окно целиком. */
-.am-top__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  font: inherit;
-  font-size: 16px;
-  line-height: 1;
+  border-radius: 6px;
+  background: transparent;
   color: var(--am-dim);
   cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  place-items: center;
   transition:
     color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
+    background-color var(--am-fast) var(--am-ease);
 }
 
-.am-top__icon:hover,
-.am-top__icon:focus-visible {
+.am-top__reload:is(:hover, :focus-visible) {
+  background: var(--am-fill-2);
   color: var(--am-text);
-  border-color: var(--am-accent);
 }
 
-/* Крутится сам знак, а не кнопка: поворот всей кнопки тащил за собой
-   рамку и фокусное кольцо, а они должны стоять на месте. */
-.am-top__icon > span {
-  display: block;
-  transition: transform var(--am-slow) var(--am-ease);
+.am-top__reload-mark {
+  width: 19px;
+  height: 19px;
+  transition: transform var(--am-mid) var(--am-ease);
 }
 
-.am-top__icon:hover > span,
-.am-top__icon:focus-visible > span {
-  transform: rotate(180deg);
+.am-top__reload:hover .am-top__reload-mark {
+  transform: rotate(24deg);
 }
 
 .am-view {
   flex: 1;
   width: 100%;
-  padding: clamp(16px, 1.6vw, 30px) clamp(18px, 2vw, 44px) 72px;
+  padding: clamp(16px, 1.6vw, 30px) var(--am-page-gutter) 72px;
 }
 
-/* Потолок ширины с центровкой: без него на широком окне
-   строка текста тянулась бы метрами. */
+.am-shell--compact .am-top {
+  padding-block-end: 4px;
+}
+
+.am-shell--compact .am-top::before {
+  inset-block-end: -10px;
+}
+
+.am-shell--compact .am-view {
+  padding-block-start: 2px;
+}
+
 .am-view__hold {
   width: 100%;
-  max-width: var(--am-page-max);
-  margin: 0 auto;
   animation: am-rise var(--am-mid) var(--am-ease) both;
+}
+
+.am-shell--player {
+  height: 100dvh;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: clip;
+}
+
+.am-shell--player :is(.am-body, .am-view, .am-view__hold) {
+  min-height: 0;
+}
+
+.am-shell--player .am-top {
+  flex-shrink: 0;
+}
+
+.am-shell--player .am-view {
+  display: flex;
+  padding-block: clamp(8px, 1.6dvh, 20px);
+}
+
+.am-shell--player .am-view__hold {
+  display: flex;
+  flex-direction: column;
+}
+
+.am-shell--feature {
+  --am-feature-top: 60px;
+}
+
+.am-shell--feature .am-top {
+  min-height: var(--am-feature-top);
+  padding-block: 8px;
+}
+
+.am-shell--feature .am-view {
+  padding-block-start: 0;
+  background: var(--am-bg);
+}
+
+.am-shell--feature:has(.am-hero) .am-view {
+  margin-top: calc(-1 * var(--am-feature-top));
 }
 
 /* Смена экрана всплывает, а не моргает: ключ на имени экрана перезапускает анимацию.
@@ -715,8 +584,7 @@ function onReload(): void {
   }
 }
 
-/* Экран въезжает со стороны, куда шёл человек; движется только приходящий — уходящий уже снят разметкой.
-   Сдвиг 18px — ровно боковое поле .am-view; обрезать его нельзя: внутри прилипающая панель плеера. */
+/* Сдвиг нового экрана ограничен боковым полем. */
 .am-view__hold--deep {
   animation-name: am-deep;
 }
@@ -728,7 +596,7 @@ function onReload(): void {
 @keyframes am-deep {
   from {
     opacity: 0;
-    transform: translate3d(18px, 0, 0);
+    transform: translate3d(var(--am-page-gutter), 0, 0);
   }
   to {
     opacity: 1;
@@ -739,7 +607,7 @@ function onReload(): void {
 @keyframes am-back {
   from {
     opacity: 0;
-    transform: translate3d(-18px, 0, 0);
+    transform: translate3d(calc(-1 * var(--am-page-gutter)), 0, 0);
   }
   to {
     opacity: 1;
@@ -747,14 +615,9 @@ function onReload(): void {
   }
 }
 
-/* Узкое окно: у «Назад» убирается слово, капсула становится кружком — правый отступ лишний. */
 @media (max-width: 1080px) {
   .am-top__word {
     display: none;
-  }
-
-  .am-top__back {
-    padding: 0 5px;
   }
 }
 
@@ -767,12 +630,7 @@ function onReload(): void {
   .am-side__name,
   .am-side__text,
   .am-side__foot,
-  .am-top__back:hover .am-top__sign,
-  .am-top__back:focus-visible .am-top__sign,
-  .am-skin__btn:hover > span,
-  .am-skin__btn:focus-visible > span,
-  .am-top__icon:hover > span,
-  .am-top__icon:focus-visible > span {
+  .am-top__reload:hover .am-top__reload-mark {
     transform: none;
   }
 }

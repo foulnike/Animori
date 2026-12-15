@@ -5,6 +5,8 @@ import { ref } from 'vue'
 
 import { type AppearanceName, saveSetting, settings, type VisualTheme } from '@/core/settings'
 
+import { applyStartupAppearance } from '../../../../packages/startup/appearance.mjs'
+
 interface AppearanceOption {
   name: AppearanceName
   title: string
@@ -24,8 +26,7 @@ export const appearance = ref<AppearanceName>(settings.appearance)
 export const visualTheme = ref<VisualTheme>(settings.visualTheme)
 
 function applyAppearance(name: AppearanceName): void {
-  document.documentElement.dataset.amSkin = name
-  document.documentElement.dataset.amFamily = visualTheme.value
+  applyStartupAppearance(name, visualTheme.value)
 }
 
 /** Зовётся до первой отрисовки: смена фона на глазах читается поломкой. */
@@ -37,7 +38,7 @@ export function startAppearance(): void {
 
 export function setVisualTheme(name: VisualTheme): void {
   visualTheme.value = name
-  document.documentElement.dataset.amFamily = name
+  applyAppearance(appearance.value)
   void saveSetting('visualTheme', 'am_visual_theme', name)
 }
 

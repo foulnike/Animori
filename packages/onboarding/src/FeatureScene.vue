@@ -126,8 +126,7 @@ const description = computed(
       </template>
 
       <template v-else-if="scene === 'transfer'">
-        <path d="M191 144h133" class="am-scene__route-guide" />
-        <path d="m307 138 7 6-7 6" class="am-scene__icon" />
+        <path d="M201 144h113m-9-8 9 8-9 8" class="am-scene__transfer-arrow" />
         <rect x="81" y="83" width="110" height="122" rx="16" class="am-scene__panel" />
         <rect x="324" y="72" width="115" height="144" rx="16" class="am-scene__panel" />
         <g v-if="television" data-import-source="profile">
@@ -143,8 +142,11 @@ const description = computed(
         </g>
         <path d="M115 175h42m-34 8h26m217-86h31" class="am-scene__muted-line" />
         <g class="am-scene__import-packet">
-          <rect x="289" y="136" width="16" height="16" rx="4" class="am-scene__accent-panel" />
-          <path d="M294 144h6" class="am-scene__icon am-scene__icon-small" />
+          <path d="M209 92h23l11 11v26h-34Z" class="am-scene__transfer-page" />
+          <path
+            d="M232 92v11h11m-27 6h1m5 0h13m-19 6h1m5 0h13m-19 6h1m5 0h9"
+            class="am-scene__transfer-page-lines"
+          />
         </g>
         <g class="am-scene__import-rows">
           <rect x="336" y="112" width="91" height="24" rx="6" class="am-scene__well" />

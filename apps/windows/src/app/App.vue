@@ -1,12 +1,22 @@
 <script setup lang="ts">
 // Корень приложения — только выбор экрана по адресу; разметка рамки в AppShell. Окошко человека живёт здесь: его открывают и состав тайтла, и ссылка из любого описания.
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, type Component } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onErrorCaptured,
+  onMounted,
+  ref,
+  type Component,
+} from 'vue'
 
 import { markFirstPaint } from '@/core/playable'
 import { Logger } from '@/utils/logger'
 
+import { dismissBoot } from '../../../../packages/startup/boot'
 import { refreshAuth, watchAuth } from './auth/session'
 import AppShell from './components/AppShell.vue'
+import DesktopDialogs from './components/DesktopDialogs.vue'
 import NetToast from './components/NetToast.vue'
 import { closePerson, shownPerson } from './person-layer'
 import { currentRoute, startRouter } from './router'
@@ -18,6 +28,7 @@ import './styles/lain.css'
 const SCREENS: Record<ScreenName, Component> = {
   home: defineAsyncComponent(() => import('./screens/HomeScreen.vue')),
   lists: defineAsyncComponent(() => import('./screens/ListsScreen.vue')),
+  'tier-lists': defineAsyncComponent(() => import('./screens/TierListsScreen.vue')),
   stats: defineAsyncComponent(() => import('./screens/StatsScreen.vue')),
   history: defineAsyncComponent(() => import('./screens/HistoryScreen.vue')),
   search: defineAsyncComponent(() => import('./screens/SearchScreen.vue')),
@@ -33,6 +44,20 @@ const SCREENS: Record<ScreenName, Component> = {
 const PersonSheet = defineAsyncComponent(() => import('./components/PersonSheet.vue'))
 
 const screen = computed<Component>(() => SCREENS[currentRoute.value.name])
+const appReady = ref(false)
+let revealing = false
+
+async function revealApp(): Promise<void> {
+  if (revealing) return
+  revealing = true
+  await dismissBoot()
+  appReady.value = true
+}
+
+// Ошибка загрузки экрана оставляет доступной рамку приложения и выбор другого раздела.
+onErrorCaptured(() => {
+  void revealApp()
+})
 
 let stopRouter: (() => void) | null = null
 let stopAuth: (() => void) | null = null
@@ -74,15 +99,16 @@ onBeforeUnmount(() => {
 
 <template>
   <AppShell>
-    <component :is="screen" />
+    <component :is="screen" @vue:mounted="revealApp" />
   </AppShell>
 
   <!-- Вне рамки: плашка лежит поверх всего окна и не должна попадать под блюр рельса. -->
   <NetToast />
+  <DesktopDialogs v-if="appReady" />
 
-  <!-- Рядом с рамкой, а не внутри неё: блюр рельса создаёт свой контекст
-       наложения, и окошко внутри него прижалось бы к содержимому. -->
-  <Transition name="am-sheet">
-    <PersonSheet v-if="shownPerson" :start="shownPerson" @close="closePerson" />
-  </Transition>
+  <Teleport to="body">
+    <Transition name="am-card-window">
+      <PersonSheet v-if="shownPerson" :start="shownPerson" @close="closePerson" />
+    </Transition>
+  </Teleport>
 </template>

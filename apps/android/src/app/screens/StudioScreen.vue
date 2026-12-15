@@ -296,7 +296,7 @@ async function load(add = false): Promise<void> {
     }
 
     if (failed && pool.length === 0) {
-      trouble.value = 'Каталог не ответил. Попробуйте ещё раз через минуту.'
+      trouble.value = 'Каталог не ответил. Запрос можно повторить через минуту.'
       return
     }
 
@@ -378,7 +378,7 @@ watch(studioId, () => {
     <div v-if="studioId === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="question" /></span>
       <span>Студия не выбрана: в адресе нет номера.</span>
-      <span>Откройте студию из карточки аниме.</span>
+      <span>Страница студии открывается из карточки аниме.</span>
     </div>
 
     <template v-else>

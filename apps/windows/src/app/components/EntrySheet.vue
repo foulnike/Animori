@@ -7,7 +7,7 @@ import { holdDialog } from '../dialog-focus'
 
 import DateField from './DateField.vue'
 import SakuraBloom from './SakuraBloom.vue'
-import StarBloom from './StarBloom.vue'
+import TileMark from './TileMark.vue'
 
 /** Шаг оценки. Десятибалльная шкала у AniList дробная, половины достаточно. */
 const SCORE_STEP = 0.5
@@ -307,25 +307,25 @@ onBeforeUnmount(() => {
                Говорит «без сохранения»: крестик выбрасывает правки, и молчать об этом нельзя. -->
           <button
             v-tip="'Закрыть без сохранения'"
-            class="am-sheet__close"
+            class="am-sheet__round am-sheet__close"
             type="button"
             aria-label="Закрыть без сохранения"
             @click="onDrop"
           >
             <SakuraBloom />
-            <span aria-hidden="true">×</span>
+            <TileMark name="close" />
           </button>
         </header>
 
         <div class="am-sheet__body">
           <section class="am-field am-field--wide">
             <span class="am-field__name">Закладка</span>
-            <div class="am-picks">
+            <div class="am-sheet__tabs" role="group" aria-label="Закладка">
               <button
                 v-for="item in statuses"
                 :key="item.key"
-                class="am-pick"
-                :class="{ 'am-pick--on': item.key === pickStatus }"
+                class="am-sheet__segment"
+                :aria-pressed="item.key === pickStatus"
                 type="button"
                 @click="pickStatus = item.key"
               >
@@ -334,12 +334,12 @@ onBeforeUnmount(() => {
             </div>
           </section>
 
-          <section class="am-field am-field--wide">
+          <section class="am-field am-field--wide am-field--score">
             <span class="am-field__name">Оценка</span>
             <div class="am-step-row">
               <button
                 v-tip="'Меньше'"
-                class="am-step"
+                class="am-sheet__round"
                 type="button"
                 aria-label="Меньше"
                 @click="bumpScore(-SCORE_STEP)"
@@ -350,7 +350,7 @@ onBeforeUnmount(() => {
               <span class="am-step__value">{{ markText(pickScore) }}</span>
               <button
                 v-tip="'Больше'"
-                class="am-step"
+                class="am-sheet__round"
                 type="button"
                 aria-label="Больше"
                 @click="bumpScore(SCORE_STEP)"
@@ -360,18 +360,17 @@ onBeforeUnmount(() => {
               </button>
             </div>
 
-            <div class="am-picks am-picks--mid">
+            <div class="am-score" role="group" aria-label="Быстрая оценка">
               <button
                 v-for="mark in QUICK_MARKS"
                 :key="mark"
-                class="am-pick am-pick--num"
-                :class="{ 'am-pick--on': mark === pickScore }"
+                class="am-sheet__segment am-score__mark"
                 :style="markStyle(mark)"
+                :aria-pressed="mark === pickScore"
                 type="button"
                 @click="setScore(mark)"
               >
-                <StarBloom />
-                <span>{{ mark }}</span>
+                {{ mark }}
               </button>
             </div>
           </section>
@@ -381,10 +380,10 @@ onBeforeUnmount(() => {
 
             <!-- Прыжок к потолку живёт только при известном потолке: без итога
                  ехать некуда, и кнопка-обманка в ряду хуже её отсутствия. -->
-            <div class="am-step-row am-step-row--ends">
+            <div class="am-step-row">
               <button
                 v-tip="'В начало'"
-                class="am-step"
+                class="am-sheet__round"
                 type="button"
                 aria-label="В начало"
                 @click="resetParts"
@@ -402,7 +401,7 @@ onBeforeUnmount(() => {
               </button>
               <button
                 v-tip="'Меньше'"
-                class="am-step"
+                class="am-sheet__round"
                 type="button"
                 aria-label="Меньше"
                 @click="bumpProgress(-1)"
@@ -413,7 +412,7 @@ onBeforeUnmount(() => {
               <span class="am-step__value">{{ partsText }}</span>
               <button
                 v-tip="'Больше'"
-                class="am-step"
+                class="am-sheet__round"
                 type="button"
                 aria-label="Больше"
                 @click="bumpProgress(1)"
@@ -424,7 +423,7 @@ onBeforeUnmount(() => {
               <button
                 v-if="partsTotal !== null"
                 v-tip="endHint"
-                class="am-step"
+                class="am-sheet__round"
                 type="button"
                 :aria-label="endHint"
                 @click="fillParts"
@@ -451,7 +450,7 @@ onBeforeUnmount(() => {
             <div class="am-step-row">
               <button
                 v-tip="'Меньше'"
-                class="am-step"
+                class="am-sheet__round"
                 type="button"
                 aria-label="Меньше"
                 @click="bumpRepeat(-1)"
@@ -462,7 +461,7 @@ onBeforeUnmount(() => {
               <span class="am-step__value">{{ pickRepeat }}</span>
               <button
                 v-tip="'Больше'"
-                class="am-step"
+                class="am-sheet__round"
                 type="button"
                 aria-label="Больше"
                 @click="bumpRepeat(1)"
@@ -483,15 +482,10 @@ onBeforeUnmount(() => {
             <DateField :value="pickCompleted" title="Закончено" @pick="onCompleted" />
           </section>
 
-          <section class="am-field am-field--wide">
+          <label class="am-field am-field--wide">
             <span class="am-field__name">Комментарий</span>
-            <textarea
-              v-model="draft"
-              class="am-input am-note"
-              rows="3"
-              placeholder="Личная заметка, остаётся в вашем списке"
-            />
-          </section>
+            <textarea v-model="draft" class="am-input am-note" rows="3" />
+          </label>
         </div>
 
         <footer class="am-sheet__foot">
@@ -504,17 +498,21 @@ onBeforeUnmount(() => {
           <button
             v-if="status !== ''"
             v-tip="removing ? 'Ещё раз — и запись уйдёт' : 'Убрать запись с этого устройства'"
-            class="am-btn am-btn--ghost"
-            :class="{ 'am-sheet__drop': removing }"
+            class="am-btn am-btn--ghost am-sheet__action am-sheet__action--quiet"
+            :class="{ 'am-sheet__action--armed': removing }"
             type="button"
             @click="onRemove"
           >
+            <TileMark name="trash" />
             {{ removing ? 'Подтвердить удаление' : 'Удалить из списка' }}
           </button>
 
-          <span class="am-bar__gap" />
-
-          <button class="am-btn" :class="{ 'am-btn--done': saved }" type="button" @click="onDone">
+          <button
+            class="am-btn am-sheet__action am-sheet__action--primary"
+            :class="{ 'am-btn--done': saved }"
+            type="button"
+            @click="onDone"
+          >
             <svg v-if="saved" class="am-btn__tick" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M3.4 8.5 6.4 11.5 12.6 5" />
             </svg>
@@ -526,8 +524,9 @@ onBeforeUnmount(() => {
   </Teleport>
 </template>
 
+<style scoped src="./editor-sheet.css"></style>
+
 <style scoped>
-/* Затемнение на всё окно браузера: живёт в body, поэтому inset — честно весь видимый прямоугольник. */
 .am-sheet {
   position: fixed;
   inset: 0;
@@ -535,30 +534,22 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(12px, 3vw, 40px);
-  background: var(--am-veil);
-  backdrop-filter: blur(8px);
+  padding: clamp(12px, 3vw, 32px);
   animation: am-veil-in var(--am-mid) var(--am-ease-soft) both;
 }
 
-/* Стеклянная коробка тремя этажами: шапка и подвал стоят,
-   прокручивается только середина — иначе кнопка «Готово» уезжала вниз. */
+.am-sheet::before {
+  position: absolute;
+  z-index: -1;
+  /* Запас подложки закрывает нижний край при дробном масштабе окна. */
+  inset: 0 0 -3px;
+  content: '';
+  background: var(--am-veil);
+  backdrop-filter: blur(8px);
+}
+
 .am-sheet__box {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 16px;
-  width: 100%;
-  max-width: 920px;
-  max-height: min(90vh, 940px);
-  padding: clamp(18px, 2.2vw, 28px);
-  overflow: hidden;
-  background: linear-gradient(165deg, var(--am-glass-2), var(--am-glass));
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-xl);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur-strong)) saturate(1.5);
+  width: min(880px, 100%);
   animation: am-sheet-in var(--am-mid) var(--am-ease) both;
 }
 
@@ -576,14 +567,11 @@ onBeforeUnmount(() => {
 }
 
 .am-sheet__top {
-  display: flex;
-  gap: 14px;
   align-items: flex-start;
 }
 
 .am-sheet__text {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 4px;
   min-width: 0;
 }
@@ -591,7 +579,7 @@ onBeforeUnmount(() => {
 .am-sheet__kicker {
   font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--am-accent);
   text-transform: uppercase;
 }
@@ -601,250 +589,86 @@ onBeforeUnmount(() => {
   font-size: clamp(18px, 1.8vw, 24px);
   font-weight: 700;
   line-height: 1.22;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
-/* Цель нажатия 44px; круг и сакуру рисует вложенный слой, а кнопка остаётся
-   прямоугольной ради цели и кольца фокуса. Оттенки цветка — от --am-hover. */
-.am-sheet__close {
-  --am-bloom-deep: var(--am-bloom-base);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-bloom-base));
-  --am-bloom-shade: var(--am-sh-1);
-
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  margin-left: auto;
-  padding: 0;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-
-  /* Ничего не красит: держит круглым только кольцо :focus-visible,
-     у которого свой outline-offset. */
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover,
-.am-sheet__close:focus-visible {
-  color: var(--am-text);
-}
-
-/* Знак поднят над цветком: тот лежит своим слоем, а по правилам рисования
-   слой накрывает обычное содержимое. Центровку держит place-items родителя. */
-.am-sheet__close > span {
-  position: relative;
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover > span,
-.am-sheet__close:focus-visible > span {
-  transform: translateY(-1px);
-}
-
-/* Сетка полей: на широком окне два столбца, на узком один. */
 .am-sheet__body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding-right: 4px;
-  overflow-y: auto;
+  align-content: start;
+  column-gap: var(--am-sheet-gutter);
 }
 
-/* Закладки, оценка и комментарий занимают всю ширину: рядов там много. */
+.am-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 9px;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--am-line-soft);
+}
+
 .am-field--wide {
   grid-column: 1 / -1;
 }
 
-/* Панель поля: подпись сверху, содержимое под ней. */
-.am-field {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 15px 16px;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-l);
+.am-field:last-child {
+  border-block-end: 0;
 }
 
 .am-field__name {
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  color: var(--am-faint);
-  text-transform: uppercase;
-}
-
-.am-picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* Своя обёртка для шкалы оценок: ряд закладок остаётся прижатым влево. */
-.am-picks--mid {
-  justify-content: center;
-}
-
-/* Цель нажатия 44 пикселя по высоте: правило пульта и пальца заодно. */
-.am-pick {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--am-touch);
-  padding: 0 18px;
-  font: inherit;
-  font-size: 14px;
-  line-height: 1;
+  font-size: 13px;
+  font-weight: 650;
   color: var(--am-dim);
-  cursor: pointer;
-  background: var(--am-fill-2);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
 }
 
-.am-pick:hover {
-  color: var(--am-text);
-  background: var(--am-hover);
+.am-field--score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
 }
 
-.am-pick--on {
-  color: var(--am-bg);
-  background: linear-gradient(135deg, var(--am-accent), var(--am-accent-2));
-  border-color: transparent;
-  box-shadow: var(--am-sh-glow);
+.am-field--score .am-step__value {
+  min-inline-size: 4ch;
 }
 
-/* Балл красится своим тоном шкалы: правила ниже перебивают общую заливку.
-   Тон считается в скрипте, поэтому подпись живёт в своём --am-on-mark.
-   Свой контекст обязателен: слой цветка стоит position: absolute, и без него он мерялся
-   бы не кнопкой, а шторкой — звезда растянулась бы на всё окно. */
-.am-pick--num {
-  --am-on-mark: #f7fbff;
-  /* Тон звезды щедрее, чем был: на пудле кнопку подсвечивал край, а мышью ряд из десяти
-     приглушённых пятен читался серой кашей. Сердцевина и лепестки — по яркости к баллу,
-     и вуаль слоя почти непрозрачная, иначе звезда гаснет вместе с цифрой. */
-  --am-bloom-deep: color-mix(in srgb, var(--am-mark) 58%, #0b1017);
-  --am-bloom-petal: color-mix(in srgb, var(--am-mark) 88%, #0b1017);
-  --am-bloom-shade: var(--am-sh-1);
-  --am-bloom-veil: 0.95;
-
-  position: relative;
-  /* Квадратная, как шаги рядом: на прямоугольной кольцо выбранного балла выходило овалом,
-     и звезда с цифрой читались не по одной оси. Ширина прежняя (52) держала ряд из десяти
-     кнопок в одну строку на узком окне — здесь она не нужна, 44 на десять укладываются. */
-  width: var(--am-touch);
-  min-width: var(--am-touch);
-  height: var(--am-touch);
-  padding: 0;
-  font-weight: 700;
-  color: var(--am-on-mark);
-  /* Пилюли нет: подложкой кнопки служит звезда, а тон задаёт её светящаяся кромка. */
-  background: none;
-  border: 0;
-  border-radius: var(--am-r-cap);
-  /* Приглушение осталось, но мягкое: цифра должна читаться, а не тонуть в фоне панели. */
-  opacity: 0.82;
-  transition: opacity var(--am-fast) var(--am-ease);
-}
-
-/* Цифра поднята над слоем цветка: тот лежит absolute, а без собственного якоря знак встаёт
-   под заливку — ровно как у знаков над сакурой в шагах. */
-.am-pick--num > span {
-  position: relative;
-}
-
-.am-pick--num:hover {
-  opacity: 0.95;
-}
-
-/* Нажатая кнопка не гаснет: у цветочного слоя своя яркость, и приглушённая кнопка гасила бы её. */
-.am-pick--num:focus {
-  opacity: 1;
-}
-
-/* Выбранный балл: полная яркость и кольцо своего тона. Кольцо нужно и под наведением —
-   звезда у выбранной и просто нажатой одна, и без кольца они неразличимы. */
-.am-pick--num.am-pick--on {
-  color: var(--am-on-mark);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--am-mark) 45%, transparent);
-  opacity: 1;
+.am-score {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
+  gap: 4px;
+  padding-inline: 5px;
 }
 
 .am-step-row {
   display: flex;
-  gap: 12px;
+  gap: 6px;
   align-items: center;
 }
 
-/* Пять кнопок в ряду вместо трёх: при общем шаге 12 они выдавливали
-   само число счёта в две строки на узком окне. */
-.am-step-row--ends {
-  gap: 8px;
-}
+.am-score__mark {
+  --am-segment-color: var(--am-mark);
+  --am-segment-bg: color-mix(in srgb, var(--am-mark) 9%, var(--am-panel));
+  --am-segment-border: color-mix(in srgb, var(--am-mark) 34%, var(--am-line));
 
-/* Своя заливка шагу не нужна: круг и сакуру рисует вложенный слой.
-   position — якорь: слой цветка absolute и без него уехал бы к краю окна. */
-.am-step {
-  --am-bloom-deep: var(--am-bloom-base);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-bloom-base));
-  --am-bloom-shade: var(--am-sh-1);
-
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  padding: 0;
-  font: inherit;
-  font-size: 20px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-step:hover,
-.am-step:focus-visible {
+  padding-inline: 0;
   color: var(--am-text);
-}
-
-/* Тот же подъём знака над цветком, что и у кнопки закрытия. */
-.am-step > span {
-  position: relative;
-  display: block;
+  font-weight: 700;
 }
 
 .am-step__value {
   flex: 1;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-/* Знак прыжка нарисован, а не набран: системный глиф живёт по раскладке и толщиной
-   не совпадает ни с чем. Тот же штрих, что у прочих иконок, — 1.8 и скругления на концах. */
 .am-step__jump {
   display: block;
-  width: 21px;
-  height: 21px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -852,48 +676,36 @@ onBeforeUnmount(() => {
   stroke-linejoin: round;
 }
 
-/* Заметка не круглая: скругление полей ввода на большом поле смотрится нелепо. */
 .am-note {
-  min-height: 96px;
-  padding: 12px 14px;
-  font: inherit;
+  min-height: 74px;
+  padding: 9px 12px;
   line-height: 1.5;
-  background: var(--am-fill-2);
-  border-radius: var(--am-r-m);
+  border-radius: var(--am-sheet-radius);
   resize: vertical;
 }
 
-.am-sheet__foot {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-/* Подтверждение — зелёный цвет и галочка: по одному слову смену кнопки не распознать.
-   Обводку не трогаю: --am-good-rgb в теме нет. */
-.am-btn--done {
+.am-btn--done,
+.am-btn--done:hover {
   color: var(--am-good);
 }
 
-/* Взведённое удаление краснеет и ждёт второго нажатия — как очистка истории на её экране. */
-.am-sheet__drop {
+.am-sheet__action--armed,
+.am-sheet__action--armed:hover {
   color: var(--am-bad);
+  background: color-mix(in srgb, var(--am-bad) 10%, var(--am-panel));
   border-color: color-mix(in srgb, var(--am-bad) 45%, transparent);
 }
 
-/* Галочка штрихом, а не заливкой: на пятнадцати пикселях залитый
-   знак расплывается в кляксу, а штрих держит форму. */
 .am-btn__tick {
   width: 15px;
   height: 15px;
   fill: none;
-  stroke: currentcolor;
+  stroke: currentColor;
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-/* Узкое окно: столбец один, иначе поля сжимаются до нечитаемых. */
 @media (max-width: 760px) {
   .am-sheet__body {
     grid-template-columns: minmax(0, 1fr);
@@ -904,11 +716,6 @@ onBeforeUnmount(() => {
   .am-sheet,
   .am-sheet__box {
     animation: none;
-  }
-
-  .am-sheet__close:hover > span,
-  .am-sheet__close:focus-visible > span {
-    transform: none;
   }
 }
 </style>

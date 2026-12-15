@@ -40,14 +40,14 @@ it('при первом включении ведёт с пульта через
   next.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
   expect(document.activeElement).toBe(next)
   expect(root.querySelector('.am-intro__scroll')?.hasAttribute('tabindex')).toBe(false)
-  const indicator = root.querySelector('[role="progressbar"]')!
-  expect(indicator.children).toHaveLength(8)
-  expect(indicator.getAttribute('aria-valuenow')).toBe('1')
+  const indicator = root.querySelector('progress')!
+  expect(indicator.max).toBe(8)
+  expect(indicator.value).toBe(1)
   expect(runBackStop()).toBe(false)
 
   next.click()
   await nextTick()
-  expect(heading()).toBe('Смотрите аниме')
+  expect(heading()).toBe('Просмотр аниме')
   expect(previous.disabled).toBe(false)
   next.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
   expect(document.activeElement).toBe(next)
@@ -57,32 +57,32 @@ it('при первом включении ведёт с пульта через
   expect(heading()).toBe('Добро пожаловать в AniMori!')
 
   for (const title of [
-    'Смотрите аниме',
-    'Ведите свой список',
-    'Переносите списки',
-    'Восстановите список',
+    'Просмотр аниме',
+    'Мой список',
+    'Перенос списков',
+    'Восстановление списка',
     'Источники данных',
     'Политика и условия',
   ]) {
     next.click()
     await nextTick()
     expect(heading()).toBe(title)
-    if (title === 'Ведите свой список') {
+    if (title === 'Мой список') {
       expect(root.querySelector('.am-scene')?.getAttribute('data-scene')).toBe('lists')
     }
-    if (title === 'Восстановите список') {
+    if (title === 'Восстановление списка') {
       expect(root.querySelectorAll('[data-cloud-route]')).toHaveLength(1)
       expect(root.querySelector('[data-cloud-route]')?.getAttribute('data-cloud-route')).toBe(
         'restore',
       )
       expect(root.querySelectorAll('[data-cloud-device]')).toHaveLength(1)
     }
-    if (title === 'Переносите списки') {
+    if (title === 'Перенос списков') {
       expect(root.querySelector('.am-intro__copy')?.textContent).toContain('из профиля Шикимори')
       expect(root.querySelector('[data-import-source="profile"]')).not.toBeNull()
     }
   }
-  expect(indicator.getAttribute('aria-valuenow')).toBe('7')
+  expect(indicator.value).toBe(7)
   const documents = [...root.querySelectorAll('.am-intro__documents li')]
   expect(documents.map((item) => item.textContent?.trim())).toEqual(
     DOCUMENTS.map((doc) => doc.title),

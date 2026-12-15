@@ -13,8 +13,8 @@
 
 | Продукт | Файлы выпуска | Интерфейс (npm) | Нативная часть (Rust) | Полные тексты лицензий |
 | --- | --- | --- | --- | --- |
-| Windows | MSI, NSIS, портабл | 26 | 317 | в каталоге установки и в портабл-архиве |
-| Телефон | APK arm64, APK armv7 | 26 | 307 | внутри APK (assets) и на странице выпуска |
+| Windows | MSI, NSIS, портабл | 27 | 317 | в каталоге установки и в портабл-архиве |
+| Телефон | APK arm64, APK armv7 | 27 | 307 | внутри APK (assets) и на странице выпуска |
 | Android TV | APK arm64, APK armv7 | 26 | 307 | внутри APK (assets) и на странице выпуска |
 
 MSI, NSIS и портабл содержат один и тот же `AniMori.exe`, поэтому набор у них один. APK arm64 и
@@ -50,7 +50,71 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 
 ## Состав
 
-### Интерфейс: Windows, Телефон, Android TV — 26
+### Интерфейс: Windows, Телефон — 27
+
+#### Apache-2.0 (1)
+
+| Пакет | Версия | |
+| --- | --- | --- |
+| hls.js | 1.7.4 |
+
+#### Apache-2.0 OR MIT (1)
+
+| Пакет | Версия | |
+| --- | --- | --- |
+| @tauri-apps/api | 2.12.5 |
+
+#### BSD-2-Clause (1)
+
+| Пакет | Версия | |
+| --- | --- | --- |
+| entities | 7.0.1 |
+
+#### BSD-3-Clause (1)
+
+| Пакет | Версия | |
+| --- | --- | --- |
+| source-map-js | 1.2.4 |
+
+#### ISC (1)
+
+| Пакет | Версия | |
+| --- | --- | --- |
+| picocolors | 1.1.1 |
+
+#### MIT (21)
+
+| Пакет | Версия | |
+| --- | --- | --- |
+| @babel/helper-string-parser | 7.29.14 |
+| @babel/helper-validator-identifier | 7.29.7 |
+| @babel/parser | 7.29.14 |
+| @babel/types | 7.29.14 |
+| @jridgewell/sourcemap-codec | 1.6.0 |
+| @vue/compiler-core | 3.5.46 |
+| @vue/compiler-dom | 3.5.46 |
+| @vue/compiler-sfc | 3.5.46 |
+| @vue/compiler-ssr | 3.5.46 |
+| @vue/reactivity | 3.5.46 |
+| @vue/runtime-core | 3.5.46 |
+| @vue/runtime-dom | 3.5.46 |
+| @vue/server-renderer | 3.5.46 |
+| @vue/shared | 3.5.46 |
+| anime4k-webgpu | 1.0.0 |
+| csstype | 3.2.4 |
+| estree-walker | 2.0.2 |
+| magic-string | 0.30.21 |
+| nanoid | 3.3.20 |
+| postcss | 8.5.32 |
+| vue | 3.5.46 |
+
+#### MIT OR Apache-2.0 (1)
+
+| Пакет | Версия | |
+| --- | --- | --- |
+| @tauri-apps/plugin-clipboard-manager | 2.5.0 |
+
+### Интерфейс: Android TV — 26
 
 #### Apache-2.0 (1)
 

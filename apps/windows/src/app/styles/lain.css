@@ -2,80 +2,6 @@
    scope the visual treatment from the document root so Vue scoped CSS cannot
    turn a descendant selector into a rule on <html>. */
 
-.am-family {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
-  flex: none;
-  padding: 3px;
-  background: var(--am-fill-2);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-}
-
-.am-family--settings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-self: stretch;
-  margin: 2px 0 8px;
-}
-
-.am-family--settings > .am-family__btn {
-  min-width: 0;
-}
-
-.am-family__btn {
-  min-width: 96px;
-  min-height: 34px;
-  padding: 0 13px;
-  font: inherit;
-  font-size: 11px;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    box-shadow var(--am-fast) var(--am-ease);
-}
-
-.am-family__btn:hover,
-.am-family__btn:focus-visible {
-  color: var(--am-text);
-  background: var(--am-fill-2);
-}
-
-.am-family__btn--on {
-  color: var(--am-text);
-  background: var(--am-fill-3);
-  box-shadow: inset 0 0 0 1px var(--am-line-soft);
-}
-
-.am-family__btn:disabled {
-  cursor: default;
-}
-
-/* Standard AMOLED keeps the family switcher black; this file is loaded after
-   the base theme, so the family-scoped override wins over the generic Lain
-   control defaults above. */
-html[data-am-family='standard'][data-am-skin='amoled'] .am-family {
-  background: #000;
-  border-color: rgb(255 255 255 / 0.14);
-}
-
-html[data-am-family='standard'][data-am-skin='amoled'] .am-family__btn {
-  color: var(--am-dim);
-  background: #000;
-}
-
-html[data-am-family='standard'][data-am-skin='amoled'] .am-family__btn--on {
-  color: var(--am-text);
-  background: rgb(255 255 255 / 0.09);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
-}
-
 html[data-am-family='lain'] {
   --am-r-s: 2px;
   --am-r-m: 3px;
@@ -83,6 +9,7 @@ html[data-am-family='lain'] {
   --am-r-xl: 5px;
   --am-r-leaf: 0;
   --am-r-drop: 0;
+  --am-poster-radius: 0;
   --am-font-tech: 'Lucida Console', 'Cascadia Mono', ui-monospace, monospace;
   --am-blur: 5px;
   --am-blur-strong: 8px;
@@ -109,7 +36,6 @@ html[data-am-family='lain'][data-am-skin='dark'] {
   --am-glass: rgb(7 14 19 / 0.9);
   --am-glass-2: rgb(12 24 29 / 0.94);
   --am-glass-deep: rgb(4 9 12 / 0.96);
-  --am-glass-rail: rgb(5 10 14 / 0.96);
   --am-text: #d9f5f7;
   --am-dim: #8aafb7;
   --am-faint: #62838c;
@@ -138,7 +64,6 @@ html[data-am-family='lain'][data-am-skin='amoled'] {
   --am-glass: #000;
   --am-glass-2: #000;
   --am-glass-deep: #000;
-  --am-glass-rail: rgb(142 233 255 / 0.05);
   --am-text: #e4f8fa;
   --am-dim: #91b5bd;
   --am-faint: #6b8d95;
@@ -167,7 +92,6 @@ html[data-am-family='lain'][data-am-skin='light'] {
   --am-glass: rgb(247 252 252 / 0.94);
   --am-glass-2: rgb(255 255 255 / 0.96);
   --am-glass-deep: rgb(247 252 252 / 0.98);
-  --am-glass-rail: rgb(236 245 245 / 0.98);
   --am-text: #0a171b;
   --am-dim: #2b4a50;
   --am-faint: #45656b;
@@ -227,8 +151,7 @@ html[data-am-family='lain'] .am-hey::after {
 
 html[data-am-family='lain'] .am-hey__glow,
 html[data-am-family='lain'] .am-hey__beam,
-html[data-am-family='lain'] .am-hey__rose,
-html[data-am-family='lain'] .am-hey__spray {
+html[data-am-family='lain'] .am-hey__rose {
   z-index: 0;
 }
 
@@ -346,6 +269,18 @@ html[data-am-family='lain'] .am-tile:focus-within {
     0 0 18px rgb(var(--am-accent-rgb) / 0.14);
 }
 
+html[data-am-family='lain'] .am-tile__art {
+  border: 1px solid var(--am-line-soft);
+  box-shadow: var(--am-sh-2);
+}
+
+html[data-am-family='lain'] .am-tile:is(:hover, :has(:focus-visible)) .am-tile__art {
+  border-color: color-mix(in srgb, var(--am-accent) 55%, transparent);
+  box-shadow:
+    var(--am-sh-2),
+    0 20px 46px rgb(var(--am-accent-rgb) / 0.26);
+}
+
 /* A contained scanline roll replaces the standard glossy sweep. It never clips
    the page itself and remains an inert visual layer over the poster. */
 html[data-am-family='lain'] .am-tile__sheen {
@@ -378,42 +313,6 @@ html[data-am-family='lain'] .am-tile:has(:focus-visible) .am-tile__sheen {
   }
 }
 
-html[data-am-family='lain'] .am-family {
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--am-r-s);
-  background: var(--am-glass);
-  border-color: rgb(var(--am-accent-rgb) / 0.38);
-}
-
-html[data-am-family='standard'][data-am-skin='amoled'] .am-family {
-  background: #000;
-  border-color: rgb(255 255 255 / 0.14);
-}
-
-html[data-am-family='standard'][data-am-skin='amoled'] .am-family__btn {
-  color: var(--am-dim);
-  background: #000;
-}
-
-html[data-am-family='standard'][data-am-skin='amoled'] .am-family__btn--on {
-  color: var(--am-text);
-  background: rgb(255 255 255 / 0.09);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
-}
-
-html[data-am-family='lain'] .am-family__btn {
-  border-radius: var(--am-r-s);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-}
-
-html[data-am-family='lain'] .am-family__btn--on {
-  color: var(--am-on-accent);
-  background: var(--am-accent);
-  box-shadow: 3px 3px 0 rgb(var(--am-accent-2-rgb) / 0.55);
-}
-
 html[data-am-family='lain'] .am-top::before {
   background: linear-gradient(180deg, var(--am-bar), transparent);
   box-shadow: none;
@@ -422,12 +321,9 @@ html[data-am-family='lain'] .am-top::before {
 /* Lucida Console gives symbolic glyphs a taller line box. Reassert the
    control centering explicitly for every compact button family used by the
    desktop screens; the standard family keeps its original rules. */
-html[data-am-family='lain'] button.am-skin__btn,
-html[data-am-family='lain'] button.am-family__btn,
 html[data-am-family='lain'] button.am-seg__btn,
 html[data-am-family='lain'] button.am-chip,
 html[data-am-family='lain'] button.am-icon,
-html[data-am-family='lain'] button.am-top__icon,
 html[data-am-family='lain'] button.am-look__btn,
 html[data-am-family='lain'] button.am-btn,
 html[data-am-family='lain'] button.am-stats__back,
@@ -446,9 +342,7 @@ html[data-am-family='lain'] button.am-play__back {
   text-align: center;
 }
 
-html[data-am-family='lain'] button.am-skin__btn,
 html[data-am-family='lain'] button.am-icon,
-html[data-am-family='lain'] button.am-top__icon,
 html[data-am-family='lain'] button.am-sheet__close,
 html[data-am-family='lain'] button.am-year__step,
 html[data-am-family='lain'] button.am-look__step,
@@ -460,7 +354,6 @@ html[data-am-family='lain'] button.am-tune__step {
 html[data-am-family='lain'] button.am-btn,
 html[data-am-family='lain'] button.am-chip,
 html[data-am-family='lain'] button.am-seg__btn,
-html[data-am-family='lain'] button.am-family__btn,
 html[data-am-family='lain'] button.am-stats__back,
 html[data-am-family='lain'] button.am-age__back,
 html[data-am-family='lain'] button.am-ps-back,
@@ -468,33 +361,9 @@ html[data-am-family='lain'] button.am-play__back {
   line-height: 1.15;
 }
 
-html[data-am-family='lain'] button.am-skin__btn > span {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  place-items: center;
-  line-height: 1;
-  font-family: 'Segoe UI Symbol', 'Segoe UI Emoji', sans-serif;
-}
-
-html[data-am-family='lain'] button.am-top__icon > span {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  place-items: center;
-  line-height: 1;
-}
-
-html[data-am-family='lain'] button.am-icon,
-html[data-am-family='lain'] button.am-top__icon {
+html[data-am-family='lain'] button.am-icon {
   font-family: 'Segoe UI Symbol', 'Segoe UI Emoji', 'Segoe UI', sans-serif;
   font-size: 14px;
-}
-
-html[data-am-family='lain'] .am-side__icon--history {
-  font-family: 'Segoe UI Symbol', 'Segoe UI Emoji', sans-serif;
-  font-size: 16px;
-  line-height: 18px;
 }
 
 html[data-am-family='lain'] button.am-seg__btn {

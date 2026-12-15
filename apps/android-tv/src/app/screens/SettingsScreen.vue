@@ -128,7 +128,7 @@ async function onUpCheck(): Promise<void> {
     if (updateOffer.value === null) upNote.value = 'Установлена последняя версия.'
   } catch {
     updateOffer.value = null
-    upNote.value = 'Не удалось проверить обновления. Повторите позже.'
+    upNote.value = 'Не удалось проверить обновления. Проверку можно повторить позже.'
   } finally {
     upBusy.value = false
     // Кнопка гасла disabled, и пульт стоял на крестике: возвращаем его к ответу, который теперь читается строкой ниже.

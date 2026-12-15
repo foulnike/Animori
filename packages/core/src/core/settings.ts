@@ -86,6 +86,8 @@ export interface AniMoriSettings {
   /**
    * Папка для выгрузок XML: пусто — «ещё не выбрана», файл уходит загрузкой; в снимок ключ не попадает. */
   exportDir: string
+  /** Ник для импорта публичного списка AniList. */
+  anilistNick: string
   /**
    * Ник на Шикимори для переноса; пусто — «ни разу». Хранится, чтобы не набирать заново (пульт телевизора). */
   shikiNick: string
@@ -130,6 +132,7 @@ const DEFAULT_SETTINGS: AniMoriSettings = {
   showSyncButton: true,
   showCompareButton: true,
   exportDir: '',
+  anilistNick: '',
   shikiNick: '',
   cloudPlace: 'none',
   cloudConnected: false,
@@ -180,6 +183,7 @@ async function readSettings(): Promise<AniMoriSettings> {
     showSyncButton,
     showCompareButton,
     exportDir,
+    anilistNick,
     shikiNick,
     cloudPlace,
     cloudConnected,
@@ -209,6 +213,7 @@ async function readSettings(): Promise<AniMoriSettings> {
     storage.get('set_btn_sync', DEFAULT_SETTINGS.showSyncButton),
     storage.get('set_btn_compare', DEFAULT_SETTINGS.showCompareButton),
     storage.get('set_export_dir', DEFAULT_SETTINGS.exportDir),
+    storage.get('am_anilist_nick', DEFAULT_SETTINGS.anilistNick),
     storage.get('am_shiki_nick', DEFAULT_SETTINGS.shikiNick),
     storage.get<CloudPlace>('am_cloud_place', DEFAULT_SETTINGS.cloudPlace),
     // Отказ оболочки — «не подключено»: настройки без облака лучше, чем без настроек.
@@ -239,7 +244,10 @@ async function readSettings(): Promise<AniMoriSettings> {
     enableFranchise,
     enableThemes,
     enableLogger,
-    appearance,
+    appearance:
+      appearance === 'dark' || appearance === 'light' || appearance === 'amoled'
+        ? appearance
+        : DEFAULT_SETTINGS.appearance,
     visualTheme: visualTheme === 'lain' ? 'lain' : 'standard',
     blockPlayerPopups,
     hideAds,
@@ -250,6 +258,7 @@ async function readSettings(): Promise<AniMoriSettings> {
     showSyncButton,
     showCompareButton,
     exportDir,
+    anilistNick,
     shikiNick,
     cloudPlace,
     cloudConnected,

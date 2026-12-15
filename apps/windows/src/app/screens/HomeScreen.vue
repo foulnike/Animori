@@ -2,7 +2,7 @@
 // Главная — витрина рекомендаций: своя полка из памяти коллекции, витрина — через core/recs. Три полки каталога едут одним запросом; «не интересно» добирает полку; метки — по показу плиток.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { emptyPick, pickIsSet, pickKey, type CatalogPick } from '@/api/anilist-catalog'
+import { pickKey, type CatalogPick } from '@/api/anilist-catalog'
 import { type MediaBrief, type MediaCard } from '@/api/anilist-media'
 import { peekBanner, warmBanner } from '@/core/banner-cache'
 import { setupVideoSources } from '@/api/video-sources'
@@ -23,10 +23,11 @@ import { peekRussianName, prefetchRussianNames, type RussianTitle } from '@/core
 import {
   onPlayableChange,
   peekPlayable,
+  peekPlayableMark,
   primePlayable,
   requestPlayable,
   type PlayAsk,
-  type PlayState,
+  type PlayMark,
 } from '@/core/playable'
 import {
   distributeShelves,
@@ -38,24 +39,43 @@ import {
 } from '@/core/recs'
 import { descriptionPreviewText } from '@/core/rich-text'
 import type { SnapshotEntry } from '@/core/snapshot'
+import { getPlural } from '@/utils/dom'
 import { Logger } from '@/utils/logger'
 
+import { visualTheme } from '../appearance'
 import EmptyMark from '../components/EmptyMark.vue'
 import EntrySheet from '../components/EntrySheet.vue'
 import FilterSheet from '../components/FilterSheet.vue'
+import HomeRail from '../components/HomeRail.vue'
+import HomeSectionTabs from '../components/HomeSectionTabs.vue'
 import MediaTile from '../components/MediaTile.vue'
+import TileMark from '../components/TileMark.vue'
 import { watchCovers } from '../covers'
 import { formatWord, GENRE_CHOICES, genreWord, partsShort } from '../labels'
-import { navigate } from '../router'
+import { currentRoute, navigate } from '../router'
 import SakuraMark from '../components/SakuraMark.vue'
 import ActivityYear from './ActivityYear.vue'
-import { SAKURA_ROSETTE, SAKURA_ROSETTE_BOX } from '../sakura'
+import GenreRail from './GenreRail.vue'
+import HomeInk from './HomeInk.vue'
+import HomePlans from './HomePlans.vue'
+import HomeSplashActions from './HomeSplashActions.vue'
+import HomeStudios from './HomeStudios.vue'
+import HomeTop100 from './HomeTop100.vue'
+import RecentEpisodes from './RecentEpisodes.vue'
 import { splashLine } from '../splash'
 import { tagWord } from '../tag-words'
 import { toPlayAsk, toTileRow, type TileRow } from '../tile-row'
-import { sprayGrains, type Grain } from './home-spray'
-import { OWN_STATUSES, useHomeCalendar, type CalendarScope } from './home-calendar'
-import { dropFeed, feedKeep, homePick } from './home-keep'
+import { OWN_STATUSES, useHomeCalendar, type WeekDay } from './home-calendar'
+import { dropFeed, feedKeep } from './home-keep'
+import {
+  countHomePick,
+  emptyHomePick,
+  hiddenListIds,
+  HIDE_STATUS_CHOICES,
+  homePick,
+  type HomePick,
+} from './home-pick'
+import { rollPlayableAnime } from './home-random'
 
 /** Сколько постеров класть на полку: и на свою, и на полку витрины. */
 const SHELF_SIZE = 14
@@ -64,114 +84,12 @@ const SHELF_FETCH = SHELF_SIZE * 3
 // Плашка приветствия: фраза запуска — из колоды, круг которой лежит в хранилище (см. splash.ts).
 const splash = splashLine()
 
-const heyPlate = ref<HTMLElement | null>(null)
-const grains = ref<Grain[]>([])
-interface LightLine {
-  left: number
-  opacity: number
-  rotate: number
-  width: number
-  duration: number
-  pause: number
-  layer: 'slow' | 'mid' | 'accent'
-  flash: boolean
-}
-
-const lightLines = ref<LightLine[]>([])
-const lightTimers: ReturnType<typeof setTimeout>[] = []
-const deviationTimer = ref<number | null>(null)
-const deviation = ref<{ key: number; action: 'fly' | 'shake' | 'spin' } | null>(null)
-
-function randomBetween(min: number, max: number): number {
-  return min + Math.random() * (max - min)
-}
-
-/** Смещает скорость к медленной стороне: быстрые переходы остаются редкими вспышками. */
-function slowDuration(min = 5, max = 12): number {
-  const value = Math.random()
-  return min + (max - min) * (1 - value * value)
-}
-
-const LINE_POINTS = [-8, 14, 35, 57, 78, 103]
-
-function moveLightLine(index: number): void {
-  const line = lightLines.value[index]
-  if (!line) return
-
-  line.left = LINE_POINTS[Math.floor(Math.random() * LINE_POINTS.length)] ?? 35
-  line.opacity = randomBetween(0.2, 0.78)
-  line.rotate = randomBetween(-42, 42)
-  line.duration =
-    line.layer === 'slow'
-      ? slowDuration(8, 15)
-      : line.layer === 'mid'
-        ? slowDuration(6, 11)
-        : slowDuration(4, 8)
-  line.pause = randomBetween(4, 10)
-  line.flash = Math.random() > 0.72
-
-  lightTimers[index] = setTimeout(() => moveLightLine(index), (line.duration + line.pause) * 1000)
-}
-
-function startLightLines(): void {
-  lightLines.value = Array.from({ length: 5 }, (_, index) => ({
-    left: LINE_POINTS[index + 1] ?? 35,
-    opacity: randomBetween(0.2, 0.78),
-    rotate: randomBetween(-42, 42),
-    width: [46, 22, 58, 28, 40][index] ?? 34,
-    duration:
-      index === 0 || index === 2
-        ? slowDuration(8, 15)
-        : index === 4
-          ? slowDuration(4, 8)
-          : slowDuration(6, 11),
-    pause: randomBetween(4, 10),
-    layer: index === 0 || index === 2 ? 'slow' : index === 4 ? 'accent' : 'mid',
-    flash: false,
-  }))
-  lightLines.value.forEach((_, index) => moveLightLine(index))
-}
-
-// Россыпь пересчитывается по размеру плашки; прежний размер запоминается, иначе расчёт шёл бы на каждый кадр.
-let heyWide = 0
-let heyHigh = 0
-let sprayEye: ResizeObserver | null = null
-
-function layoutSpray(): void {
-  const plate = heyPlate.value
-  if (plate === null) return
-
-  const wide = plate.clientWidth
-  const high = plate.clientHeight
-  if (wide <= 0 || high <= 0) return
-  if (wide === heyWide && high === heyHigh) return
-  heyWide = wide
-  heyHigh = high
-
-  // Россыпь намеренно не исключает текст и календарь: цветки должны плавать по всей площади.
-  grains.value = sprayGrains(wide, high, [])
-}
-
-function triggerSakuraDeviation(): void {
-  if (grains.value.length === 0 || deviation.value !== null) return
-  const grain = grains.value[Math.floor(Math.random() * grains.value.length)]
-  if (!grain) return
-  const actions = ['fly', 'shake', 'spin'] as const
-  deviation.value = {
-    key: grain.key,
-    action: actions[Math.floor(Math.random() * actions.length)] ?? 'shake',
-  }
-  window.setTimeout(() => {
-    deviation.value = null
-  }, 2600)
-}
-
 /** Области показа календаря. «Популярное», а не «Глобально»: глобального показа у AniList нет,
  *  и подпись, обещающая его, врала бы. */
-const CALENDAR_SCOPES: ReadonlyArray<{ key: CalendarScope; title: string; hint: string }> = [
-  { key: 'mine', title: 'Мой список', hint: 'Все записи, кроме брошенных' },
-  { key: 'popular', title: 'Популярное', hint: 'Популярные аниме недели' },
-]
+const CALENDAR_SCOPES = [
+  { key: 'mine', label: 'Мой список', icon: 'bookmark', hint: 'Все записи, кроме брошенных' },
+  { key: 'popular', label: 'Популярное', icon: 'trend', hint: 'Популярные аниме недели' },
+] as const
 
 /** Скольким плиткам добирать русские названия и по скольку за заход. */
 const TITLE_DEPTH = 12
@@ -195,11 +113,15 @@ interface Row {
   mediaId: number
   title: string
   facts: string
-  mark: string | null
+  listStatus: string | null
+  ownScore: string | null
+  repeat: number
+  note: string | null
   own: string | null
   done: number
+  ongoing: boolean
   soon: boolean
-  play: PlayState | null
+  play: PlayMark | null
   cover: string | null
   color: string | null
   adult: boolean
@@ -224,7 +146,7 @@ interface ShelfDef {
 interface PickChip {
   key: string
   title: string
-  kind: 'genre' | 'tag' | 'format' | 'years'
+  kind: 'genre' | 'tag' | 'format' | 'years' | 'status'
   value: string
 }
 
@@ -237,7 +159,7 @@ const sheetOpen = ref(false)
 const feedRows = ref<TileRow[]>([])
 const feedBusy = ref(false)
 const feedDone = ref(false)
-const heroIndex = ref(0)
+const HERO_STEP_MS = 15_000
 const heroCards = ref<Record<number, MediaCard>>({})
 const heroTitles = ref<Record<number, RussianTitle>>({})
 const heroReady = ref<Record<number, boolean>>({})
@@ -304,30 +226,33 @@ const {
   failed: calendarFailed,
   days: calendarDays,
   shown: calendarDay,
-  span: calendarSpan,
   scope: calendarScope,
   pick: pickDay,
+  refreshRows: refreshCalendarRows,
   setScope: setCalendarScope,
   load: loadCalendar,
+  refreshDate: refreshCalendarDate,
 } = useHomeCalendar()
-
-const calendarIndex = computed(() =>
-  calendarDays.value.findIndex((day) => day.key === calendarDay.value?.key),
-)
-
-function stepCalendar(direction: -1 | 1): void {
-  const target = calendarDays.value[calendarIndex.value + direction]
-  if (target) pickDay(target.key)
-}
 
 /** Выходы показанного дня; потолка нет: полка постеров едет вбок и в высоту не растёт. */
 const dayRows = computed(() => calendarDay.value?.rows ?? [])
+
+function calendarDayLabel(day: WeekDay): string {
+  const count = day.rows.length
+  if (count === 0) return day.title
+  return `${day.title} · ${count} ${getPlural(count, ['релиз', 'релиза', 'релизов'])}`
+}
 
 /** Записи своей полки вне реактивности: плитки пересобираются после добора. */
 let ownEntries: SnapshotEntry[] = []
 
 /** Номера своих тайтлов для календаря: нужны ещё раз при смене области показа. */
 let calendarIds: number[] = []
+let calendarDateTimer: number | undefined
+
+function checkCalendarDate(): void {
+  if (!busy.value) void refreshCalendarDate(calendarIds)
+}
 
 /** Приехавшие полки витрины и их порядок: плитки собираются на показ. */
 const staged = new Map<ShelfName, MediaBrief[]>()
@@ -354,7 +279,26 @@ let seenTimer: ReturnType<typeof setTimeout> | null = null
 let priming: Promise<void> = Promise.resolve()
 
 /** Стоит ли сейчас хоть одно условие отбора. */
-const picked = computed(() => pickIsSet(homePick.value))
+const pickCount = computed(() => countHomePick(homePick.value))
+const picked = computed(() => pickCount.value > 0)
+const hiddenIds = computed(() => {
+  void editStamp.value
+  return busy.value ? new Set<number>() : hiddenListIds(homePick.value.hiddenStatuses)
+})
+const feedExcluded = computed(() => {
+  const excluded = new Set(hiddenIds.value)
+  for (const shelf of recs.value) {
+    for (const row of shelf.rows) excluded.add(row.mediaId)
+  }
+  return excluded
+})
+const feedKey = computed(() =>
+  JSON.stringify([
+    pickKey(homePick.value),
+    [...homePick.value.hiddenStatuses].sort(),
+    [...hiddenIds.value].sort((a, b) => a - b),
+  ]),
+)
 
 /** Кандидаты баннера берутся из уже опубликованной полки «Лучшее за всё время».
  * Это сохраняет дедупликацию франшиз и порядок после распределения полок. */
@@ -376,10 +320,6 @@ const heroBrief = computed(() => {
   const item = heroItems.value.find((item) => item.mediaId === heroId.value)
   return item && heroReady.value[item.mediaId] ? item : null
 })
-const heroAllReady = computed(
-  () =>
-    heroItems.value.length > 0 && heroItems.value.every((item) => heroReady.value[item.mediaId]),
-)
 const heroCard = computed(() =>
   heroBrief.value === null ? null : (heroCards.value[heroBrief.value.mediaId] ?? null),
 )
@@ -401,14 +341,10 @@ function heroTarget(direction: -1 | 1): number | null {
 function changeHero(direction: -1 | 1): void {
   const index = heroTarget(direction)
   const target = index === null ? undefined : heroItems.value[index]
-  if (index === null || !target) return
-  heroIndex.value = index
-  heroId.value = target.mediaId
+  if (target) heroId.value = target.mediaId
 }
 
-function nextHero(): void {
-  changeHero(1)
-}
+const heroNextReady = computed(() => heroTarget(1) !== null)
 
 watch(
   () => heroItems.value.map((item) => item.mediaId).join(','),
@@ -439,25 +375,11 @@ watch(
   { immediate: true },
 )
 
-// A complete slide receives fifteen full seconds before the next ready slide.
-watch(
-  () =>
-    `${heroId.value}:${heroItems.value.map((item) => Number(heroReady.value[item.mediaId] === true)).join('')}:${heroAllReady.value}`,
-  () => {
-    if (heroTimer !== null) clearTimeout(heroTimer)
-    heroTimer = null
-    if (heroId.value !== null && heroItems.value.length > 1) heroTimer = setTimeout(nextHero, 15000)
-  },
-)
-
-/** Сколько условий в отборе: число на кнопке «Фильтры». */
-const pickCount = computed(
-  () =>
-    homePick.value.genres.length +
-    homePick.value.tags.length +
-    homePick.value.formats.length +
-    (homePick.value.yearFrom !== null || homePick.value.yearTo !== null ? 1 : 0),
-)
+// Таймер и заполнение индикатора начинаются, когда следующий кадр готов.
+watch([heroId, heroNextReady], ([, canAdvance]) => {
+  if (heroTimer !== null) clearTimeout(heroTimer)
+  heroTimer = canAdvance ? setTimeout(() => changeHero(1), HERO_STEP_MS) : null
+})
 
 /** Быстрые жанры под политикой показа взрослого: при выключенном 18+
     «Хентая» нет и в быстрой ленте, а не только в выдаче. */
@@ -468,9 +390,7 @@ const genreList = computed<string[]>(() => GENRE_CHOICES.filter((genre) => genre
 const feedTitle = computed(() => (picked.value ? 'Подбор' : 'Ещё рекомендации'))
 
 /** Показывать ли раздел ленты вообще. */
-const feedShown = computed(
-  () => feedBusy.value || feedRows.value.length > 0 || (picked.value && feedDone.value),
-)
+const feedShown = computed(() => picked.value || feedBusy.value || feedRows.value.length > 0)
 
 function describe(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
@@ -509,6 +429,11 @@ const pickChips = computed<PickChip[]>(() => {
   }
   if (pick.yearFrom !== null || pick.yearTo !== null) {
     out.push({ key: 'y', title: yearsWord(pick), kind: 'years', value: '' })
+  }
+  for (const status of HIDE_STATUS_CHOICES) {
+    if (pick.hiddenStatuses.includes(status.key)) {
+      out.push({ key: `s:${status.key}`, title: status.chip, kind: 'status', value: status.key })
+    }
   }
 
   return out
@@ -573,11 +498,15 @@ function toRow(entry: SnapshotEntry): Row {
       look?.romaji ??
       `Аниме #${entry.mediaId}`,
     facts: factsText(look),
-    mark: entry.score10 > 0 ? `★ ${entry.score10.toFixed(1)}` : null,
+    listStatus: entry.status,
+    ownScore: entry.score10 > 0 ? `★ ${entry.score10.toFixed(1)}` : null,
+    repeat: entry.repeat,
+    note: entry.notes,
     own: ownText(entry, parts),
     done,
+    ongoing: look?.status === 'RELEASING' || (look?.airingEpisode ?? null) !== null,
     soon: notOutYet(look),
-    play: peekPlayable(entry.mediaId),
+    play: peekPlayableMark(entry.mediaId),
     cover: look?.cover ?? null,
     color: look?.color ?? null,
     adult: entry.isAdult,
@@ -592,13 +521,13 @@ function redrawOwn(): void {
 
 /** Пересобирает плитки ленты; взрослое отсеивается при отрисовке: набранное живёт дольше настройки. */
 function drawFeed(): void {
-  const reserved = new Set(recs.value.flatMap((shelf) => shelf.rows.map((row) => row.mediaId)))
+  const excluded = feedExcluded.value
   feedRows.value = keepAllowed(
     feedKeep.items,
     (item) => item.isAdult,
     (item) => item.tags,
   )
-    .filter((item) => !reserved.has(item.mediaId))
+    .filter((item) => !excluded.has(item.mediaId))
     .map(toTileRow)
 }
 
@@ -696,8 +625,8 @@ function shelfDefs(): ShelfDef[] {
   if (picked.value) return []
 
   return [
-    { key: 'taste', title: 'Под ваш вкус' },
-    { key: 'motif', title: 'По мотивам вашего списка' },
+    { key: 'taste', title: 'Рекомендации' },
+    { key: 'motif', title: 'Похожие на любимое' },
     { key: 'airing', title: 'Сейчас выходит' },
     { key: 'trending', title: 'В тренде' },
     { key: 'top', title: 'Лучшее за всё время' },
@@ -950,8 +879,7 @@ async function growFeed(mine: number): Promise<void> {
   try {
     await waitForRecs()
     if (mine !== feedRun) return
-    const reserved = new Set(recs.value.flatMap((shelf) => shelf.rows.map((row) => row.mediaId)))
-    const got = await feedMore(run, FEED_WANT, reserved)
+    const got = await feedMore(run, FEED_WANT, feedExcluded.value)
     if (mine !== feedRun) return
 
     // Обложки приехали вместе с ответом: кладём их в общую память даром, иначе списки и карточки полезут за тем же самым второй раз.
@@ -973,7 +901,8 @@ async function growFeed(mine: number): Promise<void> {
     возврат к сотне постеров не должен начинаться с первой страницы. */
 function startFeed(): void {
   const mine = ++feedRun
-  const key = pickKey(homePick.value)
+  const key = feedKey.value
+  feedBusy.value = false
 
   if (feedKeep.key === key && feedKeep.run !== null && feedKeep.items.length > 0) {
     feedDone.value = feedKeep.run.done
@@ -1070,26 +999,24 @@ function dropChip(chip: PickChip): void {
     homePick.value = { ...pick, formats: pick.formats.filter((item) => item !== chip.value) }
     return
   }
+  if (chip.kind === 'status') {
+    homePick.value = {
+      ...pick,
+      hiddenStatuses: pick.hiddenStatuses.filter((status) => status !== chip.value),
+    }
+    return
+  }
 
   homePick.value = { ...pick, yearFrom: null, yearTo: null }
 }
 
 /** Сброс отбора: витрина возвращается к пяти полкам. */
 function resetPick(): void {
-  homePick.value = emptyPick()
-}
-
-/** Вертикальное колесо над лентой жанров сдвигает её горизонтально: без этого ряд читается обрезанным. */
-function onGenreWheel(e: WheelEvent): void {
-  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
-  const target = e.currentTarget as HTMLElement | null
-  if (!target) return
-  e.preventDefault()
-  target.scrollLeft += e.deltaY
+  homePick.value = emptyHomePick()
 }
 
 /** Меню отдало готовый отбор целиком. */
-function onApply(pick: CatalogPick): void {
+function onApply(pick: HomePick): void {
   homePick.value = pick
   sheetOpen.value = false
 }
@@ -1141,12 +1068,13 @@ function lookOf(mediaId: number): EntryLook | undefined {
   }
 }
 
-/** Пересборка показов после правки: метки плиток и состав своей полки. Календарь не трогаем. */
+/** Пересборка показов после правки: метки плиток и состав своей полки. */
 function redrawAll(): void {
   ownEntries = ownWatching()
   redrawOwn()
   publish()
   drawFeed()
+  refreshCalendarRows()
 }
 
 /** Кладёт одну правку в память и пересобирает показы синхронно и без сети. */
@@ -1216,20 +1144,23 @@ function toSearch(): void {
   navigate('search')
 }
 
+async function findRandomAnime(): Promise<number | null> {
+  const catalog = [...staged.values()].flat().concat(feedKeep.items)
+  const candidates = catalog.length > 0 ? catalog : await shelfFill('trending', SHELF_SIZE)
+  return currentRoute.value.name === 'home' ? rollPlayableAnime(candidates) : null
+}
+
+function openRandomAnime(mediaId: number): void {
+  if (currentRoute.value.name === 'home') open(mediaId)
+}
+
 function toSettings(): void {
   navigate('settings')
 }
 
 onMounted(() => {
-  startLightLines()
-  deviationTimer.value = window.setInterval(triggerSakuraDeviation, 30000)
-  // Россыпь считается по месту, а не по числу: её ставит наблюдатель за размером плашки.
-  layoutSpray()
-  if (typeof ResizeObserver !== 'undefined' && heyPlate.value !== null) {
-    sprayEye = new ResizeObserver(() => layoutSpray())
-    sprayEye.observe(heyPlate.value)
-  }
-
+  calendarDateTimer = window.setInterval(checkCalendarDate, 30_000)
+  window.addEventListener('focus', checkCalendarDate)
   void (async () => {
     try {
       // Подъём снимка без сети: главная должна открываться и при лежащем API.
@@ -1248,12 +1179,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  if (deviationTimer.value !== null) window.clearInterval(deviationTimer.value)
-  deviationTimer.value = null
-  lightTimers.forEach((timer) => clearTimeout(timer))
-  lightTimers.length = 0
-  sprayEye?.disconnect()
-  sprayEye = null
+  window.clearInterval(calendarDateTimer)
+  window.removeEventListener('focus', checkCalendarDate)
   lookRun++
   titleRun++
   playRun++
@@ -1268,60 +1195,83 @@ onBeforeUnmount(() => {
 })
 
 // Страж busy не пускает пересборку до подъёма снимка; ключ отбора, а не объект: копия с теми же условиями не должна гонять сеть заново.
-watch(
-  () => pickKey(homePick.value),
-  () => {
-    if (busy.value) return
+watch(feedKey, (key) => {
+  if (busy.value || feedKeep.key === key) return
 
-    // Прежняя витрина уходит целиком, и недоспрошенная пачка вместе с ней: новые полки поднимут свои плитки сами, когда встанут в окно.
-    dropSeen()
-    loadRecs()
-    startFeed()
-  },
-)
+  // Прежняя витрина уходит целиком, и недоспрошенная пачка вместе с ней: новые полки поднимут свои плитки сами, когда встанут в окно.
+  dropSeen()
+  loadRecs()
+  startFeed()
+})
 </script>
 
 <template>
-  <section class="am-page">
-    <section
-      v-if="!picked"
-      class="am-hero"
-      :role="heroCurrentReady ? 'button' : undefined"
-      :tabindex="heroCurrentReady ? 0 : -1"
-      :style="{
-        '--am-hero-image': heroBrief ? `url(${heroImages[heroBrief.mediaId] ?? ''})` : 'none',
-      }"
-      @click="heroCurrentReady && heroBrief && open(heroBrief.mediaId)"
-      @keydown.enter.prevent="heroCurrentReady && heroBrief && open(heroBrief.mediaId)"
-      @keydown.space.prevent="heroCurrentReady && heroBrief && open(heroBrief.mediaId)"
-    >
+  <section class="am-page am-home" :class="{ 'am-home--standard': visualTheme === 'standard' }">
+    <section v-if="!picked" class="am-hero" :style="{ '--am-hero-duration': `${HERO_STEP_MS}ms` }">
+      <Transition name="am-hero-image">
+        <div
+          v-if="heroBrief"
+          :key="heroBrief.mediaId"
+          class="am-hero__art"
+          :style="{ backgroundImage: `url(${heroImages[heroBrief.mediaId] ?? ''})` }"
+          aria-hidden="true"
+        />
+      </Transition>
+      <button
+        v-if="heroBrief"
+        class="am-hero__hit"
+        type="button"
+        :aria-labelledby="`am-home-hero-title-${heroBrief.mediaId}`"
+        @click="open(heroBrief.mediaId)"
+      ></button>
       <div v-if="!heroCurrentReady" class="am-hero__loading"><span class="am-hero__spinner" /></div>
-      <div v-else-if="heroBrief && heroRow" :key="heroBrief.mediaId" class="am-hero__body">
-        <h1
-          class="am-hero__title"
-          :class="{
-            'am-hero__title--long': (heroTitle?.russian ?? heroRow.title).length > 42,
-            'am-hero__title--xlong': (heroTitle?.russian ?? heroRow.title).length > 68,
-          }"
-        >
-          {{ heroTitle?.russian ?? peekRussianName(heroBrief.mediaId) ?? heroRow.title }}
-        </h1>
-        <div class="am-hero__facts">
-          <span v-if="heroBrief.averageScore !== null" class="am-hero__score">
-            ★ {{ (heroBrief.averageScore / 10).toFixed(1) }}
-          </span>
-          <span v-if="heroBrief.seasonYear">{{ heroBrief.seasonYear }}</span>
-          <span v-if="heroBrief.format">{{ formatWord(heroBrief.format) }}</span>
-          <span v-if="heroBrief.episodes">{{ heroBrief.episodes }} серий</span>
-          <span v-if="heroBrief.isAdult" class="am-hero__adult">18+</span>
+      <Transition name="am-hero-copy">
+        <div v-if="heroBrief && heroRow" :key="heroBrief.mediaId" class="am-hero__body">
+          <h1
+            :id="`am-home-hero-title-${heroBrief.mediaId}`"
+            class="am-hero__title"
+            :class="{
+              'am-hero__title--long': (heroTitle?.russian ?? heroRow.title).length > 42,
+              'am-hero__title--xlong': (heroTitle?.russian ?? heroRow.title).length > 68,
+            }"
+          >
+            {{ heroTitle?.russian ?? peekRussianName(heroBrief.mediaId) ?? heroRow.title }}
+          </h1>
+          <div class="am-hero__facts">
+            <span v-if="heroBrief.averageScore !== null" class="am-hero__score">
+              ★ {{ (heroBrief.averageScore / 10).toFixed(1) }}
+            </span>
+            <span v-if="heroBrief.seasonYear" class="am-hero__fact">{{
+              heroBrief.seasonYear
+            }}</span>
+            <span v-if="heroBrief.format" class="am-hero__fact">{{
+              formatWord(heroBrief.format)
+            }}</span>
+            <span v-if="heroBrief.episodes" class="am-hero__fact">
+              {{ heroBrief.episodes }}
+              {{ getPlural(heroBrief.episodes, ['серия', 'серии', 'серий']) }}
+            </span>
+            <span
+              v-if="heroRow.adult || heroRow.regulated"
+              class="am-hero__adult"
+              :class="{ 'am-hero__adult--regulated': !heroRow.adult }"
+              role="img"
+              :aria-label="
+                heroRow.adult ? '18+. Сексуальный контент' : '18+. Потенциально неприемлемые теги'
+              "
+            >
+              <TileMark v-if="!heroRow.adult" name="tag" />
+              18+
+            </span>
+          </div>
+          <p v-if="heroCard?.genres.length" class="am-hero__genres">
+            {{ heroCard.genres.map((genre) => genreWord(genre) ?? genre).join(' · ') }}
+          </p>
+          <p v-if="heroDescription" class="am-hero__description">
+            {{ heroDescription }}
+          </p>
         </div>
-        <p v-if="heroCard?.genres.length" class="am-hero__genres">
-          {{ heroCard.genres.map((genre) => genreWord(genre) ?? genre).join(' · ') }}
-        </p>
-        <div v-if="heroDescription" class="am-hero__description">
-          {{ heroDescription }}
-        </div>
-      </div>
+      </Transition>
       <div
         class="am-hero__navigation"
         role="group"
@@ -1340,10 +1290,12 @@ watch(
         </button>
         <div class="am-hero__dots" aria-hidden="true">
           <span
-            v-for="(item, index) in heroItems"
+            v-for="item in heroItems"
             :key="item.mediaId"
-            :class="{ 'am-hero__dot--on': item.mediaId === heroId }"
-            :data-slide="index"
+            :class="{
+              'am-hero__dot--on': item.mediaId === heroId,
+              'am-hero__dot--running': item.mediaId === heroId && heroNextReady,
+            }"
           />
         </div>
         <button
@@ -1358,62 +1310,24 @@ watch(
       </div>
     </section>
 
-    <div ref="heyPlate" class="am-hey">
-      <span class="am-hey__lines" aria-hidden="true">
-        <span
-          v-for="(line, index) in lightLines"
-          :key="index"
-          class="am-hey__line"
-          :style="{
-            left: `${line.left}%`,
-            width: `${line.width}px`,
-            opacity: line.opacity,
-            transform: `rotate(${line.rotate}deg)`,
-            transitionDuration: `${line.duration}s`,
-            '--am-line-duration': `${line.duration}s`,
-            '--am-line-flash': line.flash ? '1' : '0',
-          }"
-        />
-      </span>
-      <!-- Россыпь занимает всю плашку и проходит за текстом и календарём. -->
-      <span class="am-hey__spray" aria-hidden="true">
-        <span
-          v-for="grain in grains"
-          :key="grain.key"
-          class="am-hey__grain"
-          :class="[
-            `am-hey__grain--${grain.depth}`,
-            deviation?.key === grain.key ? `am-hey__grain--${deviation.action}` : '',
-          ]"
-          :style="{
-            left: `${grain.left}px`,
-            top: `${grain.top}px`,
-            width: `${grain.size}px`,
-            height: `${grain.tall}px`,
-            '--am-hey-turn': `${grain.turn}deg`,
-            '--am-hey-rot': `${grain.rot}deg`,
-            '--am-hey-fx': `${grain.fx}px`,
-            '--am-hey-fy': `${grain.fy}px`,
-            '--am-hey-tx': `${grain.tx}px`,
-            '--am-hey-ty': `${grain.ty}px`,
-            '--am-hey-dur': `${grain.dur}s`,
-            '--am-hey-delay': `${grain.delay}s`,
-          }"
-        >
-          <svg :viewBox="SAKURA_ROSETTE_BOX"><path :d="SAKURA_ROSETTE" /></svg>
-        </span>
-      </span>
+    <div class="am-hey">
+      <HomeInk />
 
       <div class="am-hey__text">
         <h2 class="am-hey__title">
-          <span class="am-hey__seed"><SakuraMark /></span>
+          <span v-if="visualTheme === 'lain'" class="am-hey__seed"><SakuraMark /></span>
           <span>{{ splash }}</span>
         </h2>
 
         <div class="am-hey__acts">
           <button class="am-btn am-btn--soft" type="button" @click="toLists">Мои списки</button>
-          <button class="am-btn am-btn--ghost" type="button" @click="toSearch">Найти аниме</button>
+          <button class="am-btn am-btn--text" type="button" @click="toSearch">Найти аниме</button>
         </div>
+        <HomeSplashActions
+          :catalog-loading="busy"
+          :find-random-anime="findRandomAnime"
+          @open="openRandomAnime"
+        />
       </div>
 
       <!-- Календарик в правой половине плашки. Отдельной карточкой он занимал целый ряд и
@@ -1425,81 +1339,31 @@ watch(
 
     <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
-    <!-- Календарь выхода выше отбора: он отвечает на вопрос, ради которого приложение открывают завтра. -->
+    <RecentEpisodes v-if="!picked" />
+
+    <div
+      v-show="visualTheme === 'standard' && !picked && !busy"
+      id="am-home-continue"
+      style="display: contents"
+    />
+
     <section v-if="calendarDays.length > 0" class="am-cal">
       <div class="am-cal__bar">
-        <h2 class="am-h2">Календарь выходов</h2>
+        <h2 class="am-h2">Выход серий</h2>
 
-        <div class="am-seg" role="group" aria-label="Показывать в календаре">
-          <button
-            v-for="item in CALENDAR_SCOPES"
-            :key="item.key"
-            v-tip="item.hint"
-            class="am-seg__btn"
-            :class="{ 'am-seg__btn--on': calendarScope === item.key }"
-            type="button"
-            :aria-pressed="calendarScope === item.key"
-            @click="setCalendarScope(item.key, calendarIds)"
-          >
-            {{ item.title }}
-          </button>
-        </div>
-
-        <span class="am-bar__gap" />
-        <div class="am-cal__nav" role="group" aria-label="Листание календаря">
-          <button
-            class="am-btn am-cal__arrow"
-            type="button"
-            aria-label="Предыдущий день"
-            v-tip="'Предыдущий день'"
-            :aria-disabled="calendarIndex <= 0"
-            @click="stepCalendar(-1)"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m10 4-4 4 4 4" />
-            </svg>
-          </button>
-          <span class="am-cal__span">{{ calendarSpan }}</span>
-          <button
-            class="am-btn am-cal__arrow"
-            type="button"
-            aria-label="Следующий день"
-            v-tip="'Следующий день'"
-            :aria-disabled="calendarIndex >= calendarDays.length - 1"
-            @click="stepCalendar(1)"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m6 4 4 4-4 4" />
-            </svg>
-          </button>
-        </div>
+        <HomeSectionTabs
+          label="Показывать в расписании"
+          :model-value="calendarScope"
+          :options="CALENDAR_SCOPES"
+          @update:model-value="setCalendarScope($event, calendarIds)"
+        />
       </div>
 
-      <div class="am-cal__strip" role="group" aria-label="Дни недели">
+      <div class="am-cal__strip" role="group" aria-label="Дни расписания">
         <button
           v-for="day in calendarDays"
           :key="day.key"
-          v-tip="day.title"
+          v-tip="calendarDayLabel(day)"
           class="am-cal__day"
           :class="{
             'am-cal__day--on': day.key === calendarDay?.key,
@@ -1507,28 +1371,18 @@ watch(
             'am-cal__day--past': day.past,
           }"
           type="button"
-          :aria-label="day.title"
+          :aria-label="calendarDayLabel(day)"
+          :aria-current="day.today ? 'date' : undefined"
           :aria-pressed="day.key === calendarDay?.key"
           @click="pickDay(day.key)"
         >
-          <!-- Розетки по краям: клетка широкая и низкая, а читать в ней нечего, кроме числа
-               и точки, так что место занимает декор. Виден он только на выбранном дне —
-               см. .am-cal__rose в стилях. Та же геометрия, что у плиток статистики и в россыпи
-               на главной; пара симметрична, а поворот у каждого дня свой. -->
-          <span class="am-cal__rose am-cal__rose--l" aria-hidden="true">
-            <svg :viewBox="SAKURA_ROSETTE_BOX"><path :d="SAKURA_ROSETTE" /></svg>
+          <span class="am-cal__date">
+            <span class="am-cal__word">{{ day.word }}</span>
+            <span class="am-cal__num">{{ day.num }}</span>
           </span>
-          <span class="am-cal__rose am-cal__rose--r" aria-hidden="true">
-            <svg :viewBox="SAKURA_ROSETTE_BOX"><path :d="SAKURA_ROSETTE" /></svg>
+          <span v-if="day.rows.length > 0" class="am-cal__count" aria-hidden="true">
+            {{ day.rows.length }}
           </span>
-
-          <span class="am-cal__word">{{ day.word }}</span>
-          <span class="am-cal__num">{{ day.num }}</span>
-          <span
-            class="am-cal__dot"
-            :class="{ 'am-cal__dot--on': day.rows.length > 0 }"
-            aria-hidden="true"
-          />
         </button>
       </div>
 
@@ -1537,12 +1391,17 @@ watch(
       </p>
 
       <p v-else-if="calendarFailed" class="am-cal__note">
-        Не удалось загрузить расписание. Проверьте подключение.
+        Расписание не загрузилось. Для повторной загрузки нужно подключение к сети.
       </p>
 
       <!-- День — полка постеров с боковой прокруткой, а не список строк: иначе суббота вытесняла
            полки за край. Метку доступности календарь добывает сам всем днём, поэтому v-seen нет. -->
-      <ul v-else-if="dayRows.length > 0" class="am-rail am-cal__rail">
+      <HomeRail
+        v-else-if="dayRows.length > 0"
+        class="am-cal__rail"
+        label="Выход серий"
+        :reset-key="calendarDay?.key"
+      >
         <MediaTile
           v-for="row in dayRows"
           :key="row.key"
@@ -1550,10 +1409,21 @@ watch(
           :facts="row.facts"
           :cover="row.cover"
           :color="row.color"
+          :score="row.score"
+          :list-status="row.listStatus"
+          :own-score="row.ownScore"
+          :repeat="row.repeat"
+          :note="row.note"
+          :own="row.own"
+          :done="row.done"
+          :ongoing="row.ongoing"
+          :soon="row.soon"
           :play="row.play"
+          :adult="row.adult"
+          :regulated="row.regulated"
           @open="open(row.mediaId)"
         />
-      </ul>
+      </HomeRail>
 
       <!-- Пустой день — пустое состояние со знаком. -->
       <p v-else class="am-cal__note am-cal__note--none">
@@ -1562,46 +1432,40 @@ watch(
       </p>
     </section>
 
-    <!-- Ряд отбора: кнопка меню, быстрые жанры и сброс; внутренний ряд — для центровки. -->
-    <div class="am-sift">
-      <button
-        v-tip="'Фильтры'"
-        class="am-btn am-sift__open"
-        type="button"
-        :aria-label="pickCount ? 'Фильтры, активно ' + pickCount : 'Фильтры'"
-        @click="sheetOpen = true"
-      >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 6h16M7 12h10m-7 6h4" />
-        </svg>
-        <span v-if="pickCount > 0" class="am-sift__num" aria-hidden="true">{{ pickCount }}</span>
-      </button>
+    <HomeStudios v-if="!busy && !picked" @open="open" />
 
-      <div class="am-choose" @wheel="onGenreWheel">
-        <div class="am-choose__row">
-          <button
-            v-for="genre in genreList"
-            :key="genre"
-            class="am-chip"
-            :class="{ 'am-chip--on': homePick.genres.includes(genre) }"
-            type="button"
-            @click="toggleGenre(genre)"
+    <section class="am-sift" aria-labelledby="am-home-genres">
+      <div class="am-bar">
+        <h2 id="am-home-genres" class="am-h2">Жанры</h2>
+        <button
+          class="am-btn am-btn--ghost am-sift__open"
+          type="button"
+          aria-haspopup="dialog"
+          :aria-label="pickCount ? 'Фильтры, активно ' + pickCount : undefined"
+          @click="sheetOpen = true"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
           >
-            {{ genreWord(genre) ?? genre }}
-          </button>
-        </div>
+            <path d="M4 6h16M7 12h10m-7 6h4" />
+          </svg>
+          Фильтры
+          <span v-if="pickCount > 0" class="am-sift__num" aria-hidden="true">{{ pickCount }}</span>
+        </button>
       </div>
-    </div>
+
+      <GenreRail :genres="genreList" :selected="homePick.genres" @toggle="toggleGenre" />
+    </section>
+
+    <HomeTop100 v-if="!busy && !picked && !recsPending" @open="open" />
 
     <div v-if="picked" class="am-now">
       <button
@@ -1609,13 +1473,17 @@ watch(
         :key="chip.key"
         class="am-chip am-chip--on"
         type="button"
+        :aria-label="`Снять фильтр «${chip.title}»`"
         @click="dropChip(chip)"
       >
         {{ chip.title }}
-        <span class="am-now__off" aria-hidden="true">×</span>
+        <TileMark class="am-now__icon" name="close" />
       </button>
 
-      <button class="am-btn am-btn--ghost" type="button" @click="resetPick">Сбросить</button>
+      <button class="am-btn am-btn--ghost am-now__reset" type="button" @click="resetPick">
+        <TileMark class="am-now__icon" name="eraser" />
+        Сбросить
+      </button>
     </div>
 
     <div v-if="busy" class="am-shelf">
@@ -1629,45 +1497,68 @@ watch(
 
     <template v-else>
       <!-- v-seen на плитке: метку доступности спрашиваем только про то, что попало в окно. -->
-      <section v-if="ownRows.length > 0" class="am-shelf am-shelf--mine">
-        <div class="am-bar">
-          <h2 class="am-h2 am-shelf__head">
-            <SakuraMark class="am-shelf__mine" />
-            Продолжаю смотреть
-          </h2>
-          <span class="am-bar__gap" />
-          <button class="am-btn am-btn--ghost" type="button" @click="toLists">К спискам</button>
-        </div>
+      <Teleport
+        v-if="ownRows.length > 0 || !picked"
+        to="#am-home-continue"
+        :disabled="visualTheme !== 'standard' || picked"
+        defer
+      >
+        <section v-if="ownRows.length" class="am-shelf am-shelf--mine">
+          <div class="am-bar">
+            <h2 class="am-h2 am-shelf__head">
+              <SakuraMark class="am-shelf__mine" />
+              Продолжаю смотреть
+            </h2>
+            <span class="am-bar__gap" />
+            <button class="am-btn am-btn--text" type="button" @click="toLists">К спискам</button>
+          </div>
 
-        <ul class="am-rail">
-          <MediaTile
-            v-for="row in ownRows"
-            :key="row.mediaId"
-            v-seen="() => onTileSeen(row.mediaId)"
-            :title="row.title"
-            :facts="row.facts"
-            :cover="row.cover"
-            :color="row.color"
-            :mark="row.mark"
-            :own="row.own"
-            :done="row.done"
-            :soon="row.soon"
-            :play="row.play"
-            :adult="row.adult"
-            :regulated="row.regulated"
-            editable
-            @open="open(row.mediaId)"
-            @edit="openEdit(row)"
-          />
-        </ul>
-      </section>
+          <HomeRail label="Продолжаю смотреть">
+            <MediaTile
+              v-for="row in ownRows"
+              :key="row.mediaId"
+              v-seen="() => onTileSeen(row.mediaId)"
+              :title="row.title"
+              :facts="row.facts"
+              :cover="row.cover"
+              :color="row.color"
+              :list-status="row.listStatus"
+              :own-score="row.ownScore"
+              :repeat="row.repeat"
+              :note="row.note"
+              :own="row.own"
+              :done="row.done"
+              :ongoing="row.ongoing"
+              :soon="row.soon"
+              :play="row.play"
+              :adult="row.adult"
+              :regulated="row.regulated"
+              editable
+              @open="open(row.mediaId)"
+              @edit="openEdit(row)"
+            />
+          </HomeRail>
+        </section>
+        <HomePlans
+          v-if="!picked"
+          :to-row="toRow"
+          :to-ask="playAskOf"
+          @open="open"
+          @edit="openEdit"
+          @lists="toLists"
+        />
+      </Teleport>
 
-      <section v-for="shelf in recs" :key="shelf.key" class="am-shelf">
+      <section
+        v-for="shelf in recs.filter((item) => item.key !== 'top')"
+        :key="shelf.key"
+        class="am-shelf"
+      >
         <div class="am-bar">
           <h2 class="am-h2">{{ shelf.title }}</h2>
         </div>
 
-        <ul class="am-rail">
+        <HomeRail :label="shelf.title">
           <MediaTile
             v-for="row in shelf.rows"
             :key="row.mediaId"
@@ -1677,11 +1568,12 @@ watch(
             :cover="row.cover"
             :color="row.color"
             :score="row.score"
-            :mark="row.mark"
+            :list-status="row.listStatus"
             :repeat="row.repeat"
             :note="row.note"
             :own="row.own"
             :done="row.done"
+            :ongoing="row.ongoing"
             :soon="row.soon"
             :play="row.play"
             :adult="row.adult"
@@ -1692,7 +1584,7 @@ watch(
             @hide="hideOne(row.mediaId)"
             @edit="openEdit(row)"
           />
-        </ul>
+        </HomeRail>
       </section>
 
       <!-- Лента подбора: тот же вид плиток, но сеткой и без конца. -->
@@ -1701,7 +1593,7 @@ watch(
           <h2 class="am-h2">{{ feedTitle }}</h2>
         </div>
 
-        <ul v-if="feedRows.length > 0" class="am-grid">
+        <ul v-if="feedRows.length > 0" v-settle-layout.move-only class="am-grid">
           <MediaTile
             v-for="row in feedRows"
             :key="row.mediaId"
@@ -1711,11 +1603,12 @@ watch(
             :cover="row.cover"
             :color="row.color"
             :score="row.score"
-            :mark="row.mark"
+            :list-status="row.listStatus"
             :repeat="row.repeat"
             :note="row.note"
             :own="row.own"
             :done="row.done"
+            :ongoing="row.ongoing"
             :soon="row.soon"
             :play="row.play"
             :adult="row.adult"
@@ -1735,7 +1628,7 @@ watch(
           </li>
         </ul>
 
-        <div v-else class="am-empty">
+        <div v-else-if="feedDone" class="am-empty">
           <span class="am-empty__mark"><EmptyMark name="sieve" /></span>
           <span>Нет результатов</span>
 
@@ -1744,8 +1637,8 @@ watch(
           </div>
         </div>
 
-        <div v-if="!feedDone && feedRows.length > 0" class="am-more">
-          <button class="am-btn am-btn--soft" type="button" :disabled="feedBusy" @click="onMore">
+        <div v-if="!feedDone && (picked || feedRows.length > 0)" class="am-more">
+          <button class="am-btn am-btn--more" type="button" :disabled="feedBusy" @click="onMore">
             {{ feedBusy ? 'Загрузка…' : 'Показать ещё' }}
           </button>
         </div>
@@ -1756,7 +1649,10 @@ watch(
         class="am-empty"
       >
         <span class="am-empty__mark"><EmptyMark name="tray" /></span>
-        <span>Свой список пуст — добавьте тайтлы или импортируйте список.</span>
+        <span
+          >Мой список пока пуст. Аниме можно добавить из каталога, список — импортировать из другого
+          сервиса.</span
+        >
         <span>Когда сеть вернётся, здесь появятся рекомендации.</span>
 
         <div class="am-empty__acts">
@@ -1799,6 +1695,22 @@ watch(
 </template>
 
 <style scoped>
+.am-home {
+  --am-home-heading-gap: 6px;
+  --am-home-section-inset: 10px;
+  --am-home-rail-pad: 10px 6px 8px;
+
+  row-gap: clamp(12px, 1.2vw, 18px);
+}
+
+.am-home .am-shelf > .am-rail {
+  padding: var(--am-home-rail-pad);
+}
+
+.am-home .am-grid {
+  row-gap: 12px;
+}
+
 .am-hero__loading,
 .am-home-hero__loading {
   position: absolute;
@@ -1830,6 +1742,8 @@ watch(
    вбок. Нижняя граница колонок не задана: полосы разной высоты, и общее дно стянуло бы
    плашку по короткой. */
 .am-hey {
+  --am-hey-split: minmax(0, 1fr) fit-content(58%);
+
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -1851,14 +1765,10 @@ watch(
   backdrop-filter: blur(var(--am-blur-strong)) saturate(1.5);
 }
 
-/* Календарик встаёт рядом с приветствием, только когда под год хватает ширины: у сетки пятьдесят
-   три колонки, и на узкой половине квадраты выродились бы в крапины — при равных долях на окне в
-   тысячу пикселей квадрат выходил четыре пикселя. Ниже порога он уходит под приветствие и
-   занимает всю полосу. Доля календарику почти вдвое: он берёт высоту от ширины своих колонок, а
-   плашке высота нужна ради него, а не ради полей. */
+/* Календарь берёт ширину своей сетки в пределах колонки, остальное остаётся сплешу. */
 @media (min-width: 1240px) {
   .am-hey {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+    grid-template-columns: var(--am-hey-split);
   }
 }
 
@@ -1868,8 +1778,8 @@ watch(
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-width: 74ch;
+  gap: 9px;
+  min-width: 0;
 }
 
 /* Правая половина. Сжиматься ей нельзя: клетке года задан размер в пикселях, и на сжатой
@@ -1886,222 +1796,6 @@ watch(
   min-width: 0;
 }
 
-.am-hey__lines {
-  position: absolute;
-  inset: -20% -12%;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.am-hey__line {
-  position: absolute;
-  top: -12%;
-  bottom: -12%;
-  width: 34px;
-  opacity: 0.42;
-  background: linear-gradient(
-    180deg,
-    transparent,
-    rgb(var(--am-accent-rgb) / 0.9) 38%,
-    rgb(var(--am-accent-2-rgb) / 0.5) 62%,
-    transparent
-  );
-  filter: blur(9px);
-  transform: rotate(14deg);
-  transition:
-    left var(--am-line-duration, 4s) cubic-bezier(0.22, 0.61, 0.36, 1),
-    opacity var(--am-line-duration, 4s) ease,
-    transform var(--am-line-duration, 4s) ease;
-}
-
-.am-hey__line::before {
-  position: absolute;
-  inset: 0;
-  content: '';
-  background: inherit;
-  opacity: 0;
-  filter: blur(4px);
-  animation: am-hey-line-flash 9s ease-in-out infinite;
-}
-
-@keyframes am-hey-line-flash {
-  0%,
-  78%,
-  100% {
-    opacity: 0;
-  }
-  82% {
-    opacity: var(--am-line-flash);
-  }
-  86% {
-    opacity: 0.18;
-  }
-}
-
-.am-hey__grain svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: currentcolor;
-}
-
-/* Россыпь. Сами цветки ставит расчёт (screens/home-spray.ts): их число
-   выходит из свободного места, оттого здесь только глубины и движение. */
-.am-hey__spray {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.am-hey__grain {
-  position: absolute;
-  color: rgb(var(--am-accent-2-rgb));
-  filter: drop-shadow(0 0 8px rgb(var(--am-accent-2-rgb) / 0.24));
-  animation: am-hey-drift var(--am-hey-dur) var(--am-ease-soft) var(--am-hey-delay) infinite
-    alternate;
-}
-
-/* Три глубины: крупные бледные сзади, мелкие плотные спереди. */
-.am-hey__grain--far {
-  opacity: 0.1;
-  filter: blur(2px) drop-shadow(0 0 10px rgb(var(--am-accent-2-rgb) / 0.2));
-}
-
-.am-hey__grain--mid {
-  opacity: 0.18;
-}
-
-.am-hey__grain--near {
-  opacity: 0.26;
-}
-
-/* Редкая девиантность: один цветок на короткое время нарушает общий ритм. */
-.am-hey__grain--fly {
-  animation:
-    am-hey-drift 2.6s var(--am-ease) both,
-    am-hey-grain-fly 2.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.am-hey__grain--shake {
-  animation:
-    am-hey-drift 2.6s var(--am-ease) both,
-    am-hey-grain-shake 0.16s linear infinite;
-}
-
-.am-hey__grain--spin {
-  animation:
-    am-hey-drift 2.6s var(--am-ease) both,
-    am-hey-grain-spin 2.6s linear both;
-}
-
-@keyframes am-hey-grain-fly {
-  0% {
-    translate: 0 0;
-    opacity: 0.26;
-  }
-  38% {
-    translate: 80vw -10vh;
-    opacity: 0.08;
-  }
-  100% {
-    translate: 0 0;
-    opacity: 0;
-  }
-}
-
-@keyframes am-hey-grain-shake {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-  25% {
-    translate: -3px 2px;
-  }
-  50% {
-    translate: 3px -2px;
-  }
-  75% {
-    translate: -2px -3px;
-  }
-}
-
-@keyframes am-hey-grain-spin {
-  to {
-    rotate: 540deg;
-  }
-}
-
-/* Lain получает слабый CRT-шум и редкие красные импульсы внутри световых линий. */
-html[data-am-family='lain'] .am-hey__line {
-  isolation: isolate;
-}
-
-html[data-am-family='lain'] .am-hey__line::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-  pointer-events: none;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 3px, rgb(var(--am-accent-rgb) / 0.08) 4px),
-    repeating-linear-gradient(90deg, transparent 0 7px, rgb(var(--am-accent-2-rgb) / 0.05) 8px);
-  mix-blend-mode: screen;
-  animation: am-lain-spot-noise 2.8s steps(5, end) infinite;
-}
-
-html[data-am-family='lain'] .am-hey__line:nth-child(2)::after,
-html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
-  background:
-    radial-gradient(circle at 62% 44%, rgb(var(--am-accent-2-rgb) / 0.36), transparent 18%),
-    repeating-linear-gradient(0deg, transparent 0 3px, rgb(var(--am-accent-rgb) / 0.08) 4px);
-  animation: am-lain-spot-flare 7.5s steps(7, end) infinite;
-}
-
-@keyframes am-lain-spot-noise {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: translate(0);
-  }
-  47% {
-    opacity: 0.6;
-    transform: translate(2px, -1px);
-  }
-  49% {
-    opacity: 0.2;
-    transform: translate(-1px, 1px);
-  }
-}
-
-@keyframes am-lain-spot-flare {
-  0%,
-  72%,
-  100% {
-    opacity: 0;
-  }
-  76% {
-    opacity: 0.85;
-  }
-  79% {
-    opacity: 0.18;
-  }
-  82% {
-    opacity: 0.55;
-  }
-}
-
-/* Цветок плывёт и покачивается: с поворотом смещение читается плывущим лепестком, а не пятном. */
-@keyframes am-hey-drift {
-  from {
-    transform: translate3d(var(--am-hey-fx), var(--am-hey-fy), 0)
-      rotate(calc(var(--am-hey-turn) - var(--am-hey-rot)));
-  }
-  to {
-    transform: translate3d(var(--am-hey-tx), var(--am-hey-ty), 0)
-      rotate(calc(var(--am-hey-turn) + var(--am-hey-rot)));
-  }
-}
-
 /* Одна строка: случайная фраза реестра, а не постоянный заголовок. */
 .am-hey__title {
   display: flex;
@@ -2112,6 +1806,11 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.2;
+}
+
+.am-hey__title > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Знак в строке наследует цвет и размер: --am-sakura-size — свойство,
@@ -2129,13 +1828,19 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   gap: 10px;
 }
 
+.am-hey__acts .am-btn--soft {
+  border-radius: 6px;
+  box-shadow: none;
+}
+
 /* Календарь выхода. Стекло то же, что у полосы отбора: обе стоят на одном
    экране и обе — служебные полосы, а не содержимое витрины. */
 .am-cal {
+  container: am-release-calendar / inline-size;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px 14px;
+  gap: var(--am-home-heading-gap);
+  padding: var(--am-home-section-inset) 14px 10px;
   background: var(--am-glass);
   border: 1px solid var(--am-line-soft);
   border-radius: var(--am-r-xl);
@@ -2149,221 +1854,119 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
 .am-cal__bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 6px 18px;
   align-items: center;
 }
 
-.am-cal__nav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.am-cal__arrow {
-  display: grid;
-  place-items: center;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0;
-}
-
-.am-cal__arrow[aria-disabled='true'] {
-  cursor: default;
-  opacity: 0.45;
-}
-
-.am-cal__span {
-  font-size: 12.5px;
-  color: var(--am-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Полоса дней — сеткой, а не флексом: семь клеток разной ширины читались бы
-   рядом кнопок, а не календарём. */
 .am-cal__strip {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: clamp(3px, 0.4vw, 7px);
 }
 
 .am-cal__day {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
   align-items: center;
-  padding: 7px 4px 6px;
-  font: inherit;
-  color: var(--am-dim);
-  cursor: pointer;
+  justify-content: center;
+  gap: clamp(4px, 0.6vw, 10px);
+  min-height: 34px;
+  padding: 5px 3px;
+  border: 1px solid var(--am-line-soft);
+  border-radius: 6px;
   background: var(--am-fill-1);
-  border: 1px solid transparent;
-  border-radius: var(--am-r-m);
+  color: var(--am-text);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
   transition:
     color var(--am-fast) var(--am-ease),
     background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease),
-    opacity var(--am-fast) var(--am-ease);
-  /* Свой контекст: розетки лежат под текстом (z-index: -1) и уходят за скруглённый угол
-     клетки, поэтому видно только бледный край цветка — как на плитках статистики. */
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  --am-cal-turn: -18deg;
-  /* Насколько розетка спрятана за краем клетки, пока день не выбран. −72 % её ширины:
-     розетка свисает за край на 17 % клетки, и внутри остаётся ровно 37 % — против 68 %
-     её ширины, так что −72 % уводит цветок наружу целиком, с запасом на скруглённый
-     угол. В долях от клетки число было бы неточным при сужении окна. */
-  --am-cal-rose-in: -72%;
+    border-color var(--am-fast) var(--am-ease);
 }
 
-/* Поворот свой у каждого дня: семь одинаковых рамок читались бы штампом, а не календарём. */
-.am-cal__day:nth-child(7n + 2) {
-  --am-cal-turn: -34deg;
-}
-.am-cal__day:nth-child(7n + 3) {
-  --am-cal-turn: 14deg;
-}
-.am-cal__day:nth-child(7n + 4) {
-  --am-cal-turn: -48deg;
-}
-.am-cal__day:nth-child(7n + 5) {
-  --am-cal-turn: 32deg;
-}
-.am-cal__day:nth-child(7n + 6) {
-  --am-cal-turn: -6deg;
-}
-
-/* Розетка подложкой. Размер и сдвиг — доли клетки, а не пиксели: на полной ширине клетка
-   около 180 пикселей и в неё входит середина розетки в 96 пикселей со сдвигом в 30 — там,
-   где лепестки гуще всего. При сужении окна клетки становятся уже, и та же розетка в
-   пикселях доезжала бы до их середины, ложась прямо под число; долями она уходит за край
-   ровно на половину при любом размере. Потолок — те же 96 пикселей, и сдвиг упирается в те
-   же 30: без них доля росла бы вместе с клеткой, и на полном экране цветок растягивался
-   в пятно шириной в полклетки. */
-.am-cal__rose {
-  position: absolute;
-  top: 50%;
-  z-index: -1;
-  width: min(54%, 96px);
-  aspect-ratio: 1;
-  color: var(--am-sakura);
-  /* В покое розетки нет вовсе: цветы нужны как отметка выбранного дня, а семь пар
-     в ряд читались бы как украшение полосы, а не как «здесь вы смотрите». Прозрачностью
-     и сдвигом, а не v-if: разметка не пересобирается при каждом переходе, а сам
-     выезд из-за края иначе был бы мгновенным — цветок появился бы на месте, а не
-     приехал. */
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity var(--am-mid) var(--am-ease),
-    transform var(--am-mid) var(--am-ease);
-}
-
-/* Розетка тянется на обёртку и красится её же краской: без этого svg остался бы
-   со своей, пустой, геометрией и под обёрткой не было бы видно ничего. */
-.am-cal__rose svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: currentcolor;
-}
-
-/* Сдвиг стоит перед поворотом: transform применяется справа налево, и при обратном
-   порядке розетка уезжала бы вдоль своей, повёрнутой оси — на −48deg это заметная
-   диагональ, а не выезд из края. */
-.am-cal__rose--l {
-  left: max(-17%, -30px);
-  transform: translateY(-50%) translateX(var(--am-cal-rose-in)) rotate(var(--am-cal-turn));
-}
-
-.am-cal__rose--r {
-  right: max(-17%, -30px);
-  transform: translateY(-50%) translateX(calc(-1 * var(--am-cal-rose-in)))
-    rotate(calc(-1 * var(--am-cal-turn)));
-}
-
-.am-cal__day:nth-child(4n + 2) .am-cal__rose {
-  color: var(--am-accent);
-}
-.am-cal__day:nth-child(4n + 3) .am-cal__rose {
-  color: var(--am-accent-2);
-}
-.am-cal__day:nth-child(4n + 4) .am-cal__rose {
-  color: var(--am-good);
-}
-
-/* Розетка выезжает на выбранном дне: клетка отвечает на нажатие не одной рамкой. Левая
-   уезжает из левого края, правая — из правого, поэтому сдвиг у них знаками разный, а
-   в ноль отправляет одно и то же правило на клетке. Наведения здесь нет намеренно —
-   иначе цветок приезжал бы под курсором на любой из семи клеток, и отметки «выбран
-   этот день» не оставалось бы. Поворот у розетки свой у каждого дня, так что при
-   переходе выбора цветок приезжает ещё и с другим наклоном. */
-.am-cal__day--on {
-  --am-cal-rose-in: 0px;
-}
-
-.am-cal__day--on .am-cal__rose {
-  opacity: 0.42;
+.am-cal__day--past {
+  color: var(--am-dim);
 }
 
 .am-cal__day:hover {
+  border-color: var(--am-line);
+  background: var(--am-fill-2);
   color: var(--am-text);
-  background: var(--am-hover);
 }
 
-/* Прошедший день тише будущего: вышедшее ждёт, а не случится. */
-.am-cal__day--past {
-  opacity: 0.62;
+.am-cal__day--today {
+  border-color: rgb(var(--am-accent-rgb) / 0.42);
 }
 
-.am-cal__day--past:hover {
-  opacity: 1;
+.am-cal__day--on {
+  border-color: rgb(var(--am-accent-rgb) / 0.46);
+  background: rgb(var(--am-accent-rgb) / 0.14);
+  color: var(--am-text);
 }
 
-/* Сегодня отмечено всегда, даже когда выбран другой день: отойдя на пятницу,
-   человек иначе потерял бы, где он сам. */
 .am-cal__day--today .am-cal__num {
   color: var(--am-accent);
 }
 
-/* Выбранный день возвращает полную силу: иначе выбранный прошедший день был бы бледнее невыбранного
-   будущего. */
-.am-cal__day--on {
-  color: var(--am-text);
-  opacity: 1;
-  background: var(--am-hover);
-  border-color: rgb(var(--am-accent-rgb) / 0.45);
+.am-cal__date {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .am-cal__word {
+  color: var(--am-dim);
   font-size: 11px;
-  color: var(--am-faint);
 }
 
 .am-cal__num {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 650;
-  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 
-/* Точка под числом — есть ли выходы: точку видно глазом по полосе, а число пришлось бы читать. */
-.am-cal__dot {
-  width: 5px;
-  height: 5px;
-  border-radius: var(--am-r-cap);
-  background: transparent;
+.am-cal__count {
+  min-width: 16px;
+  padding: 2px 3px;
+  border-radius: 3px;
+  background: var(--am-fill-2);
+  color: var(--am-dim);
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
-.am-cal__dot--on {
-  background: var(--am-accent);
+.am-cal__day--on .am-cal__count {
+  background: rgb(var(--am-accent-rgb) / 0.14);
+  color: var(--am-text);
+}
+
+@container am-release-calendar (max-width: 1100px) {
+  .am-cal__day {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 42px;
+    padding-inline: 1px;
+  }
+
+  .am-cal__date {
+    gap: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .am-cal__day {
+    transition: none;
+  }
 }
 
 /* Полка под полосой: отступы теснее общих — вложенные поля дали бы двойной зазор, а сверху десять:
    прокрутка обрезала бы приподнятую плитку. */
 .am-cal__rail {
-  gap: 12px;
-  padding: 10px 4px 8px;
+  --am-home-rail-gap: 12px;
 }
 
 .am-cal__note {
@@ -2388,16 +1991,22 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   font-size: 16px;
 }
 
-/* Ряд отбора: кнопка меню слева, лента жанров занимает остальное; min-width: 0 обязателен — иначе
-   прокрутчик распирает флекс. */
 .am-sift {
-  display: flex;
-  gap: 10px;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--am-home-heading-gap);
 }
 
 .am-sift__open {
-  flex: 0 0 auto;
+  min-height: 34px;
+  padding-inline: 8px;
+  border-color: transparent;
+  border-radius: var(--am-r-s);
+}
+
+.am-sift__open:hover {
+  border-color: transparent;
+  transform: none;
 }
 
 .am-sift__num {
@@ -2410,55 +2019,6 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   font-variant-numeric: tabular-nums;
 }
 
-/* Жанры одной лентой: переносом они уводили первую полку за сгиб. Края растворяются маской от самого
-   края; скроллбар тонкой полоской — без него лента выглядела мёртвой. */
-.am-choose {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 2px 0 4px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--am-fg-dim) transparent;
-  mask-image: linear-gradient(90deg, #000, #000 calc(100% - 28px), transparent);
-  overscroll-behavior-x: contain;
-}
-
-.am-choose::-webkit-scrollbar {
-  height: 4px;
-}
-
-.am-choose::-webkit-scrollbar-thumb {
-  background: var(--am-fg-dim);
-  border-radius: 2px;
-}
-
-.am-choose::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-/* Колесо мыши прокручивает ленту горизонтально: без этого лента читается обрезанной. */
-.am-choose {
-  scroll-snap-type: x proximity;
-}
-
-.am-choose__row > * {
-  scroll-snap-align: start;
-}
-
-/* Центровка автоотступами: центрованный флекс срезал бы первые жанры, когда лента шире экрана. */
-.am-choose__row {
-  display: flex;
-  gap: 8px;
-  width: max-content;
-  margin-inline: auto;
-  flex-shrink: 0;
-}
-
-.am-choose .am-chip {
-  flex: 0 0 auto;
-}
-
 /* Что сейчас в отборе: снимается по одному нажатием на сам чип. */
 .am-now {
   display: flex;
@@ -2467,10 +2027,23 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   align-items: center;
 }
 
-.am-now__off {
-  margin-left: 2px;
-  font-size: 13px;
-  opacity: 0.7;
+.am-now :is(.am-chip, .am-now__reset) {
+  min-height: 32px;
+  padding-inline: 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+
+.am-now__reset,
+.am-now__reset:is(:hover, :focus-visible) {
+  border-color: transparent;
+  transform: none;
+}
+
+.am-now .am-now__icon {
+  width: 14px;
+  height: 14px;
+  color: inherit;
 }
 
 /* Кнопки в пустом состоянии: выход есть сразу, а не в совете текстом. */
@@ -2493,16 +2066,30 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
 .am-shelf {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  animation: am-shelf-in var(--am-slow) var(--am-ease) both;
+  gap: var(--am-home-heading-gap);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .am-home :deep(.am-discovery),
+  .am-home :deep(.am-recent),
+  .am-shelf:not(.am-shelf--mine),
+  .am-cal,
+  .am-sift {
+    animation: am-home-reveal var(--am-mid) var(--am-ease) both;
+  }
+
+  .am-shelf--mine {
+    animation: am-shelf-in var(--am-slow) var(--am-ease) both;
+  }
 }
 
 /* Крупная карточка первого экрана: картинка остаётся фоном, текст читается на затемнённой левой части. */
 .am-hero {
   position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
   height: 330px;
   overflow: hidden;
-  cursor: pointer;
   isolation: isolate;
   background: var(--am-panel);
   border: 1px solid var(--am-line);
@@ -2516,23 +2103,35 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
     transform var(--am-mid) var(--am-ease);
 }
 
-/* Фон и затемнение разнесены по слоям: прозрачные градиенты в background создавали заметный шов. */
-.am-hero::before,
+/* Затемнение остаётся на месте, пока два изображения сменяют друг друга под ним. */
+.am-hero__art,
 .am-hero::after {
   position: absolute;
   inset: 1px;
   pointer-events: none;
-  content: '';
 }
 
-.am-hero::before {
+.am-hero__art {
   z-index: 0;
-  background: var(--am-hero-image) center / cover no-repeat;
-  opacity: 0.82;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: var(--am-hero-art-opacity, 0.82);
+}
+
+.am-hero-image-enter-active,
+.am-hero-image-leave-active {
+  transition: opacity 460ms ease-in-out;
+}
+
+.am-hero .am-hero-image-enter-from,
+.am-hero .am-hero-image-leave-to {
+  opacity: 0;
 }
 
 .am-hero::after {
   z-index: 0;
+  content: '';
   background:
     linear-gradient(
       90deg,
@@ -2556,21 +2155,31 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   }
 }
 
-.am-hero:hover,
-.am-hero:focus-visible {
+.am-hero:hover {
   border-color: var(--am-accent);
   transform: translateY(-2px);
 }
 
-.am-hero:focus-visible {
+.am-hero__hit {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.am-hero__hit:focus-visible {
   outline: 2px solid rgb(var(--am-accent-rgb) / 0.7);
-  outline-offset: 4px;
+  outline-offset: -3px;
 }
 
 .am-hero__body {
   position: relative;
   z-index: 1;
   display: flex;
+  grid-area: 1 / 1;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
@@ -2579,25 +2188,24 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   overflow: hidden;
   box-sizing: border-box;
   padding: 34px 38px;
-  animation: am-hero-copy-in 0.72s var(--am-ease) both;
-  transition:
-    opacity 0.42s var(--am-ease),
-    transform 0.42s var(--am-ease);
 }
 
-.am-hero__body--fade {
+.am-hero-copy-enter-active {
+  transition: opacity 280ms ease-out 180ms;
+}
+
+.am-hero-copy-leave-active {
+  transition: opacity 180ms ease-in;
+}
+
+.am-hero-copy-enter-from,
+.am-hero-copy-leave-to {
   opacity: 0;
-  transform: translateX(-10px);
 }
 
-@keyframes am-hero-copy-in {
-  from {
-    opacity: 0;
-    transform: translateX(-14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
+@media (prefers-reduced-motion: reduce) {
+  .am-hero-copy-enter-active {
+    transition-delay: 0ms;
   }
 }
 
@@ -2657,8 +2265,21 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
 }
 
 .am-hero__adult {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: #fff;
-  background: var(--am-accent-2);
+  background: #a82d43;
+}
+
+.am-hero__adult--regulated {
+  background: #254c83;
+}
+
+.am-hero__adult .am-tile-mark {
+  width: 13px;
+  height: 13px;
+  color: inherit;
 }
 
 .am-hero__genres {
@@ -2760,10 +2381,16 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   }
 }
 
+@keyframes am-home-reveal {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Своя полка важнее советов каталога, поэтому лежит на стекле:
    раньше все полки были одного веса и глаз не знал, где своё. */
 .am-shelf--mine {
-  padding: 16px 18px 8px;
+  padding: var(--am-home-section-inset) 18px 6px;
   background: var(--am-glass);
   border: 1px solid var(--am-line-soft);
   border-radius: var(--am-r-drop);
@@ -2805,11 +2432,6 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   gap: 9px;
 }
 
-.am-hold__art {
-  display: block;
-  aspect-ratio: 2 / 3;
-}
-
 .am-hold__line {
   display: block;
   width: 72%;
@@ -2842,13 +2464,7 @@ html[data-am-family='lain'] .am-hey__line:nth-child(4)::after {
   .am-hero__description {
     -webkit-line-clamp: 2;
   }
-
-  .am-sift {
-    flex-wrap: wrap;
-  }
-
-  .am-choose {
-    flex-basis: 100%;
-  }
 }
 </style>
+
+<style scoped src="./home-standard.css"></style>

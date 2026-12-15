@@ -1,24 +1,36 @@
 <script setup lang="ts">
-// Карточка аниме — только разметка (данные в media-card.ts, оформление в media-screen.css). Шапка — читаемое за полсекунды; доска ниже — детали; описание на широком окне уезжает в шапку.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 
+import { visualTheme } from '../appearance'
 import BrandMark from '../components/BrandMark.vue'
 import EmptyMark from '../components/EmptyMark.vue'
 import EntrySheet from '../components/EntrySheet.vue'
 import PeopleBox from '../components/PeopleBox.vue'
 import RichText from '../components/RichText.vue'
 import ShotBox from '../components/ShotBox.vue'
+import TileMark from '../components/TileMark.vue'
 import TuneBox from '../components/TuneBox.vue'
-import { genreWord } from '../labels'
+import { genreWord, playMarkLabel, releaseWord } from '../labels'
 import { openDescriptionLink } from '../rich-open'
 import { currentRoute, navigate } from '../router'
 
+import type { StudioRef } from '@/api/anilist-media'
 import { regulatedByTags } from '@/core/adult'
 
 import { scoreText, useMediaCard } from './media-card'
 
 /** Открыто ли окно правки записи. */
 const sheetOpen = ref(false)
+const studio = ref<StudioRef | null>(null)
+const StudioDialog = defineAsyncComponent(() => import('../components/StudioDialog.vue'))
 
 /** Знак сервиса для ярлычка оценки: словарь сводит ключи media-card.ts и знаки BrandMark. */
 const MARK_BRAND: Record<string, 'anilist' | 'shikimori' | 'myanimelist'> = {
@@ -56,6 +68,7 @@ const {
   completedAt,
   notes,
   partsTotal,
+  partsText,
   listed,
   listLabel,
   mainTitle,
@@ -68,6 +81,7 @@ const {
   ratings,
   franchiseRows,
   franchiseHidden,
+  franchisePending,
   load,
   studioLogo,
   franchiseName,
@@ -76,7 +90,6 @@ const {
   franchisePlay,
   onPartSeen,
   openFranchiseWork,
-  openStudio,
   onPickStatus,
   onPickScore,
   onPickProgress,
@@ -87,14 +100,24 @@ const {
   onPickRemove,
 } = useMediaCard(mediaId)
 
+const alternateTitles = computed(() =>
+  [...new Set([card.value?.romaji, card.value?.native])].filter(
+    (title): title is string => !!title && title !== mainTitle.value,
+  ),
+)
+const listProgress = computed(() =>
+  listed.value && (progress.value > 0 || partsTotal.value) ? partsText.value : '',
+)
+const releaseStatus = computed(() => releaseWord(card.value?.status ?? null))
+const regulated = computed(() => regulatedByTags(card.value?.tags))
+const franList = useTemplateRef<HTMLElement>('franList')
+const franchiseIndex = computed(() =>
+  franchiseRows.value.findIndex((work) => work.mediaId === mediaId.value),
+)
+
 // Просмотр — отдельный экран со своим адресом, а не окно поверх карточки: его можно обновить, а тяжёлая карточка не висит в памяти под видео.
 function openPlayer(): void {
   if (mediaId.value > 0) navigate('player', { id: String(mediaId.value) })
-}
-
-/** Подсказка метки доступности. Слов на самой метке нет: там только знак. */
-function playHint(state: 'yes' | 'no' | null): string {
-  return state === 'yes' ? 'Можно посмотреть' : 'Нет в каталоге'
 }
 
 onMounted(() => {
@@ -114,29 +137,43 @@ onBeforeUnmount(() => {
 // Переход с карточки на карточку не пересобирает экран: грузим сами. Окно правки закрывается заодно: оно про запись прошлого аниме.
 watch(mediaId, () => {
   sheetOpen.value = false
+  studio.value = null
   void load()
 })
+
+watch(
+  [mediaId, franchiseIndex, franList],
+  ([, index, list]) => {
+    if (!list || index < 0) return
+    const row = list.children[index]?.getBoundingClientRect()
+    if (!row) return
+    const bounds = list.getBoundingClientRect()
+    if (row.top < bounds.top) list.scrollTop += row.top - bounds.top
+    else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
-  <section class="am-page">
+  <section class="am-page am-media" :class="{ 'am-media--standard': visualTheme === 'standard' }">
     <div v-if="mediaId === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="question" /></span>
-      <span>Выберите аниме</span>
-      <span>Откройте карточку из списков или поиска.</span>
+      <span>Аниме не выбрано</span>
+      <span>Карточка открывается из списков или поиска.</span>
     </div>
 
     <template v-else>
       <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
-      <div v-if="busy && !card" class="am-wait">
+      <div v-if="busy && !card" class="am-wait" aria-busy="true">
         <span class="am-skeleton am-wait__hero" />
         <span class="am-skeleton am-wait__line" />
         <span class="am-skeleton am-wait__line am-wait__line--short" />
       </div>
 
       <template v-if="card">
-        <div class="am-hero" :class="{ 'am-hero--told': wide }">
+        <header class="am-hero" :class="{ 'am-hero--told': wide }" aria-labelledby="am-media-title">
           <div class="am-hero__art" :style="heroStyle" />
           <div class="am-hero__veil" />
 
@@ -149,18 +186,21 @@ watch(mediaId, () => {
               <div class="am-hero__stack">
                 <img
                   v-if="heroCover"
-                  class="am-hero__cover"
+                  class="am-poster am-hero__cover"
                   :src="heroCover"
                   :alt="mainTitle"
                   decoding="async"
                 />
-                <span v-else class="am-hero__cover am-hero__cover--empty" aria-hidden="true"
+                <span
+                  v-else
+                  class="am-poster am-hero__cover am-hero__cover--empty"
+                  aria-hidden="true"
                   >?</span
                 >
 
                 <!-- Площадка названа знаком, а не словом: так ярлычок вдвое короче,
                      название осталось в подсказке. -->
-                <ul v-if="ratings.length > 0" class="am-hero__marks">
+                <ul v-if="ratings.length > 0" class="am-hero__marks" aria-label="Рейтинги">
                   <li
                     v-for="rate in ratings"
                     :key="rate.key"
@@ -172,72 +212,100 @@ watch(mediaId, () => {
                       class="am-hero__markicon"
                       :name="MARK_BRAND[rate.key]!"
                     />
-                    <span class="am-hero__markval">{{ rate.value }}</span>
+                    <span class="am-hero__markval" :aria-label="`${rate.label}: ${rate.value}`">{{
+                      rate.value
+                    }}</span>
                   </li>
                 </ul>
               </div>
 
               <div class="am-hero__text">
-                <h2 class="am-hero__title">{{ mainTitle }}</h2>
-                <p v-if="card.romaji" class="am-hero__sub">{{ card.romaji }}</p>
-                <p v-if="card.native" class="am-hero__sub">{{ card.native }}</p>
+                <h2 id="am-media-title" class="am-hero__title">{{ mainTitle }}</h2>
+                <p v-if="alternateTitles.length" class="am-hero__sub">
+                  {{ alternateTitles.join(' · ') }}
+                </p>
 
-                <ul class="am-pills">
+                <ul class="am-pills am-pills--facts">
                   <li v-if="score10 > 0" v-tip="'Моя оценка'" class="am-pill am-pill--mine">
-                    ★ {{ scoreText(score10) }}
+                    <TileMark name="star" />
+                    {{ scoreText(score10) }}
                   </li>
-                  <li v-for="item in facts" :key="item" class="am-pill">{{ item }}</li>
-                  <li v-if="card.isAdult" class="am-pill am-pill--adult">18+</li>
+                  <li v-for="item in facts" :key="item" class="am-pill--fact">{{ item }}</li>
+                  <li v-if="releaseStatus" class="am-pill--fact">{{ releaseStatus }}</li>
                   <li
-                    v-if="!card.isAdult && card.tags && regulatedByTags(card.tags)"
-                    class="am-pill am-pill--regulated"
+                    v-if="card.isAdult || regulated"
+                    class="am-pill am-pill--age"
+                    :class="{ 'am-pill--regulated': !card.isAdult }"
+                    :aria-label="
+                      card.isAdult
+                        ? '18+. Сексуальный контент'
+                        : '18+. Потенциально неприемлемые теги'
+                    "
                   >
+                    <TileMark v-if="!card.isAdult" name="tag" />
                     18+
                   </li>
                 </ul>
 
-                <ul v-if="card.genres.length > 0" class="am-pills">
-                  <li v-for="genre in card.genres" :key="genre" class="am-pill am-pill--soft">
-                    {{ genreWord(genre) }}
+                <ul
+                  v-if="card.genres.length > 0"
+                  class="am-pills am-pills--genres"
+                  aria-label="Жанры"
+                >
+                  <li v-for="genre in card.genres" :key="genre">
+                    {{ genreWord(genre) ?? genre }}
                   </li>
                 </ul>
 
-                <ul v-if="card.studios.length > 0" class="am-pills">
-                  <li v-for="studio in card.studios" :key="studio.studioId">
+                <ul
+                  v-if="card.studios.length > 0"
+                  class="am-pills am-pills--studios"
+                  aria-label="Студии"
+                >
+                  <li v-for="credit in card.studios" :key="credit.studioId">
                     <button
-                      v-tip="`Работы студии ${studio.name}`"
-                      class="am-pill am-pill--studio"
-                      :class="{ 'am-pill--studio-main': studio.main }"
+                      v-tip="`Работы студии ${credit.name}`"
+                      class="am-pill--studio"
+                      :class="{ 'am-pill--studio-main': credit.main }"
                       type="button"
-                      @click="openStudio(studio.studioId)"
+                      aria-haspopup="dialog"
+                      @click="studio = credit"
                     >
                       <img
-                        v-if="studioLogo(studio.name)"
+                        v-if="studioLogo(credit.name)"
                         class="am-pill__logo"
-                        :src="studioLogo(studio.name)!"
+                        :src="studioLogo(credit.name)!"
                         alt=""
                         loading="lazy"
                         decoding="async"
                       />
-                      {{ studio.name }}
+                      {{ credit.name }}
+                      <TileMark name="chevron" />
                     </button>
                   </li>
                 </ul>
 
                 <div class="am-acts">
-                  <button
-                    v-tip="'Источники спрашиваются при открытии плеера'"
-                    class="am-acts__play"
-                    type="button"
-                    @click="openPlayer"
-                  >
-                    <span aria-hidden="true">▶</span>
+                  <button class="am-acts__play" type="button" @click="openPlayer">
+                    <TileMark name="play" />
                     <span>Смотреть</span>
                   </button>
 
-                  <button class="am-acts__save" type="button" @click="sheetOpen = true">
-                    <span v-if="listed" class="am-acts__dot" aria-hidden="true" />
+                  <button
+                    class="am-acts__save"
+                    :class="{ 'am-acts__save--listed': listed }"
+                    :aria-label="
+                      listProgress ? `${listLabel}. Просмотрено серий: ${listProgress}` : undefined
+                    "
+                    type="button"
+                    aria-haspopup="dialog"
+                    @click="sheetOpen = true"
+                  >
+                    <TileMark name="bookmark" />
                     {{ listLabel }}
+                    <span v-if="listProgress" class="am-acts__count" aria-hidden="true">{{
+                      listProgress
+                    }}</span>
                   </button>
                 </div>
               </div>
@@ -272,9 +340,9 @@ watch(mediaId, () => {
               </p>
             </div>
           </div>
-        </div>
+        </header>
 
-        <div class="am-board">
+        <div v-settle-layout class="am-board">
           <!-- На широком окне панели описания здесь нет: текст ушёл в шапку.
                Обёртка сквозная: плиткой сетка считает саму панель. -->
           <div v-if="!wide" class="am-split__main">
@@ -305,16 +373,19 @@ watch(mediaId, () => {
             </div>
           </div>
 
-          <!-- Музыка и франшиза делят ряд поровну. Обёртка сквозная: блок молчит, когда тем нет, и
-               пустой колонки после себя не оставляет. -->
           <ShotBox :media-id="mediaId" :mal-id="card.malId" :trailer="card.trailer" />
 
-          <div v-if="franchiseRows.length > 0" class="am-panel am-fran">
+          <div
+            v-if="franchisePending || franchiseRows.length > 0 || franchiseHidden > 0"
+            v-settle-layout
+            class="am-panel am-fran"
+            :aria-busy="franchisePending && franchiseRows.length === 0"
+          >
             <h3 class="am-h3">Франшиза</h3>
 
             <!-- v-seen сообщает о первом показе плитки: источники видео спрашиваются
                  только о показанных частях. Директива в app/see-tile.ts, глобально в main.ts. -->
-            <div ref="franList" class="am-rail">
+            <div v-if="franchiseRows.length > 0" ref="franList" class="am-rail">
               <!-- Ключ по записи, а не по узлу Шикимори: у раздробленной части
                    строк несколько, и все они при одном номере MAL. -->
               <article
@@ -322,74 +393,69 @@ watch(mediaId, () => {
                 :key="work.mediaId ?? work.malId ?? work.name"
                 v-seen="() => onPartSeen(work)"
                 class="am-part"
+                :aria-current="work.mediaId === mediaId ? 'true' : undefined"
               >
-                <button
-                  v-if="work.mediaId !== null && work.mediaId !== mediaId"
+                <component
+                  :is="work.mediaId !== null && work.mediaId !== mediaId ? 'button' : 'div'"
                   v-tip="franchiseHint(work)"
                   class="am-part__hit"
-                  type="button"
+                  :class="{
+                    'am-part__hit--still': work.mediaId === null || work.mediaId === mediaId,
+                    'am-part__hit--here': work.mediaId === mediaId,
+                  }"
+                  :type="work.mediaId !== null && work.mediaId !== mediaId ? 'button' : undefined"
                   @click="openFranchiseWork(work)"
                 >
                   <img
                     v-if="work.cover"
-                    class="am-part__art"
+                    class="am-poster am-part__art"
                     :src="work.cover"
-                    :alt="work.name"
+                    alt=""
                     loading="lazy"
                     decoding="async"
                   />
-                  <span v-else class="am-part__art am-part__art--empty" aria-hidden="true">
-                    {{ work.name.slice(0, 1) }}
-                  </span>
-                  <span class="am-part__year">{{ work.year ?? '···' }}</span>
-                  <span class="am-part__name">{{ franchiseName(work) }}</span>
-                  <!-- Молчание метки — это «не спрашивали», а не «нет»: пока источники
-                       не высказались все, на карточке не рисуется ничего. -->
                   <span
-                    v-if="franchisePlay(work) !== null"
-                    v-tip="playHint(franchisePlay(work))"
-                    class="am-part__play"
-                    :class="{ 'am-part__play--none': franchisePlay(work) === 'no' }"
-                    role="img"
-                    :aria-label="playHint(franchisePlay(work))"
-                  />
-                  <span v-if="franchiseStatus(work)" class="am-part__status">
-                    {{ franchiseStatus(work) }}
-                  </span>
-                </button>
-                <div
-                  v-else
-                  v-tip="franchiseHint(work)"
-                  class="am-part__hit am-part__hit--still"
-                  :class="{ 'am-part__hit--here': work.mediaId === mediaId }"
-                >
-                  <img
-                    v-if="work.cover"
-                    class="am-part__art"
-                    :src="work.cover"
-                    :alt="work.name"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span v-else class="am-part__art am-part__art--empty" aria-hidden="true">
+                    v-else
+                    class="am-poster am-part__art am-part__art--empty"
+                    aria-hidden="true"
+                  >
                     {{ work.name.slice(0, 1) }}
                   </span>
                   <span class="am-part__year">{{ work.year ?? '···' }}</span>
                   <span class="am-part__name">{{ franchiseName(work) }}</span>
                   <span
-                    v-if="franchisePlay(work) !== null"
-                    v-tip="playHint(franchisePlay(work))"
-                    class="am-part__play"
-                    :class="{ 'am-part__play--none': franchisePlay(work) === 'no' }"
+                    v-if="work.isAdult || work.regulated"
+                    class="am-pill am-pill--age am-part__age"
+                    :class="{ 'am-pill--regulated': !work.isAdult }"
                     role="img"
-                    :aria-label="playHint(franchisePlay(work))"
+                    :aria-label="
+                      work.isAdult
+                        ? '18+. Сексуальный контент'
+                        : '18+. Потенциально неприемлемые теги'
+                    "
+                    >18+</span
+                  >
+                  <span
+                    v-if="franchisePlay(work) !== null"
+                    v-tip="playMarkLabel(franchisePlay(work))"
+                    class="am-part__play"
+                    :class="{
+                      'am-part__play--none': franchisePlay(work) === 'no',
+                      'am-play-checking': franchisePlay(work) === 'checking',
+                    }"
+                    role="img"
+                    :aria-label="playMarkLabel(franchisePlay(work))"
                   />
-                  <span v-if="work.mediaId === mediaId" class="am-part__here">вы здесь</span>
+                  <span v-if="work.mediaId === mediaId" class="am-part__here">Текущий</span>
                   <span v-else-if="franchiseStatus(work)" class="am-part__status">
                     {{ franchiseStatus(work) }}
                   </span>
-                </div>
+                </component>
               </article>
+            </div>
+
+            <div v-else-if="franchisePending" class="am-fran__hold" aria-hidden="true">
+              <span v-for="row in 3" :key="row" class="am-skeleton" />
             </div>
 
             <p v-if="franchiseHidden > 0" class="am-fran__hidden">
@@ -397,7 +463,7 @@ watch(mediaId, () => {
             </p>
           </div>
 
-          <div class="am-board__folk">
+          <div v-settle-layout class="am-board__folk">
             <PeopleBox :media-id="mediaId" />
           </div>
         </div>
@@ -405,6 +471,12 @@ watch(mediaId, () => {
         <!-- Музыка последним в странице и липнет к низу окна: место в раскладке
              карточки ей не отведено, а под низом окна оставлено поле (padding у .am-view). -->
         <TuneBox :mal-id="card.malId" />
+        <StudioDialog
+          v-if="studio"
+          :studio="studio"
+          :logo="studioLogo(studio.name)"
+          @close="studio = null"
+        />
 
         <!-- Признак онгоинга нужен окну для автозакладки: у идущего сезона потолок счёта —
              последняя вышедшая серия, и дошедший до края счёт ещё не значит «просмотрено». -->
@@ -455,7 +527,7 @@ watch(mediaId, () => {
 
 /* clip-path, а не рамки: так треугольник остаётся ровно в центре своего
    квадрата и поверх него можно положить перечёркивание. */
-.am-part__play::before {
+.am-part__play:not(.am-play-checking)::before {
   grid-area: 1 / 1;
   width: 9px;
   height: 11px;
@@ -486,16 +558,10 @@ watch(mediaId, () => {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   width: clamp(150px, 13vw, 226px);
 }
 
-.am-hero__stack .am-hero__cover {
-  width: 100%;
-}
-
-/* Оценки площадок — ярлычки под постером. Ряд по центру и не растягивается:
-   не влезший знак переносится под первые и остаётся посередине. */
 .am-hero__marks {
   display: flex;
   flex-wrap: wrap;
@@ -506,19 +572,16 @@ watch(mediaId, () => {
   list-style: none;
 }
 
-/* Стекло той же выделки, что пилюли у названия: плотная заливка на светлом
-   кадре читалась заплатками. Знак и цифра в одну строку: слова разгоняли ярлычки. */
 .am-hero__mark {
   display: flex;
   flex: 0 1 auto;
-  gap: 6px;
+  gap: 4px;
   align-items: center;
   min-width: 0;
-  padding: 5px 8px;
-  background: color-mix(in srgb, var(--am-veil) 44%, transparent);
+  padding: 3px 5px;
+  background: color-mix(in srgb, var(--am-veil) 62%, transparent);
   border: 1px solid color-mix(in srgb, var(--am-on-art) 14%, transparent);
-  border-radius: var(--am-r-cap);
-  backdrop-filter: blur(10px) saturate(1.2);
+  border-radius: 4px;
   transition: border-color var(--am-fast) var(--am-ease);
 }
 
@@ -529,12 +592,12 @@ watch(mediaId, () => {
 /* Знак мелкий, но не мельче: ниже 14 пикселей буквы плит перестают
    различаться и все три ярлычка выглядят одинаковыми. */
 .am-hero__markicon {
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
 }
 
 .am-hero__markval {
-  font-size: 15.5px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--am-on-art);
@@ -612,10 +675,35 @@ watch(mediaId, () => {
   grid-column: 1 / -1;
 }
 
-/* Кадры без франшизы растягиваются через доску: колонка принадлежит доске, она и решает.
-   Правило прямо на плитке не совпадало ни с чем — у неё пять корней без признака области. */
-.am-board:not(:has(.am-fran)) {
-  grid-template-columns: minmax(0, 1fr);
+.am-fran__hold {
+  display: grid;
+  gap: 8px;
+}
+
+.am-fran__hold > span {
+  height: 45px;
+  border-radius: 4px;
+}
+
+@media (min-width: 1001px) {
+  /* Одинаковое число колонок позволяет доске плавно занять ширину после пустого ответа. */
+  .am-board {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
+    column-gap: 0;
+  }
+
+  .am-board:has(> .am-shots):has(> .am-fran) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--am-gap);
+  }
+}
+
+@media (min-width: 1001px) and (prefers-reduced-motion: no-preference) {
+  .am-board {
+    transition:
+      grid-template-columns 250ms var(--am-ease),
+      column-gap 250ms var(--am-ease);
+  }
 }
 
 /* Хронология в плитке-одиночке — мозаикой два на два: иначе справа пустая полоса.
@@ -667,6 +755,12 @@ watch(mediaId, () => {
   .am-board:not(:has(.am-shots)) .am-fran .am-rail {
     display: flex;
     max-height: calc(4 * var(--am-fran-row) + 6px);
+  }
+}
+
+@media (max-width: 1180px) {
+  .am-hero__stack {
+    width: clamp(108px, 16vw, 168px);
   }
 }
 </style>

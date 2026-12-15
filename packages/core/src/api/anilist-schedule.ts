@@ -106,13 +106,14 @@ export async function fetchAiringSchedules(
   mediaIds: number[],
   from: number,
   to: number,
+  pageLimit = PAGE_LIMIT,
 ): Promise<AiringEntry[]> {
   if (mediaIds.length === 0 || to <= from) return []
 
   const out: AiringEntry[] = []
   const seen = new Set<string>()
 
-  for (let page = 1; page <= PAGE_LIMIT; page += 1) {
+  for (let page = 1; page <= pageLimit; page += 1) {
     const answer = await anilistQuery<ScheduleAnswer>(SCHEDULE_QUERY, {
       from,
       to,
@@ -148,8 +149,8 @@ export async function fetchAiringSchedules(
     }
 
     if (box?.pageInfo?.hasNextPage !== true) break
-    if (page === PAGE_LIMIT) {
-      Logger('WARN', `Расписание: страниц больше ${PAGE_LIMIT}, остальное не взято`)
+    if (page === pageLimit) {
+      Logger('WARN', `Расписание: страниц больше ${pageLimit}, остальное не взято`)
     }
   }
 

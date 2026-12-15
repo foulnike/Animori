@@ -2,26 +2,21 @@
 // Люди аниме под карточкой; добыча своя. Окошко человека — в общем слое (person-layer.ts). Длинное слитное имя режется по двум строкам, чтобы не лезло на соседние плитки; целиком — в подсказке.
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
 
-import { fetchMalIds } from '@/api/anilist-media'
 import {
   fetchMediaPeople,
   type CharacterRef,
   type PersonRef,
   type StaffRef,
 } from '@/api/anilist-people'
-import {
-  getRussianPerson,
-  peekRussianPerson,
-  prefetchRussianPeople,
-  type PersonKind,
-  type RussianPerson,
-} from '@/core/person-title'
+import type { PersonKind, RussianPerson } from '@/core/person-title'
 import { settings } from '@/core/settings'
 import { Logger } from '@/utils/logger'
 
 import { openPerson } from '../person-layer'
+import { translatePersonNames, type PersonNameEntry } from '../person-names'
 
 import { CREW_WORDS } from './crew-words'
+import HomeRail from './HomeRail.vue'
 
 const props = defineProps<{ mediaId: number }>()
 
@@ -128,7 +123,7 @@ async function load(): Promise<void> {
 /** Фоновый проход по русским именам: массовый запрос списком ролей, остаток — точечно.
  *  Уход с аниме обрывает очередь тем же номером показа, что и основная добыча. */
 async function beginRussian(mine: number): Promise<void> {
-  const queue: Array<{ kind: PersonKind; person: PersonRef }> = []
+  const queue: PersonNameEntry[] = []
   if (settings.translateCharacters) {
     for (const person of folk.value) queue.push({ kind: 'character', person })
   }
@@ -138,43 +133,12 @@ async function beginRussian(mine: number): Promise<void> {
       if (person.voice) queue.push({ kind: 'staff', person: person.voice })
     }
   }
-  if (queue.length === 0) return
-
-  // MAL id нынешнего аниме: на нём висят и массовый проход, и гард тёзок.
-  let malId: number | undefined
-  try {
-    malId = (await fetchMalIds([props.mediaId])).get(props.mediaId)
-  } catch (e) {
-    Logger('WARN', `Русские имена: MAL id аниме ${props.mediaId} не добыт`, e)
-  }
-
-  if (malId) {
-    const left = await prefetchRussianPeople(malId, queue)
-    if (mine !== run) return
-
-    // Список ролей разрешил большинство разом: подметаем их в плитки.
-    for (const entry of queue) {
-      const card = peekRussianPerson(entry.kind, entry.person.personId)
-      if (card) russian.set(personKey(entry.kind, entry.person.personId), card)
-    }
-
-    // Кого список не покрыл, добираем точечно, по одному.
-    for (const entry of left) {
-      if (mine !== run) return
-      const card = await getRussianPerson(entry.kind, entry.person, [malId])
-      if (mine !== run) return
-      if (card) russian.set(personKey(entry.kind, entry.person.personId), card)
-    }
-    return
-  }
-
-  // Без номера MAL массового прохода нет: все идут точечным поиском.
-  for (const entry of queue) {
-    if (mine !== run) return
-    const card = await getRussianPerson(entry.kind, entry.person)
-    if (mine !== run) return
-    if (card) russian.set(personKey(entry.kind, entry.person.personId), card)
-  }
+  await translatePersonNames(
+    props.mediaId,
+    queue,
+    () => mine === run,
+    ({ kind, person }, name) => russian.set(personKey(kind, person.personId), name),
+  )
 }
 
 /** Открывает человека окошком поверх экрана: уход на сайт тут ни к чему. */
@@ -202,7 +166,7 @@ watch(
   <div v-if="busy && empty" class="am-panel am-folk">
     <h3 class="am-h3">Персонажи</h3>
     <div class="am-rail">
-      <span v-for="at in HOLD_FACES" :key="at" class="am-skeleton am-face__wait" />
+      <span v-for="at in HOLD_FACES" :key="at" class="am-poster am-skeleton am-face__wait" />
     </div>
   </div>
 
@@ -210,24 +174,23 @@ watch(
     <div v-if="folk.length > 0" class="am-panel am-folk">
       <h3 class="am-h3">Персонажи</h3>
 
-      <div class="am-rail">
-        <article v-for="person in folk" :key="person.personId" class="am-face">
+      <HomeRail label="Персонажи" :reset-key="mediaId">
+        <li v-for="person in folk" :key="person.personId" class="am-face">
           <button
             v-tip="personHint('character', person)"
             class="am-face__hit"
             type="button"
             @click="onShow('character', person)"
           >
-            <span class="am-face__frame">
+            <span class="am-poster am-face__frame">
               <img
                 v-if="person.image"
-                class="am-face__art"
                 :src="person.image"
                 :alt="person.name"
                 loading="lazy"
                 decoding="async"
               />
-              <span v-else class="am-face__art am-face__art--empty" aria-hidden="true">
+              <span v-else class="am-face__art--empty" aria-hidden="true">
                 {{ letter(person.name) }}
               </span>
 
@@ -249,8 +212,8 @@ watch(
           >
             {{ displayName('staff', person.voice) }}
           </button>
-        </article>
-      </div>
+        </li>
+      </HomeRail>
     </div>
 
     <div v-if="crew.length > 0" class="am-panel am-folk">
@@ -259,8 +222,9 @@ watch(
         <span class="am-bar__gap" />
         <button
           v-if="hiddenCrew > 0"
-          class="am-btn am-btn--ghost"
+          class="am-btn am-btn--more"
           type="button"
+          :aria-expanded="wide"
           @click="wide = !wide"
         >
           {{ wide ? 'Свернуть' : `Ещё ${hiddenCrew}` }}
@@ -305,23 +269,12 @@ watch(
    повторяли 132px три раза и легко расходились. */
 .am-folk {
   --am-face: clamp(112px, 8.5vw, 156px);
+  --am-home-rail-columns: var(--am-face);
+  --am-home-rail-gap: clamp(10px, 1.2vw, 18px);
+  --am-home-rail-pad: 7px 3px 8px;
 
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  border-radius: var(--am-r-leaf);
-}
-
-/* Засечка акцентом вместо голого заголовка: панелей на карточке много. */
-.am-folk .am-h3 {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-}
-
-.am-folk .am-h3 {
-  /* Засечка перед заголовком жила как украшение. Смысла она не несла:
-     разрядка шрифтом делает то же самое. Убрана. */
 }
 
 /* Общая полка растягивает треки на всю ширину: при горсти лиц это разнос. */
@@ -329,6 +282,10 @@ watch(
   grid-auto-columns: var(--am-face);
   justify-content: start;
   mask-image: linear-gradient(to right, #000 94%, transparent);
+}
+
+.am-folk .am-bar {
+  margin-bottom: 8px;
 }
 
 /* Персонажи полкой, а не сеткой: их бывает два десятка, и сетка
@@ -355,42 +312,27 @@ watch(
   border: 0;
 }
 
-/* Обойма портрета держит капсулу роли и режет её по форме. */
+/* Обойма портрета держит метку роли и режет её по форме. */
 .am-face__frame {
   position: relative;
   display: block;
-  overflow: hidden;
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-leaf);
-  transition:
-    transform var(--am-mid) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease),
-    border-radius var(--am-mid) var(--am-ease);
-}
-
-.am-face__hit:hover .am-face__frame,
-.am-face__hit:focus-visible .am-face__frame {
-  transform: translateY(-3px);
-  border-color: rgb(var(--am-accent-rgb) / 0.55);
-  border-radius: var(--am-r-drop);
-}
-
-.am-face__art {
-  display: block;
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
   background: var(--am-fill-2);
+  transition: transform var(--am-mid) var(--am-ease);
+}
+
+.am-face__hit:is(:hover, :focus-visible) .am-face__frame {
+  transform: translateY(-2px);
 }
 
 .am-face__art--empty {
   display: grid;
   place-items: center;
+  height: 100%;
   font-size: 28px;
   color: var(--am-faint);
 }
 
-/* Роль — капсула на портрете, а не третья серая строка под именем. */
+/* Роль на нижнем краю портрета. */
 .am-face__role {
   position: absolute;
   bottom: 6px;
@@ -400,18 +342,15 @@ watch(
   overflow: hidden;
   font-size: 10.5px;
   font-weight: 600;
-  color: var(--am-text);
+  color: #eef3fb;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: color-mix(in srgb, var(--am-veil) 72%, transparent);
-  border-radius: var(--am-r-cap);
-  backdrop-filter: blur(6px);
+  background: #101725e8;
+  border-radius: 3px;
 }
 
 .am-face__wait {
   width: var(--am-face);
-  aspect-ratio: 2 / 3;
-  border-radius: var(--am-r-leaf);
 }
 
 /* Две строки максимум; anywhere рвёт слитное имя без пробелов, иначе оно легло бы
@@ -469,9 +408,9 @@ watch(
   color: inherit;
   text-align: left;
   cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
   transition:
     background-color var(--am-fast) var(--am-ease),
     border-color var(--am-fast) var(--am-ease),
@@ -491,7 +430,7 @@ watch(
   height: 42px;
   object-fit: cover;
   background: var(--am-fill-2);
-  border-radius: var(--am-r-cap);
+  border-radius: 4px;
 }
 
 .am-mate__art--empty {

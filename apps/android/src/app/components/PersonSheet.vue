@@ -130,11 +130,10 @@ const biography = computed(() =>
     : selectPersonBiography(ruPerson.value?.description, anilistDescription.value.description),
 )
 
-/** Разделы, которые есть у этого человека. Данные приезжают не разом: русское описание
- *  приходит позже карточки, работы — своим доходом. */
+/** У автора описание доступно и во время загрузки. Остальные разделы появляются по готовности. */
 const tabs = computed<Tab[]>(() => {
   const out: Tab[] = []
-  if (biography.value) out.push('desc')
+  if (current.value.kind === 'staff' || biography.value) out.push('desc')
   if (current.value.kind === 'staff' && shownWorks().length > 0) out.push('works')
   if (current.value.kind === 'character' && voiceActors().length > 0) out.push('voices')
   return out
@@ -500,9 +499,10 @@ onBeforeUnmount(() => {
         </template>
 
         <template v-else>
-          <!-- Пока русский источник не ответил, вместо описания заглушка: подменяемый текст читать хуже, чем пустую полосу. -->
-          <span v-if="ruWait" class="am-skeleton am-ps-skel" />
-          <span v-if="ruWait" class="am-skeleton am-ps-skel am-ps-skel--short" />
+          <template v-if="ruWait && shownTab === 'desc'">
+            <span class="am-skeleton am-ps-skel" />
+            <span class="am-skeleton am-ps-skel am-ps-skel--short" />
+          </template>
 
           <!-- Недоезд говорится прямо и лечится кнопкой: молчаливый постер заставлял перезагружать всё окно. -->
           <div v-if="cardFailed || (ruFailed && !biography)" class="am-ps-fail">

@@ -111,7 +111,7 @@ export async function findShikiUser(nick: string): Promise<ShikiUser> {
   const reply = await shikiUserGet<UserReply>(path)
 
   if (reply.status === 404) {
-    throw new Error(`На Шикимори нет пользователя «${wanted}». Проверьте ник.`)
+    throw new Error(`На Шикимори нет пользователя «${wanted}». Возможно, ник введён с ошибкой.`)
   }
 
   if (reply.status === 403 || reply.status === 401) {
@@ -119,12 +119,14 @@ export async function findShikiUser(nick: string): Promise<ShikiUser> {
   }
 
   if (reply.status === 429) {
-    throw new Error('Шикимори просит подождать: слишком много запросов. Повторите через минуту.')
+    throw new Error(
+      'Шикимори просит подождать: слишком много запросов. Запрос можно повторить через минуту.',
+    )
   }
 
   const id = count(reply.data?.id)
   if (!reply.ok || id === 0) {
-    throw new Error(`Шикимори ответил отказом (${reply.status}). Попробуйте позже.`)
+    throw new Error(`Шикимори ответил отказом (${reply.status}). Запрос можно повторить позже.`)
   }
 
   return { id, nick: text(reply.data?.nickname) ?? wanted }
@@ -144,7 +146,9 @@ async function readRates(userId: number): Promise<RateReply[]> {
     if (reply.status === 403 || reply.status === 401) throw new Error(hiddenProfileMessage())
 
     if (reply.status === 429) {
-      throw new Error('Шикимори просит подождать: слишком много запросов. Повторите через минуту.')
+      throw new Error(
+        'Шикимори просит подождать: слишком много запросов. Запрос можно повторить через минуту.',
+      )
     }
 
     if (reply.status === 404) break

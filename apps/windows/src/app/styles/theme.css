@@ -2,6 +2,8 @@
    только отсюда, иначе третья тема обходила бы двести мест с rgba; тема — data-am-skin на <html>. */
 
 :root {
+  --am-display-serif: Georgia, 'Times New Roman', serif;
+
   /* Формы. Кроме обычных радиусов есть три несимметричные: сетка из
      одинаковых скруглённых прямоугольников читается шаблоном. */
   --am-r-s: 10px;
@@ -13,12 +15,12 @@
   --am-r-drop: var(--am-r-xl) var(--am-r-s) var(--am-r-xl) var(--am-r-s);
   --am-r-blob: 46% 54% 40% 60% / 52% 44% 56% 48%;
 
-  /* Размеры окна. Потолок ширины поднят с 1720: на 4K по триста пикселей
-     с каждого края просто пустовало. */
-  --am-page-max: 2280px;
+  --am-page-gutter: 16px;
   --am-side: 248px;
   --am-side-slim: 84px;
+  --am-glass-rail: color-mix(in srgb, var(--am-bg) 92%, transparent);
   --am-tile: clamp(148px, 11.5vw, 216px);
+  --am-poster-radius: 4px;
   --am-ctl: 40px;
   --am-touch: 44px;
   --am-gap: 18px;
@@ -53,7 +55,6 @@
   --am-fill-2: rgb(255 255 255 / 0.07);
   --am-fill-3: rgb(255 255 255 / 0.11);
   --am-glass: rgb(19 26 37 / 0.62);
-  --am-glass-rail: rgb(19 26 37 / 0.62);
   --am-glass-2: rgb(255 255 255 / 0.07);
   /* Плотное стекло — для полосы музыки. Обычное стекло рассчитано на панели, которые стоят на
    * месте; полоса липнет к низу и едет поверх содержимого. */
@@ -120,7 +121,6 @@
   --am-fill-2: rgb(16 24 40 / 0.07);
   --am-fill-3: rgb(16 24 40 / 0.11);
   --am-glass: rgb(255 255 255 / 0.7);
-  --am-glass-rail: rgb(255 255 255 / 0.7);
   --am-glass-2: rgb(255 255 255 / 0.86);
   --am-glass-deep: rgb(255 255 255 / 0.94);
   --am-edge: rgb(255 255 255 / 0.9);
@@ -188,13 +188,9 @@
   --am-fill-1: transparent;
   --am-fill-2: rgb(255 255 255 / 0.05);
   --am-fill-3: rgb(255 255 255 / 0.09);
-  /* Стекло в AMOLED чёрное: под ним всё равно всё чёрное, а полупрозрачная вуаль
-     превращала панели в серые пятна. Единственное исключение — левый рельс
-     (--am-glass-rail): на чёрном фоне он остаётся единственной живой поверхностью,
-     и без вуали с размытием перестаёт быть стеклом. */
+  /* Панели AMOLED используют чистый чёрный. */
   --am-glass: #000000;
   --am-glass-2: #000000;
-  --am-glass-rail: rgb(255 255 255 / 0.035);
   /* Плотное стекло — для полосы музыки: полоса едет поверх содержимого, и попавшая
      под неё строка на чистом чёрном читалась бы. Поэтому плотное — чистый чёрный,
      а не просвечивающая вуаль. */
@@ -267,6 +263,11 @@ body {
   margin: 0;
 }
 
+/* Окно прокручивается по вертикали. У полок свои области горизонтальной прокрутки. */
+html {
+  overflow-x: clip;
+}
+
 body {
   font-family:
     'Inter',
@@ -291,19 +292,31 @@ body {
   isolation: isolate;
 }
 
-/* Аврора под всем окном: три пятна, которые неспешно ездят. Без неё стекло панелей нечего размывать
- * и оно выглядит грязным серым. */
-body::before {
+/* Модальные окна в body: подложка и панель занимают одну видимую область. */
+:root > body > [data-am-dialog-layer] {
+  position: absolute;
+  inset: var(--am-dialog-top, 0px) 0 auto;
+  block-size: 100dvh;
+}
+
+/* Запас анимации за краями фона не должен увеличивать область прокрутки документа. */
+.am-aurora {
   position: fixed;
-  inset: -20vmax;
+  inset: 0;
   z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.am-aurora::before {
+  position: absolute;
+  inset: -20vmax;
   content: '';
   background:
     radial-gradient(38vmax 32vmax at 12% 8%, var(--am-aurora-1), transparent 60%),
     radial-gradient(34vmax 30vmax at 88% 14%, var(--am-aurora-2), transparent 62%),
     radial-gradient(30vmax 26vmax at 62% 92%, var(--am-aurora-3), transparent 64%);
   filter: blur(28px);
-  pointer-events: none;
   animation: am-drift var(--am-drift) var(--am-ease-soft) infinite alternate;
 }
 
@@ -535,6 +548,44 @@ html {
   background: var(--am-fill-1);
 }
 
+.am-btn--text {
+  padding-inline: 5px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--am-dim);
+}
+
+.am-btn--text::after {
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid currentcolor;
+  border-right: 1.5px solid currentcolor;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.am-btn--text:is(:hover, :focus-visible) {
+  background: none;
+  color: var(--am-text);
+  transform: none;
+}
+
+.am-btn--more {
+  border-radius: 6px;
+  background: var(--am-fill-1);
+}
+
+.am-btn--more::after {
+  width: 7px;
+  height: 7px;
+  margin-block-start: -3px;
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  content: '';
+  transform: rotate(45deg);
+}
+
 /* Главное действие экрана: акцентный градиент и свечение. */
 .am-btn--soft {
   color: var(--am-text);
@@ -720,6 +771,23 @@ html {
   list-style: none;
 }
 
+:is(.am-poster, .am-hold__art) {
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--am-poster-radius);
+}
+
+img.am-poster,
+.am-poster > img {
+  object-fit: cover;
+}
+
+.am-poster > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* Полка в один ряд с горизонтальной прокруткой. Отступы сверху и по бокам — не украшение: плитка
  * под курсором приподнимается и растёт, а горизонтальная прокрутка режет всё, что вышло за край. */
 .am-rail {
@@ -749,6 +817,27 @@ html {
   background: linear-gradient(90deg, var(--am-accent), var(--am-accent-2));
   border-radius: var(--am-r-cap);
   transition: width var(--am-slow) var(--am-ease);
+}
+
+.am-play-checking::before {
+  width: 11px;
+  height: 11px;
+  content: '';
+  border: 1.5px solid color-mix(in srgb, currentcolor 30%, transparent);
+  border-top-color: currentcolor;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .am-play-checking::before {
+    animation: am-play-check 800ms linear infinite;
+  }
+}
+
+@keyframes am-play-check {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 /* Заглушка на время загрузки: блик вместо пульса прозрачности —
@@ -785,8 +874,6 @@ html {
 
 .am-hold__art {
   display: block;
-  aspect-ratio: 2 / 3;
-  border-radius: var(--am-r-leaf);
 }
 
 .am-hold__line {
@@ -868,7 +955,7 @@ html {
     scroll-behavior: auto !important;
   }
 
-  body::before {
+  .am-aurora::before {
     animation: none;
   }
 }

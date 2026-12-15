@@ -21,6 +21,7 @@
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
+    "anime4k-webgpu": "1.0.0",
     "hls.js": "^1.7.4",
     "vue": "^3.5.46"
   },

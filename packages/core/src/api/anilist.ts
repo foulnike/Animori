@@ -303,7 +303,7 @@ export async function anilistQuery<T = unknown>(
     // Длинную паузу не высиживаем внутри вызова — см. MAX_INLINE_WAIT_MS.
     if (remaining > MAX_INLINE_WAIT_MS) {
       throw new Error(
-        `AniList: после прошлых отказов ждём ${Math.ceil(remaining / 1000)}с. Попробуйте позже.`,
+        `AniList: после прошлых отказов ждём ${Math.ceil(remaining / 1000)}с. Запрос можно повторить позже.`,
       )
     }
     await sleep(remaining + Math.floor(Math.random() * 500))
@@ -346,7 +346,7 @@ export async function anilistQuery<T = unknown>(
     // Текст для человека: что отказало и что делать. Сама ошибка с адресом уходит в журнал.
     Logger('ERROR', 'AniList Network Error', e)
     throw new Error(
-      'AniList недоступен: нет связи с сервером. Проверьте интернет или включите VPN.',
+      'AniList недоступен: нет связи с сервером. Стоит проверить подключение к интернету или воспользоваться VPN.',
       { cause: e },
     )
   }
@@ -370,7 +370,7 @@ export async function anilistQuery<T = unknown>(
     if (attempt >= MAX_RATE_RETRIES) {
       Logger('ERROR', `AniList Rate Limit 429: повторы исчерпаны (${MAX_RATE_RETRIES})`, res)
       throw new Error(
-        'AniList: запросов слишком много, сервер просит подождать. Повторите через минуту.',
+        'AniList: запросов слишком много, сервер просит подождать. Запрос можно повторить через минуту.',
       )
     }
 
@@ -378,7 +378,7 @@ export async function anilistQuery<T = unknown>(
     if (waitTime > MAX_INLINE_WAIT_MS) {
       const seconds = Math.ceil(waitTime / 1000)
       Logger('ERROR', `AniList Rate Limit 429: сервер назвал ${seconds}с — ждём вне запроса`, res)
-      throw new Error(`AniList: запросов слишком много. Повторите через ${seconds}с.`)
+      throw new Error(`AniList: запросов слишком много. Запрос можно повторить через ${seconds} с.`)
     }
 
     Logger(
@@ -398,12 +398,12 @@ export async function anilistQuery<T = unknown>(
 
       const pause = backOffAfterServerFailure(res.status)
       throw new Error(
-        `AniList отвечает ошибкой ${res.status}. Повторите через ${Math.round(pause / 1000)}с.`,
+        `AniList отвечает ошибкой ${res.status}. Запрос можно повторить через ${Math.round(pause / 1000)} с.`,
       )
     }
 
     Logger('ERROR', `AniList API Error HTTP ${res.status}`, res.text)
-    throw new Error(`AniList ответил отказом (${res.status}). Попробуйте позже.`)
+    throw new Error(`AniList ответил отказом (${res.status}). Запрос можно повторить позже.`)
   }
 
   // Сервер ответил — серия прервана; запись обновляется тут же, чтобы завтрашний запуск не отступал от вчерашней аварии.
@@ -422,7 +422,7 @@ export async function anilistQuery<T = unknown>(
     payload = JSON.parse(res.text) as GraphQLResponse<T>
   } catch (e) {
     Logger('ERROR', 'AniList: не удалось разобрать ответ', e)
-    throw new Error('AniList вернул ответ, который не читается. Обновите карточку.', {
+    throw new Error('AniList вернул ответ, который не читается. Можно обновить карточку.', {
       cause: e,
     })
   }
@@ -431,7 +431,7 @@ export async function anilistQuery<T = unknown>(
     // В журнал уходит весь разбор: человеку его показывать незачем. Наружу — только короткое
     // «сервер не понял запрос», иначе в полосу уходит простыня JSON.
     Logger('ERROR', 'AniList GraphQL Error', payload.errors)
-    throw new Error('AniList не понял запрос. Обновите карточку или попробуйте позже.')
+    throw new Error('AniList не понял запрос. Можно обновить карточку или повторить запрос позже.')
   }
 
   return payload

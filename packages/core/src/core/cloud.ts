@@ -97,7 +97,8 @@ interface AppliedCopy {
 /** Можно ли идти в облако, или отказ словами. Сам пропуск лежит в оболочке, сюда не попадает. */
 function pass(): CloudDone<true> {
   if (settings.cloudPlace === 'yandex') {
-    if (!settings.cloudConnected) return { ok: false, problem: 'Введите токен Яндекс Диска' }
+    if (!settings.cloudConnected)
+      return { ok: false, problem: 'Для подключения нужен токен Яндекс Диска' }
 
     return { ok: true, value: true }
   }
@@ -106,12 +107,12 @@ function pass(): CloudDone<true> {
     return {
       ok: false,
       problem:
-        'Google Диск из программы убран: выберите Яндекс Диск в настройках. ' +
-        'Файл копии в Google Диске остался на месте — он просто больше не обновляется.',
+        'Для новых копий в настройках доступен Яндекс Диск. ' +
+        'Предыдущая копия доступна в Google Диске.',
     }
   }
 
-  return { ok: false, problem: 'Облако не выбрано: укажите место в настройках' }
+  return { ok: false, problem: 'Хранилище для копии можно выбрать в настройках.' }
 }
 
 /** Есть ли чем ходить в облако: мгновенно и без сети; годность пропуска знает только checkChosenPlace(). */
@@ -381,7 +382,7 @@ async function applyText(text: string, mode: PullMode): Promise<CloudDone<Applie
       ok: false,
       problem:
         'В копии нет ни одной записи: замена стёрла бы весь список. ' +
-        'Сохраните копию заново или очистите список явно, если именно этого хотите.',
+        'Можно сохранить новую копию или воспользоваться отдельным действием очистки списка.',
     }
   }
 

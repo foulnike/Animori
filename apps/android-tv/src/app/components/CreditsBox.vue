@@ -89,7 +89,7 @@ function showCredits(): void {
     >
       <div v-if="selected" class="am-credits__code">
         <img :src="codes[selected.id]" alt="QR-код документа" />
-        <p>Отсканируйте QR-код телефоном.</p>
+        <p>QR-код для телефона</p>
       </div>
     </SettingsSheet>
   </SettingsSheet>

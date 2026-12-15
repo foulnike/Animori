@@ -1,16 +1,61 @@
 .am-scene {
-  --scene-surface: var(--am-panel);
+  --scene-accent-rgb: 176 151 255;
+  --scene-accent: rgb(var(--scene-accent-rgb));
+  --scene-surface: color-mix(in srgb, var(--am-panel) 94%, var(--scene-accent));
   --scene-well: var(--am-fill-1);
-  --scene-line: var(--am-line);
+  --scene-line: color-mix(in srgb, var(--am-line) 82%, var(--scene-accent));
   --scene-muted: var(--am-dim);
-  --scene-accent: var(--am-accent);
-  --scene-wash: rgb(var(--am-accent-rgb) / 0.14);
-  --scene-duration: 3.1s;
-  --scene-ease: cubic-bezier(0.44, 0, 0.24, 1);
+  --scene-wash: rgb(var(--scene-accent-rgb) / 0.14);
+  --scene-duration: 6.6s;
+  --scene-ease: cubic-bezier(0.25, 0.78, 0.26, 1);
 
+  position: relative;
+  isolation: isolate;
   width: min(100%, 540px, 82vh);
   min-width: 0;
   margin: 0;
+}
+
+.am-scene[data-scene='player'] {
+  --scene-accent-rgb: 125 165 255;
+}
+
+.am-scene[data-scene='lists'] {
+  --scene-accent-rgb: 122 223 200;
+}
+
+.am-scene[data-scene='transfer'] {
+  --scene-accent-rgb: 245 170 199;
+}
+
+:global([data-am-skin='light'] .am-scene) {
+  --scene-accent-rgb: 103 72 182;
+}
+
+:global([data-am-skin='light'] .am-scene[data-scene='player']) {
+  --scene-accent-rgb: 48 90 181;
+}
+
+:global([data-am-skin='light'] .am-scene[data-scene='lists']) {
+  --scene-accent-rgb: 32 111 97;
+}
+
+:global([data-am-skin='light'] .am-scene[data-scene='transfer']) {
+  --scene-accent-rgb: 156 60 105;
+}
+
+.am-scene::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 42% 46% at 53% 50%,
+    rgb(var(--scene-accent-rgb) / 0.16),
+    transparent
+  );
+  pointer-events: none;
+  content: '';
+  animation: am-scene-ambient 10s ease-in-out infinite alternate;
 }
 
 .am-scene__art {
@@ -22,7 +67,7 @@
 
 .am-scene__halo-core {
   stop-color: var(--scene-accent);
-  stop-opacity: 0.22;
+  stop-opacity: 0.3;
 }
 
 .am-scene__halo-edge {
@@ -40,7 +85,7 @@
 
 .am-scene__grid-dot {
   fill: var(--scene-accent);
-  opacity: 0.19;
+  opacity: 0.065;
 }
 
 .am-scene__frame-lines,
@@ -52,7 +97,9 @@
 .am-scene__track,
 .am-scene__track-active,
 .am-scene__route-guide,
-.am-scene__route-lit {
+.am-scene__route-lit,
+.am-scene__transfer-arrow,
+.am-scene__transfer-page-lines {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -62,6 +109,10 @@
 .am-scene__edge {
   stroke: var(--scene-line);
   stroke-width: 1.5;
+}
+
+.am-scene__frame-lines {
+  opacity: 0.34;
 }
 
 .am-scene__panel,
@@ -81,7 +132,7 @@
 
 .am-scene__accent-panel {
   fill: color-mix(in srgb, var(--scene-surface) 79%, var(--scene-accent));
-  stroke: color-mix(in srgb, var(--scene-line) 55%, var(--scene-accent));
+  stroke: rgb(var(--scene-accent-rgb) / 0.65);
 }
 
 .am-scene__slot {
@@ -161,145 +212,194 @@
   stroke-dashoffset: 0;
 }
 
+.am-scene__transfer-arrow {
+  stroke: color-mix(in srgb, var(--scene-accent) 72%, var(--scene-line));
+  stroke-width: 2.6;
+}
+
+.am-scene__transfer-page {
+  fill: color-mix(in srgb, var(--scene-surface) 73%, var(--scene-accent));
+  stroke: var(--scene-accent);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.am-scene__transfer-page-lines {
+  stroke: var(--scene-accent);
+  stroke-width: 2.1;
+}
+
 .am-scene__timeline {
   transform-box: view-box;
   transform-origin: 113px 228px;
-  animation: am-scene-timeline var(--scene-duration) var(--scene-ease) infinite alternate both;
+  animation: am-scene-timeline var(--scene-duration) var(--scene-ease) infinite;
 }
 
 .am-scene__playhead {
-  animation: am-scene-playhead var(--scene-duration) var(--scene-ease) infinite alternate both;
+  animation: am-scene-playhead var(--scene-duration) var(--scene-ease) infinite;
 }
 
 .am-scene__saved,
 .am-scene__completed,
 .am-scene__cloud-check {
-  animation: am-scene-confirm var(--scene-duration) ease-out infinite alternate both;
+  animation: am-scene-confirm var(--scene-duration) ease-out infinite;
 }
 
 .am-scene__list-card {
-  animation: am-scene-list var(--scene-duration) var(--scene-ease) infinite alternate both;
+  animation: am-scene-list var(--scene-duration) var(--scene-ease) infinite;
 }
 
 .am-scene__import-packet {
   opacity: 0;
-  animation: am-scene-import var(--scene-duration) var(--scene-ease) infinite alternate both;
+  transform-origin: 226px 111px;
+  animation: am-scene-import var(--scene-duration) var(--scene-ease) infinite;
 }
 
 .am-scene__import-rows {
-  animation: am-scene-rows var(--scene-duration) ease-out infinite alternate both;
+  animation: am-scene-rows var(--scene-duration) var(--scene-ease) infinite;
 }
 
 .am-scene__save {
-  animation: am-scene-save var(--scene-duration) linear infinite alternate both;
+  animation: am-scene-save var(--scene-duration) ease-out infinite;
 }
 
 .am-scene__restore {
-  animation: am-scene-restore var(--scene-duration) linear infinite alternate both;
+  animation: am-scene-restore var(--scene-duration) ease-out infinite;
 }
 
 .am-scene__restore--tv {
   animation-name: am-scene-save;
 }
 
+@keyframes am-scene-ambient {
+  from {
+    transform: translate(-2%, 1%);
+  }
+  to {
+    transform: translate(3%, -2%);
+  }
+}
+
 @keyframes am-scene-timeline {
   0%,
-  11% {
+  10%,
+  100% {
     transform: scaleX(0.28);
   }
-  70%,
-  100% {
+  38%,
+  76% {
     transform: scaleX(1);
+    animation-timing-function: ease-in-out;
   }
 }
 
 @keyframes am-scene-playhead {
   0%,
-  11% {
+  10%,
+  100% {
     transform: translateX(-150px);
   }
-  70%,
-  100% {
+  38%,
+  76% {
     transform: translateX(0);
+    animation-timing-function: ease-in-out;
   }
 }
 
 @keyframes am-scene-confirm {
   0%,
-  64% {
+  47%,
+  100% {
     opacity: 0;
   }
-  76%,
-  100% {
+  55%,
+  76% {
     opacity: 1;
+    animation-timing-function: ease-in-out;
   }
 }
 
 @keyframes am-scene-list {
   0%,
-  16% {
-    transform: translateX(-218px);
-  }
-  68%,
+  12%,
   100% {
-    transform: translateX(0);
+    transform: translate(-218px, 0);
+  }
+  19% {
+    transform: translate(-196px, -7px);
+  }
+  43% {
+    transform: translate(4px, -2px);
+  }
+  53%,
+  78% {
+    transform: translate(0, 0);
+    animation-timing-function: ease-in-out;
   }
 }
 
 @keyframes am-scene-import {
   0%,
-  12% {
+  11% {
     opacity: 0;
-    transform: translateX(-93px);
+    transform: translate(-29px, 7px) scale(0.8);
   }
-  23% {
+  20% {
     opacity: 1;
+    transform: translate(-8px, 0) scale(1);
   }
-  65% {
+  40% {
     opacity: 1;
-    transform: translateX(10px);
+    transform: translate(74px, -2px) scale(1);
   }
-  72%,
+  47%,
   100% {
     opacity: 0;
-    transform: translateX(10px);
+    transform: translate(100px, 5px) scale(0.86);
   }
 }
 
 @keyframes am-scene-rows {
   0%,
-  58% {
+  43%,
+  100% {
     clip-path: inset(0 0 100%);
   }
-  82%,
-  100% {
+  58%,
+  78% {
     clip-path: inset(0);
+    animation-timing-function: ease-in-out;
   }
 }
 
 @keyframes am-scene-save {
   0%,
-  12% {
+  10%,
+  100% {
     stroke-dashoffset: 1;
   }
-  45%,
-  100% {
+  32%,
+  83% {
     stroke-dashoffset: 0;
+    animation-timing-function: ease-in-out;
   }
 }
 
 @keyframes am-scene-restore {
   0%,
-  47% {
+  31%,
+  100% {
     stroke-dashoffset: 1;
   }
-  77%,
-  100% {
+  51%,
+  76% {
     stroke-dashoffset: 0;
+    animation-timing-function: ease-in-out;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .am-scene::before,
   .am-scene .am-scene__art * {
     animation: none;
   }

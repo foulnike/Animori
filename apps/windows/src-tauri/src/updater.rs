@@ -1,95 +1,109 @@
-//! Автообновление десктопной сборки. Весь процесс ведётся из Rust и ни одной строкой не ! выходит в JS.
+//! Проверка и установка средствами Tauri. Окно получает метаданные и ход скачивания.
 
-use tauri::AppHandle;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-use tauri_plugin_updater::UpdaterExt;
+use std::time::{Duration, Instant};
 
-/// Запускает проверку в фоне. Вызывать строго ПОСЛЕ создания окна и только так: сетевой запрос к GitHub в setup() задержал бы появление окна на время ответа сети, а при мёртвом соединении.
-pub fn spawn_check(app: AppHandle) {
-    tauri::async_runtime::spawn(async move {
-        check(app).await;
-    });
+use serde::Serialize;
+use tauri::{async_runtime::Mutex, ipc::Channel, AppHandle, State};
+use tauri_plugin_updater::{Update, UpdaterExt};
+
+#[derive(Default)]
+enum CheckResult {
+    #[default]
+    Unchecked,
+    Checked(Option<Box<Update>>),
 }
 
-async fn check(app: AppHandle) {
-    // Ошибка здесь — это неверная конфигурация (нет endpoints или битый pubkey), а не проблема сети. Шуметь диалогом бессмысленно: пользователь такое не починит.
-    let updater = match app.updater() {
-        Ok(updater) => updater,
-        Err(err) => {
-            log::warn!("Апдейтер недоступен: {err}");
-            return;
+#[derive(Default)]
+pub struct DesktopUpdater(Mutex<CheckResult>);
+
+#[derive(Serialize)]
+pub struct UpdateOffer {
+    version: String,
+    notes: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum UpdateProgress {
+    Downloading { received: u64, total: Option<u64> },
+    Preparing,
+}
+
+#[tauri::command]
+pub async fn animori_check_update(
+    app: AppHandle,
+    state: State<'_, DesktopUpdater>,
+) -> Result<Option<UpdateOffer>, String> {
+    let mut result = state.0.lock().await;
+    if matches!(*result, CheckResult::Unchecked) {
+        let update = app
+            .updater()
+            .map_err(|error| error.to_string())?
+            .check()
+            .await
+            .map_err(|error| error.to_string())?;
+        if let Some(update) = &update {
+            log::info!(
+                "Доступна версия {} (установлена {})",
+                update.version,
+                update.current_version
+            );
         }
-    };
-
-    // Отсутствие сети, упавший GitHub, корпоративный фаервол — всё это нормальные состояния для фоновой проверки. Молча в журнал, без окошек.
-    let update = match updater.check().await {
-        Ok(Some(update)) => update,
-        Ok(None) => {
-            log::info!("Обновлений нет, текущая версия актуальная");
-            return;
-        }
-        Err(err) => {
-            log::warn!("Проверка обновлений не удалась: {err}");
-            return;
-        }
-    };
-
-    let version = update.version.clone();
-    let current = update.current_version.clone();
-    log::info!("Доступна версия {version} (установлена {current})");
-
-    // Список изменений берётся из описания релиза и может быть сколь угодно длинным. Родное окно Windows не умеет прокручиваться, поэтому обрезаем жёстко.
-    let notes = update
-        .body
-        .as_deref()
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-        .map(|text| {
-            let short: String = text.chars().take(600).collect();
-            if text.chars().count() > 600 {
-                format!("\n\n{short}...")
-            } else {
-                format!("\n\n{short}")
-            }
-        })
-        .unwrap_or_default();
-
-    let message = format!(
-        "Доступна версия {version}. Установлена {current}.\n\nПриложение скачает установщик и перезапустится.{notes}"
-    );
-
-    // blocking_show блокирует вызывающий поток до ответа. Здесь это безопасно только потому, что весь модуль живёт в фоновой задаче.
-    let approved = app
-        .dialog()
-        .message(message)
-        .title("Обновление AniMori")
-        .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom(
-            "Установить".to_string(),
-            "Позже".to_string(),
-        ))
-        .blocking_show();
-
-    if !approved {
-        log::info!("Обновление до {version} отложено пользователем");
-        return;
+        *result = CheckResult::Checked(update.map(Box::new));
     }
 
-    // Оба обратных вызова обязательны по сигнатуре: первый зовётся на каждый кусок загрузки, второй — один раз по её окончании.
-    if let Err(err) = update
-        .download_and_install(|_chunk, _total| {}, || {})
+    match &*result {
+        CheckResult::Checked(Some(update)) => Ok(Some(UpdateOffer {
+            version: update.version.clone(),
+            notes: update.body.clone(),
+        })),
+        _ => Ok(None),
+    }
+}
+
+#[tauri::command]
+pub async fn animori_install_update(
+    app: AppHandle,
+    state: State<'_, DesktopUpdater>,
+    version: String,
+    progress: Channel<UpdateProgress>,
+) -> Result<(), String> {
+    let result = state
+        .0
+        .try_lock()
+        .map_err(|_| "Операция обновления уже выполняется".to_string())?;
+    let CheckResult::Checked(Some(update)) = &*result else {
+        return Err("Обновление недоступно".to_string());
+    };
+    if update.version != version {
+        return Err("Предложенная версия изменилась".to_string());
+    }
+
+    let mut received = 0u64;
+    let mut next_report = Instant::now();
+    // Rust хранит результат проверки вместе с URL и подписью; окно не передаёт их при установке.
+    update
+        .download_and_install(
+            |chunk, total| {
+                if chunk == 0 {
+                    return;
+                }
+                received += chunk as u64;
+                let now = Instant::now();
+                if now >= next_report {
+                    next_report = now + Duration::from_millis(100);
+                    let _ = progress.send(UpdateProgress::Downloading { received, total });
+                }
+            },
+            || {
+                let _ = progress.send(UpdateProgress::Preparing);
+            },
+        )
         .await
-    {
-        log::error!("Установка обновления {version} не удалась: {err}");
-        app.dialog()
-            .message(format!(
-                "Не удалось установить версию {version}.\n\n{err}\n\nСкачайте установщик вручную со страницы релизов на GitHub."
-            ))
-            .title("Обновление AniMori")
-            .kind(MessageDialogKind::Error)
-            .blocking_show();
-        return;
-    }
+        .map_err(|error| {
+            log::error!("Установка обновления {version} не удалась: {error}");
+            error.to_string()
+        })?;
 
     log::info!("Версия {version} установлена, перезапуск");
     app.restart();

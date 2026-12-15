@@ -11,6 +11,7 @@ import { holdDialog } from '../dialog-focus'
 
 import BrandMark from './BrandMark.vue'
 import SakuraBloom from './SakuraBloom.vue'
+import TileMark from './TileMark.vue'
 
 const props = defineProps<{ malId: number | null }>()
 
@@ -30,6 +31,7 @@ const TRACK_EXTS = ['.ogg', '.oga', '.opus', '.mp3', '.m4a', '.webm']
 const SEARCH_SPOTIFY = 'https://open.spotify.com/search/'
 const SEARCH_YTMUSIC = 'https://music.youtube.com/search?q='
 const SEARCH_YANDEX = 'https://music.yandex.ru/search?text='
+const SEARCH_VK_MUSIC = 'https://vk.com/audio?q='
 
 /** Строка блока: тема с подписью, звуком и ссылками. */
 interface TuneRow {
@@ -43,7 +45,7 @@ interface TuneRow {
 
 /** Кнопка стриминга в строке темы. */
 interface TuneStream {
-  brand: 'spotify' | 'youtube-music' | 'yandex-music'
+  brand: 'spotify' | 'youtube-music' | 'yandex-music' | 'vk-music'
   label: string
   url: string
   /** Адрес из ответа службы, а не поиск по подписи. */
@@ -404,7 +406,7 @@ function stream(
   }
 }
 
-/** Три стриминга строки в постоянном порядке — почему так, см. шапку. */
+/** Ссылки на стриминги для темы в порядке показа. */
 function streamsFor(row: TuneRow): TuneStream[] {
   const query = encodeURIComponent(rowLabel(row))
 
@@ -417,6 +419,7 @@ function streamsFor(row: TuneRow): TuneStream[] {
       `${SEARCH_YTMUSIC}${query}`,
     ),
     stream('yandex-music', 'Яндекс Музыке', null, `${SEARCH_YANDEX}${query}`),
+    stream('vk-music', 'VK Музыке', null, `${SEARCH_VK_MUSIC}${query}`),
   ]
 }
 
@@ -661,7 +664,7 @@ onBeforeUnmount(() => {
       <!-- Подпись звучащего занимает всю середину полосы, а длинное название
            режется многоточием: целиком оно в подсказке. -->
       <span v-tip="nowRow ? rowLabel(nowRow) : 'Тема не выбрана'" class="am-tune__now">
-        <span class="am-tune__nowname">{{ nowRow ? nowRow.title : 'Выберите тему' }}</span>
+        <span class="am-tune__nowname">{{ nowRow ? nowRow.title : 'Тема не выбрана' }}</span>
         <span v-if="nowRow && nowRow.artist" class="am-tune__nowartist">{{ nowRow.artist }}</span>
       </span>
 
@@ -706,28 +709,44 @@ onBeforeUnmount(() => {
   <!-- Окно тем: пульт целиком и полный список. Уезжает в body — окно поверх
        всего, и с полосой по разметке оно не соседствует. -->
   <Teleport to="body">
-    <Transition name="am-sheet">
-      <div v-if="sheet && rows.length > 0" ref="sheetRoot" class="am-sheet am-tune__sheet">
-        <button class="am-sheet__veil" type="button" aria-label="Закрыть" @click="sheet = false" />
-
+    <Transition name="am-card-window">
+      <div
+        v-if="sheet && rows.length > 0"
+        ref="sheetRoot"
+        class="am-card-window am-tune__sheet"
+        @click.self="sheet = false"
+      >
         <div
-          class="am-sheet__box"
+          class="am-card-window__panel"
           role="dialog"
           aria-modal="true"
           aria-label="Музыка тайтла"
           @keydown="onKey"
         >
-          <header class="am-sheet__top">
-            <h3 class="am-h3">Музыка</h3>
-            <span class="am-tune__count">{{ rows.length }}</span>
-            <span class="am-bar__gap" />
-            <button class="am-btn am-btn--ghost" type="button" @click="sheet = false">
-              Закрыть
+          <header class="am-card-window__bar">
+            <h3 class="am-card-window__title">Музыка</h3>
+            <span class="am-card-window__count">{{ rows.length }}</span>
+            <button
+              class="am-card-window__icon am-card-window__close"
+              type="button"
+              aria-label="Закрыть"
+              @click="sheet = false"
+            >
+              <TileMark name="close" />
             </button>
           </header>
 
-          <div class="am-sheet__body">
+          <div class="am-card-window__body am-tune__body">
             <div class="am-tune__deck">
+              <div class="am-tune__now">
+                <span v-if="nowRow" class="am-tune__nowtag">{{ nowRow.tag }}</span>
+                <span class="am-tune__nowname">{{
+                  nowRow ? nowRow.title : 'Тема не выбрана'
+                }}</span>
+                <span v-if="nowRow && nowRow.artist" class="am-tune__nowartist">{{
+                  nowRow.artist
+                }}</span>
+              </div>
               <div class="am-tune__organs">
                 <!-- Порядок звучания: перемешивание и повтор; иначе правая колонка выходит на
                      40 пикселей шире левой и первой вылезает за панель при узком окне. -->
@@ -890,14 +909,6 @@ onBeforeUnmount(() => {
                 </div>
                 <span class="am-tune__clock">{{ lenText }}</span>
               </div>
-
-              <div class="am-tune__now">
-                <span v-if="nowRow" class="am-tune__nowtag">{{ nowRow.tag }}</span>
-                <span class="am-tune__nowname">{{ nowRow ? nowRow.title : 'Выберите тему' }}</span>
-                <span v-if="nowRow && nowRow.artist" class="am-tune__nowartist">{{
-                  nowRow.artist
-                }}</span>
-              </div>
             </div>
 
             <!-- Окно в четыре строки: остальные темы достаются прокруткой, и рост блока от их числа
@@ -937,7 +948,6 @@ onBeforeUnmount(() => {
                   </span>
                 </button>
 
-                <!-- Три стриминга круглыми знаками, как ярлычки под постером. -->
                 <span class="am-tune__tunes">
                   <button
                     v-for="place in streamsFor(row)"
@@ -1138,114 +1148,24 @@ onBeforeUnmount(() => {
   height: 15px;
 }
 
-/* Счётчик тем бледной пилюлей: цифра рядом с заголовком заменяет подпись
-   «всего тем» и не занимает строки. */
-.am-tune__count {
-  padding: 2px 8px;
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--am-faint);
-  background: var(--am-fill-1);
-  border-radius: var(--am-r-cap);
-  font-variant-numeric: tabular-nums;
+.am-tune__sheet {
+  --am-window-width: 760px;
 }
 
-/* Окно тем: тот же приём, что у подбора и записи в список; классы общие (.am-sheet), правила
-   свои — у каждого окна свой scoped-блок. Ширина 760: строка темы шире узкой коробки. */
-.am-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(12px, 3vw, 32px);
+.am-tune__body {
+  display: grid;
+  align-content: start;
+  gap: 14px;
 }
 
-/* Занавес — кнопка: клик мимо коробки закрывает, и это доступно с клавиатуры. */
-.am-sheet__veil {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  cursor: default;
-  background: var(--am-veil);
-  border: 0;
-  backdrop-filter: blur(6px);
-  animation: am-tune-veil var(--am-mid) var(--am-ease) both;
-}
-
-.am-sheet__box {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(760px, 100%);
-  max-height: min(86vh, 900px);
-  overflow: hidden;
-  background: var(--am-panel);
-  border: 1px solid var(--am-line);
-  border-radius: var(--am-r-drop);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
-  animation: am-tune-in var(--am-mid) var(--am-ease-soft) both;
-}
-
-@keyframes am-tune-veil {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes am-tune-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Шапка держится на месте: список тем длинный, и уехавший заголовок
-   с кнопкой закрытия заставлял бы искать их прокруткой. */
-.am-sheet__top {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 10px;
-  align-items: center;
-  padding: 14px clamp(14px, 1.8vw, 22px);
-  border-bottom: 1px solid var(--am-line-soft);
-}
-
-.am-sheet__top .am-h3 {
-  margin: 0;
-}
-
-/* Середина окна ездит сама: пульт и список вместе выше коробки. */
-.am-sheet__body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  padding: 14px clamp(14px, 1.8vw, 22px) 16px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-}
-
-/* Пульт тремя рядами по центру: органы, таймлайн, подпись звучащего. */
 .am-tune__deck {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 13px 11px;
+  gap: 10px;
+  padding: 14px 14px 9px;
   background: var(--am-fill-1);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-l);
+  border-radius: var(--am-window-radius);
 }
 
 /* Центр держит сетка, а не отступы: крайние колонки равные, просвет широкий нарочно — мелкие
@@ -1336,8 +1256,6 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Подпись звучащего под полосой и по центру: заголовок пульта, а не
-   строка слева. */
 .am-tune__now {
   display: flex;
   gap: 7px;
@@ -1353,7 +1271,7 @@ onBeforeUnmount(() => {
   font-weight: 700;
   color: var(--am-accent);
   background: rgb(var(--am-accent-rgb) / 0.14);
-  border-radius: var(--am-r-cap);
+  border-radius: 4px;
 }
 
 .am-tune__nowname {
@@ -1499,7 +1417,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   background: none;
   border: 0;
-  border-radius: var(--am-r-cap);
+  border-radius: var(--am-window-radius);
   transition:
     color var(--am-fast) var(--am-ease),
     background-color var(--am-fast) var(--am-ease);
@@ -1571,7 +1489,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   height: var(--am-tune-row);
   padding: 2px 8px;
-  border-radius: var(--am-r-m);
+  border-radius: var(--am-window-radius);
   transition: background-color var(--am-fast) var(--am-ease);
 }
 
@@ -1629,7 +1547,7 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
-/* Стриминги строки: три круглых знака перед кнопками копирования и загрузки. Знак цветной и своего
+/* Стриминги строки: круглые знаки перед кнопками копирования и загрузки. Знак цветной и своего
  * цвета, поэтому кнопка под ним прозрачная, а подсветка наведения — бледное кольцо. */
 .am-tune__jump {
   display: grid;

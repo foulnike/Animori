@@ -7,6 +7,7 @@ import anilistGlyph from '../brand/anilist.svg?raw'
 import malGlyph from '../brand/myanimelist.svg?raw'
 import shikimoriGlyph from '../brand/shikimori.svg?raw'
 import spotifyGlyph from '../brand/spotify.svg?raw'
+import vkMusicGlyph from '../brand/vk-music.svg?raw'
 import yandexDiskGlyph from '../brand/yandex-disk.svg?raw'
 import yandexMusicGlyph from '../brand/yandex-music.svg?raw'
 import youtubeMusicGlyph from '../brand/youtube-music.svg?raw'
@@ -19,6 +20,7 @@ type BrandName =
   | 'spotify'
   | 'youtube-music'
   | 'yandex-music'
+  | 'vk-music'
 
 type Brand = {
   /** Содержимое файла знака: вставляется в разметку как есть. */
@@ -89,6 +91,13 @@ const BRANDS: Record<BrandName, Brand> = {
     glyph: yandexMusicGlyph,
     plate: 'transparent',
     ink: '#ffcc00',
+    size: '100%',
+    round: true,
+  },
+  'vk-music': {
+    glyph: vkMusicGlyph,
+    plate: 'transparent',
+    ink: '#0077ff',
     size: '100%',
     round: true,
   },

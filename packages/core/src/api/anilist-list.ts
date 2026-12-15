@@ -53,8 +53,8 @@ const VIEWER_QUERY = `query {
 
 /** Шкала оценки задана в запросе, иначе запись приходила бы то как 85, то как 8.5. Вид вписан
  * словом: без условия пришла бы и манга. Сведения для баннера карточки берутся здесь же — второй запрос не нужен. */
-const LIST_QUERY = `query ($userId: Int) {
-  MediaListCollection(userId: $userId, type: ANIME) {
+const LIST_QUERY = `query ($userId: Int, $userName: String) {
+  MediaListCollection(userId: $userId, userName: $userName, type: ANIME) {
     lists {
       entries {
         mediaId
@@ -216,10 +216,13 @@ export async function fetchViewer(): Promise<ViewerInfo | null> {
   return { id: viewer.id, name: typeof viewer.name === 'string' ? viewer.name : '' }
 }
 
-/** Вся коллекция одним запросом; тайтл может лежать в нескольких подборках — дубли схлопываются. */
-export async function fetchUserList(userId: number): Promise<RawListEntry[]> {
-  const reply = await anilistQuery<ListReply>(LIST_QUERY, { userId }, true)
-  const lists = reply.data?.MediaListCollection?.lists ?? []
+async function fetchList(
+  user: { userId: number } | { userName: string },
+  useAuth: boolean,
+): Promise<RawListEntry[]> {
+  const reply = await anilistQuery<ListReply>(LIST_QUERY, user, useAuth)
+  const lists = reply.data?.MediaListCollection?.lists
+  if (!Array.isArray(lists)) throw new Error('AniList не вернул список аниме.')
 
   const byMedia = new Map<number, RawListEntry>()
   let skipped = 0
@@ -245,4 +248,15 @@ export async function fetchUserList(userId: number): Promise<RawListEntry[]> {
   Logger('API', `Список AniList (аниме): записей ${byMedia.size}`)
 
   return Array.from(byMedia.values())
+}
+
+/** Тайтл может лежать в нескольких подборках — для импорта берём одну запись на тайтл. */
+export function fetchUserList(userId: number): Promise<RawListEntry[]> {
+  return fetchList({ userId }, true)
+}
+
+export async function fetchPublicUserList(nick: string): Promise<RawListEntry[]> {
+  const userName = nick.trim()
+  if (!userName) throw new Error('Для импорта нужен ник AniList.')
+  return fetchList({ userName }, false)
 }

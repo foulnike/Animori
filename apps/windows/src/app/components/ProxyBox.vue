@@ -22,7 +22,7 @@ import {
 } from '@/core/proxy-settings'
 
 import PickBox from './PickBox.vue'
-import TileMark from './TileMark.vue'
+import SettingSection from './SettingSection.vue'
 
 /** Виды прокси; из этого списка строится выбор. Свой PickBox, а не системный `<select>`:
  *  тот на тёмной теме выпадал белым, а переключатель из двух кнопок не влезает в строку. */
@@ -35,9 +35,6 @@ const KINDS: ReadonlyArray<{ key: ProxyKind; title: string }> = [
 const enabled = ref(DEFAULT_PROXY.enabled)
 const panelOpen = ref(false)
 
-function togglePanel(): void {
-  panelOpen.value = !panelOpen.value
-}
 const kind = ref(DEFAULT_PROXY.kind)
 const host = ref(DEFAULT_PROXY.host)
 const login = ref(DEFAULT_PROXY.login)
@@ -242,7 +239,7 @@ async function check(): Promise<void> {
       checkText.value = `Прокси ${probe.server} ответил за ${probe.latencyMs} мс, и запрос через него прошёл.`
     } else if (probe.reachable && !reached) {
       checkOk.value = false
-      checkText.value = `Прокси ${probe.server} ответил, но наружу не пустил: проверьте логин, пароль и вид прокси.`
+      checkText.value = `Прокси ${probe.server} ответил без доступа к сети. Нужно проверить логин, пароль и тип прокси.`
     } else if (!probe.reachable && reached) {
       checkOk.value = false
       checkText.value = `Прокси ${probe.server} не отвечает, а запрос всё равно прошёл — значит, он ушёл напрямую.`
@@ -265,19 +262,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="am-panel am-box" :class="{ 'am-panel--closed': !panelOpen }">
-    <h3
-      class="am-h3 am-panel__title"
-      role="button"
-      tabindex="0"
-      :aria-expanded="panelOpen"
-      @click="togglePanel"
-      @keydown.enter.prevent="togglePanel"
-      @keydown.space.prevent="togglePanel"
-    >
-      <TileMark name="proxy" /> Прокси
-    </h3>
-
+  <SettingSection v-model:open="panelOpen" title="Прокси" icon="proxy">
     <label class="am-switch">
       <input v-model="enabled" type="checkbox" class="am-switch__box" @change="onEnabled" />
       <span class="am-switch__name">Использовать прокси</span>
@@ -291,6 +276,7 @@ onMounted(() => {
           :model-value="kind"
           :items="KINDS"
           label="Вид прокси"
+          fit-viewport
           @update:model-value="pickKind"
         />
       </div>
@@ -358,7 +344,7 @@ onMounted(() => {
     <p class="am-meta">Адреса в обход прокси можно разделять запятыми или переносами строк.</p>
 
     <p v-if="badConfig" class="am-warn">
-      Проверьте адрес и порт. Сейчас используется прямое подключение.
+      Сейчас используется прямое подключение. Нужно проверить адрес и порт прокси.
     </p>
 
     <p v-if="passwordSet" class="am-meta">
@@ -379,7 +365,7 @@ onMounted(() => {
     </div>
 
     <p v-if="needsRestart" class="am-warn">
-      Перезапустите AniMori, чтобы применить настройки прокси.
+      Для применения настроек прокси нужен перезапуск AniMori.
     </p>
 
     <div class="am-row">
@@ -394,7 +380,7 @@ onMounted(() => {
 
     <p v-if="checkText" :class="checkOk ? 'am-note' : 'am-error'">{{ checkText }}</p>
     <p v-if="error" class="am-error">{{ error }}</p>
-  </div>
+  </SettingSection>
 </template>
 
 <style scoped src="../screens/settings-screen.css"></style>

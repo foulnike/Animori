@@ -1,4 +1,4 @@
-const ACTION = "button[type='button']:not([popovertarget], [commandfor])"
+const ACTION = "button[type='button']:not([popovertarget], [commandfor], [data-tap-feedback='off'])"
 const UNAVAILABLE = ":disabled, [aria-disabled='true'], [inert]"
 const ARTWORK =
   ':scope > :is(.am-tile__art, .am-face__frame, .am-row__art, .am-hist__art, .am-ps-work__art, .am-mate__art, .am-ps-va__art)'

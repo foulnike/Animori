@@ -1,6 +1,11 @@
 /* Оформление карточки тайтла, вынесено из SFC: с разметкой и логикой в одном файле экран не правился точечно.
    Подключается через <style scoped src> — правила действуют только на разметке карточки. */
 
+.am-media {
+  --am-media-radius: 6px;
+  --am-media-panel-radius: 8px;
+}
+
 .am-wait {
   display: flex;
   flex-direction: column;
@@ -10,7 +15,7 @@
 .am-wait__hero {
   display: block;
   height: clamp(240px, 26vh, 340px);
-  border-radius: var(--am-r-leaf);
+  border-radius: var(--am-media-panel-radius);
 }
 
 .am-wait__line {
@@ -35,8 +40,7 @@
   position: relative;
   overflow: hidden;
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-leaf);
-  box-shadow: var(--am-sh-2);
+  border-radius: var(--am-media-panel-radius);
 }
 
 /* Баннер гаснет маской к низу: резкий край картинки выдавал карточку
@@ -81,6 +85,7 @@
   gap: var(--am-hero-gap);
   align-items: center;
   min-width: 0;
+  max-width: 100%;
 }
 
 /* Половина задана левой стороне, описание добирает остаток само (flex: 1): считать от него нельзя, его ширина и есть остаток.
@@ -93,12 +98,7 @@
    читается продолжением, а не другим приложением. */
 .am-hero__cover {
   flex: none;
-  width: clamp(150px, 13vw, 226px);
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-  border: 1px solid color-mix(in srgb, var(--am-on-art) 16%, transparent);
-  border-radius: var(--am-r-leaf);
-  box-shadow: 0 26px 60px color-mix(in srgb, var(--am-veil) 80%, transparent);
+  width: 100%;
 }
 
 .am-hero__cover--empty {
@@ -115,16 +115,23 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .am-hero__title {
   margin: 0;
-  font-size: clamp(24px, 2.4vw, 36px);
+  font-size: clamp(24px, 2.3vw, 42px);
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.022em;
   color: var(--am-on-art);
   text-shadow: 0 2px 18px color-mix(in srgb, var(--am-veil) 70%, transparent);
+}
+
+.am-media--standard .am-hero__title,
+.am-media--standard :deep(.am-h3) {
+  font-family: var(--am-display-serif);
+  letter-spacing: -0.02em;
 }
 
 .am-hero__sub {
@@ -190,6 +197,7 @@
 .am-hero__scroll {
   flex: 1;
   min-height: 0;
+  max-height: clamp(12rem, 32vh, 23rem);
   padding-right: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -235,66 +243,102 @@
   list-style: none;
 }
 
-/* Пилюли героя — стекло поверх баннера: плотная заливка на светлой
-   картинке читалась заплатками. */
-.am-pill {
-  padding: 4px 11px;
+.am-pills--facts {
+  gap: 5px 9px;
+  align-items: center;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 650;
   color: var(--am-on-art);
-  background: color-mix(in srgb, var(--am-veil) 46%, transparent);
-  border: 1px solid color-mix(in srgb, var(--am-on-art) 14%, transparent);
-  border-radius: var(--am-r-cap);
-  backdrop-filter: blur(10px) saturate(1.2);
+  font-variant-numeric: tabular-nums;
 }
 
-.am-pill--soft {
-  color: color-mix(in srgb, var(--am-on-art) 74%, transparent);
-  background: color-mix(in srgb, var(--am-veil) 30%, transparent);
+.am-pill--fact {
+  white-space: nowrap;
+}
+
+.am-pill--fact + .am-pill--fact {
+  padding-inline-start: 9px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--am-on-art) 27%, transparent);
+}
+
+.am-pill {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 6px;
+  font-weight: 700;
+  color: #fff;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.am-pill--age {
+  background: #a82d43;
 }
 
 .am-pill--regulated {
-  color: var(--am-on-art);
-  background: color-mix(in srgb, var(--am-accent) 34%, transparent);
-  border-color: color-mix(in srgb, var(--am-accent) 52%, transparent);
-}
-.am-pill--adult {
-  color: var(--am-on-art);
-  background: color-mix(in srgb, var(--am-bad) 34%, transparent);
-  border-color: color-mix(in srgb, var(--am-bad) 52%, transparent);
+  background: #254c83;
 }
 
-/* Своя оценка — немая пилюля у заголовка: её ищут там, а не в сайдбаре. */
 .am-pill--mine {
-  color: var(--am-on-art);
-  background: rgb(var(--am-accent-rgb) / 0.3);
-  border-color: rgb(var(--am-accent-rgb) / 0.5);
+  background: color-mix(in srgb, var(--am-veil) 70%, transparent);
+  border-color: rgb(var(--am-accent-rgb) / 0.65);
 }
 
-/* Студии — пилюли героя: это мета тайтла, а не часть записи. */
+.am-pills--facts :deep(.am-tile-mark),
+.am-pill--studio :deep(.am-tile-mark) {
+  width: 12px;
+  height: 12px;
+  color: inherit;
+}
+
+.am-pills--genres {
+  gap: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--am-accent-2) 53%, var(--am-on-art));
+}
+
+.am-pills--genres li + li::before {
+  margin-inline-end: 9px;
+  content: '·' / '';
+}
+
+.am-pills--studios {
+  gap: 3px 10px;
+}
+
 .am-pill--studio {
   display: inline-flex;
-  gap: 7px;
+  gap: 5px;
   align-items: center;
+  min-height: 26px;
+  max-width: 100%;
+  padding: 2px 3px 2px 0;
   font: inherit;
-  color: var(--am-on-art);
+  font-size: 12px;
+  color: color-mix(in srgb, var(--am-on-art) 78%, transparent);
+  text-align: start;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+  border-radius: 4px;
   cursor: pointer;
-  transition:
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease),
-    transform var(--am-fast) var(--am-ease);
+  transition: color var(--am-fast) var(--am-ease);
 }
 
 .am-pill--studio:hover,
 .am-pill--studio:focus-visible {
-  background: color-mix(in srgb, var(--am-veil) 68%, transparent);
-  border-color: var(--am-accent);
-  transform: translateY(-1px);
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-/* Основная студия с акцентным краем: она и отвечает за постановку. */
 .am-pill--studio-main {
-  border-color: rgb(var(--am-accent-rgb) / 0.55);
+  color: var(--am-on-art);
+  font-weight: 700;
 }
 
 .am-pill__logo {
@@ -309,30 +353,29 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .am-acts__play,
 .am-acts__save {
   display: inline-flex;
-  gap: 9px;
+  gap: 7px;
   align-items: center;
-  min-height: var(--am-touch);
-  padding: 0 20px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 5px 12px;
   font: inherit;
   font-size: 14px;
   font-weight: 650;
-  border-radius: var(--am-r-cap);
+  text-align: start;
+  border-radius: var(--am-media-radius);
   cursor: pointer;
   transition:
     background-color var(--am-fast) var(--am-ease),
     border-color var(--am-fast) var(--am-ease),
-    box-shadow var(--am-mid) var(--am-ease),
     transform var(--am-fast) var(--am-ease);
 }
 
-/* Главное действие карточки: акцентное стекло с ореолом. Ведёт
-   на экран просмотра; источники спрашиваются уже там. */
 .am-acts__play {
   color: var(--am-on-art);
   background: linear-gradient(
@@ -341,14 +384,14 @@
     rgb(var(--am-accent-2-rgb) / 0.34)
   );
   border: 1px solid rgb(var(--am-accent-rgb) / 0.5);
-  box-shadow: 0 12px 30px rgb(var(--am-accent-rgb) / 0.24);
   backdrop-filter: blur(10px);
 }
 
 .am-acts__play:hover,
-.am-acts__play:focus-visible {
+.am-acts__play:focus-visible,
+.am-acts__save:hover,
+.am-acts__save:focus-visible {
   border-color: var(--am-accent);
-  box-shadow: 0 16px 38px rgb(var(--am-accent-rgb) / 0.34);
   transform: translateY(-1px);
 }
 
@@ -359,19 +402,30 @@
   backdrop-filter: blur(10px);
 }
 
-.am-acts__save:hover {
-  background: color-mix(in srgb, var(--am-veil) 70%, transparent);
-  border-color: var(--am-accent);
-  transform: translateY(-1px);
+.am-acts :deep(.am-tile-mark) {
+  width: 16px;
+  height: 16px;
+  color: inherit;
 }
 
-.am-acts__dot {
+.am-acts__play :deep(.am-tile-mark) {
+  fill: currentcolor;
+}
+
+.am-acts__save--listed :deep(.am-tile-mark) {
+  color: color-mix(in srgb, var(--am-accent) 55%, var(--am-on-art));
+}
+
+.am-acts__count {
   flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--am-accent);
-  border-radius: var(--am-r-cap);
-  box-shadow: 0 0 10px rgb(var(--am-accent-rgb) / 0.7);
+  margin-inline-start: 2px;
+  padding-inline-start: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--am-on-art) 72%, transparent);
+  white-space: nowrap;
+  border-inline-start: 1px solid color-mix(in srgb, var(--am-on-art) 20%, transparent);
 }
 
 /* Доска карточки: плитки рядом, а не по именованным областям — те давали чёрный прогал и наползание соседей.
@@ -505,8 +559,6 @@
   min-width: 0;
 }
 
-/* Строка несёт радиус панели, а не капсулы: при 999px постер читался прямоугольником в полукруге.
-   14 снаружи минус 5 отступа дают ровно 10 внутри — радиус постера, и кривые сходятся. */
 .am-part__hit {
   display: flex;
   gap: 10px;
@@ -520,24 +572,19 @@
   cursor: pointer;
   background: none;
   border: 0;
-  border-radius: var(--am-r-m);
+  border-radius: var(--am-media-radius);
   transition:
     background-color var(--am-fast) var(--am-ease),
     box-shadow var(--am-fast) var(--am-ease);
 }
 
-.am-part__hit:hover,
-.am-part__hit:focus-visible {
+.am-part__hit:not(.am-part__hit--still):is(:hover, :focus-visible) {
   background: var(--am-fill-2);
 }
 
 /* Текущий тайтл — просто строка, не переход. */
 .am-part__hit--still {
   cursor: default;
-}
-
-.am-part__hit--still:hover {
-  background: none;
 }
 
 /* Текущая строка: акцентная подложка и тонкая кромка по всему контуру. Полоса inset 2px 0 0 слева
@@ -552,12 +599,10 @@
 .am-part__art {
   flex: none;
   width: 32px;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
   background: var(--am-panel-2);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-s);
-  transition: border-color var(--am-fast) var(--am-ease);
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  transition: outline-color var(--am-fast) var(--am-ease);
 }
 
 .am-part__art--empty {
@@ -568,17 +613,12 @@
   color: var(--am-faint);
 }
 
-.am-part__hit:hover .am-part__art,
-.am-part__hit:focus-visible .am-part__art {
-  border-color: rgb(var(--am-accent-rgb) / 0.55);
-}
-
-.am-part__hit--still:hover .am-part__art {
-  border-color: var(--am-line-soft);
+.am-part__hit:not(.am-part__hit--still):is(:hover, :focus-visible) .am-part__art {
+  outline-color: rgb(var(--am-accent-rgb) / 0.55);
 }
 
 .am-part__hit--here .am-part__art {
-  border-color: rgb(var(--am-accent-rgb) / 0.6);
+  outline-color: rgb(var(--am-accent-rgb) / 0.6);
 }
 
 /* Год своей колонкой фиксированной ширины: названия соседних строк
@@ -619,25 +659,34 @@
   margin-left: 0;
 }
 
-/* Метка справа — пилюля: голый акцентный текст сливался с названием
-   в той же строке, а подложка держит его как отдельный знак. */
-.am-part__here {
-  padding: 3px 9px;
+.am-part__here,
+.am-part__status {
+  max-width: 36%;
+  padding: 3px 6px;
+  overflow: hidden;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.2;
-  color: #eef3fb;
-  background: color-mix(in srgb, var(--am-accent) 58%, #0b1017);
-  border-radius: var(--am-r-cap);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+
+.am-part__age {
+  flex: none;
+  padding: 2px 3px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.am-part__here {
+  color: var(--am-text);
+  background: rgb(var(--am-accent-rgb) / 0.18);
 }
 
 .am-part__status {
-  padding: 3px 9px;
-  font-size: 11px;
-  line-height: 1.2;
   color: var(--am-dim);
   background: var(--am-fill-2);
-  border-radius: var(--am-r-cap);
 }
 
 .am-fran__hidden {
@@ -646,15 +695,26 @@
   color: var(--am-faint);
 }
 
-@media (max-width: 1180px) {
-  .am-hero__cover {
-    width: clamp(132px, 30vw, 168px);
-  }
+.am-media :deep(.am-panel) {
+  border-radius: var(--am-media-panel-radius);
+  box-shadow: none;
+}
+
+.am-media :deep(.am-h3) {
+  font-size: clamp(16px, 1.15vw, 21px);
+}
+
+.am-media :deep(:is(.am-shots__cell, .am-shots__hold, .am-shots__reel, .am-shots__count)),
+.am-media :deep(:is(.am-folk .am-btn--more, .am-tune__open, .am-tune__step)) {
+  border-radius: var(--am-media-radius);
+}
+
+.am-media :deep(.am-tune) {
+  border-radius: var(--am-media-panel-radius);
 }
 
 /* Спокойное движение: системная просьба сильнее наших красот. */
 @media (prefers-reduced-motion: reduce) {
-  .am-pill--studio:hover,
   .am-acts__play:hover,
   .am-acts__play:focus-visible,
   .am-acts__save:hover {

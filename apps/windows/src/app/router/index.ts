@@ -43,7 +43,8 @@ export function parseHash(hash: string): Route {
   const tail = parts[1]
   if (
     tail !== undefined &&
-    (SCREENS_WITH_ID.includes(head) || (head === 'settings' && tail === 'adult'))
+    (SCREENS_WITH_ID.includes(head) ||
+      (head === 'settings' && (tail === 'adult' || tail === 'import')))
   ) {
     try {
       params.id = decodeURIComponent(tail)

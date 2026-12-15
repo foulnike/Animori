@@ -197,7 +197,7 @@ const ZONES: Zone[] = [
 ]
 
 /** Что вообще принимает фокус. Отключённые кнопки в счёт не идут. */
-const ITEMS = 'button:not([disabled]), [tabindex="0"]'
+const ITEMS = 'button:not([disabled]):not([tabindex="-1"]), [tabindex="0"]'
 
 /** Где фокус стоял в каждой зоне: возврат не начинает с первой кнопки. */
 const marks = new Map<string, number>()
@@ -246,6 +246,25 @@ export function moveFocus(root: ParentNode, intent: PlayerIntent): boolean {
   const items = itemsOf(root, name)
   const index = here === null ? -1 : items.indexOf(here)
   const along = zone.along === 'row'
+
+  if (name === 'episodes' && box !== null && index >= 0) {
+    const columns = Number(getComputedStyle(box).getPropertyValue('--am-episode-columns'))
+    if (columns > 1) {
+      const column = index % columns
+      if (intent === 'focusLeft') return column === 0 || land(root, name, index - 1)
+      if (intent === 'focusRight') {
+        return column === columns - 1 || index + 1 >= items.length || land(root, name, index + 1)
+      }
+      if (intent === 'focusUp') {
+        if (index >= columns) return land(root, name, index - columns)
+        const above = nextZone(root, at, -1)
+        return above === null || land(root, above.name, marks.get(above.name) ?? 0)
+      }
+      if (intent === 'focusDown') {
+        return index + columns >= items.length || land(root, name, index + columns)
+      }
+    }
+  }
 
   if (intent === (along ? 'focusLeft' : 'focusUp')) return land(root, name, index - 1)
   if (intent === (along ? 'focusRight' : 'focusDown')) return land(root, name, index + 1)

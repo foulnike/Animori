@@ -1,8 +1,9 @@
 // Оценки Шикимори и MAL: память, склад, затем сеть — устройство зеркалит studio-logos.ts.
 // Карточка берётся через api/shikimori-media.ts; свой ключ склада `RATE1_`, у названий — `RU4_`.
 
-import { dbGet, dbSet } from './db'
+import { dbGet, dbGetMany, dbSet } from './db'
 import { fetchShikiAnime } from '../api/shikimori-media'
+import { fetchShikiGraphql } from '../api/shikimori'
 import { Logger } from '../utils/logger'
 import type { MediaCacheRecord } from './types'
 
@@ -26,18 +27,21 @@ const asked = new Set<number>()
 const pending = new Map<number, Promise<TitleRatings | null>>()
 
 /** Средняя по распределению голосов Шикимори; мусорные ключи отбрасываются. */
-function shikiAverage(stats: Array<{ name: string; value: number }>): number | null {
+function shikiAverage(stats: ReadonlyArray<{ mark: number; count: number }>): number | null {
   let sum = 0
   let votes = 0
-  for (const stat of stats) {
-    const mark = Number.parseInt(String(stat.name), 10)
-    const count = Number(stat.value)
+  for (const { mark, count } of stats) {
     if (!Number.isFinite(mark) || mark < 1 || mark > 10) continue
     if (!Number.isFinite(count) || count <= 0) continue
     sum += mark * count
     votes += count
   }
   return votes > 0 ? sum / votes : null
+}
+
+function malScore(raw: unknown): number | null {
+  const score = Number(raw)
+  return Number.isFinite(score) && score > 0 && score <= 10 ? score : null
 }
 
 async function readCache(mediaId: number): Promise<TitleRatings | null> {
@@ -64,17 +68,84 @@ async function load(mediaId: number, malId: number): Promise<TitleRatings | null
     return null
   }
 
-  const mal = Number(reply.data.score)
   const ratings: TitleRatings = {
     shikimori: Array.isArray(reply.data.rates_scores_stats)
-      ? shikiAverage(reply.data.rates_scores_stats)
+      ? shikiAverage(
+          reply.data.rates_scores_stats.map(({ name, value }) => ({
+            mark: Number.parseInt(String(name), 10),
+            count: Number(value),
+          })),
+        )
       : null,
-    mal: Number.isFinite(mal) && mal > 0 ? mal : null,
+    mal: malScore(reply.data.score),
   }
 
   memory.set(mediaId, ratings)
   await dbSet('mediaCache', { key: KEY_PREFIX + mediaId, data: ratings, ts: Date.now() })
   return ratings
+}
+
+/** Оценки, которые уже были сохранены при открытии карточек или статистики. */
+export async function readCachedTitleRatings(
+  ids: readonly number[],
+): Promise<Map<number, TitleRatings>> {
+  const cached = await dbGetMany<MediaCacheRecord<TitleRatings>>(
+    'mediaCache',
+    ids.map((id) => KEY_PREFIX + id),
+  )
+  const results = new Map<number, TitleRatings>()
+  for (const id of ids) {
+    const ratings = memory.get(id) ?? cached?.get(KEY_PREFIX + id)?.data
+    if (ratings && typeof ratings === 'object') results.set(id, ratings)
+  }
+  return results
+}
+
+type RatingsReply = {
+  animes?: Array<{
+    id: string
+    score: number | null
+    scoresStats: Array<{ score: number; count: number }> | null
+  }>
+}
+
+/** Статистика запрашивает до 50 тайтлов за раз. Обе площадки приходят одним ответом. */
+export async function fetchTitleRatingsBatch(
+  malIds: ReadonlyMap<number, number>,
+): Promise<Map<number, TitleRatings>> {
+  if (malIds.size === 0) return new Map()
+  const ids = [...new Set(malIds.values())]
+  const reply = await fetchShikiGraphql<RatingsReply>(
+    `query($ids: String!, $limit: Int!) {
+      animes(ids: $ids, limit: $limit, censored: false) { id score scoresStats { score count } }
+    }`,
+    { ids: ids.join(','), limit: ids.length },
+    `оценки: ${ids.length}`,
+  )
+  if (!Array.isArray(reply.data?.animes)) throw new Error('Шикимори не вернул оценки')
+
+  const byMal = new Map<number, TitleRatings>()
+  for (const row of reply.data.animes) {
+    if (!row) continue
+    byMal.set(Number(row.id), {
+      mal: malScore(row.score),
+      shikimori: Array.isArray(row.scoresStats)
+        ? shikiAverage(row.scoresStats.map(({ score, count }) => ({ mark: score, count })))
+        : null,
+    })
+  }
+
+  const resolved = new Map<number, TitleRatings>()
+  const writes: Promise<void>[] = []
+  for (const [mediaId, malId] of malIds) {
+    const ratings = byMal.get(malId)
+    if (!ratings) continue
+    resolved.set(mediaId, ratings)
+    memory.set(mediaId, ratings)
+    writes.push(dbSet('mediaCache', { key: KEY_PREFIX + mediaId, data: ratings, ts: Date.now() }))
+  }
+  await Promise.all(writes)
+  return resolved
 }
 
 /** Оценки площадок одного тайтла или `null`. Ошибки глушатся: нет рейтинга — не поломка. */

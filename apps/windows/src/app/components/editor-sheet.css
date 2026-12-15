@@ -1,0 +1,166 @@
+.am-sheet {
+  --am-sheet-gutter: clamp(16px, 2.4vw, 26px);
+  --am-sheet-radius: 6px;
+}
+
+html[data-am-family='lain'] .am-sheet {
+  --am-sheet-radius: var(--am-r-s);
+}
+
+.am-sheet__box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(100%, 900px);
+  overflow: hidden;
+  background: var(--am-panel);
+  border: 1px solid var(--am-line);
+  border-radius: calc(2 * var(--am-sheet-radius));
+  box-shadow: var(--am-sh-2);
+}
+
+.am-sheet__top,
+.am-sheet__foot {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  padding: 12px var(--am-sheet-gutter);
+}
+
+.am-sheet__top {
+  border-block-end: 1px solid var(--am-line-soft);
+}
+
+.am-sheet__foot {
+  flex-wrap: wrap;
+  border-block-start: 1px solid var(--am-line-soft);
+}
+
+.am-sheet__body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding: 0 var(--am-sheet-gutter);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.am-sheet__action {
+  border-radius: var(--am-sheet-radius);
+}
+
+.am-sheet__round {
+  --am-bloom-deep: var(--am-bloom-base);
+  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-bloom-base));
+  --am-bloom-shade: var(--am-sh-1);
+  --am-bloom-out: 1px;
+
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--am-dim);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--am-r-cap);
+  transition: color var(--am-fast) var(--am-ease);
+}
+
+.am-sheet__round:is(:hover, :focus-visible) {
+  color: var(--am-text);
+}
+
+.am-sheet__round > :last-child {
+  position: relative;
+  color: inherit;
+}
+
+.am-sheet__close {
+  margin-inline-start: auto;
+}
+
+.am-sheet__action--quiet {
+  padding-inline: 8px;
+  border-color: transparent;
+}
+
+.am-sheet__action--primary {
+  min-inline-size: 96px;
+  margin-inline-start: auto;
+  background: var(--am-accent-soft);
+  border-color: rgb(var(--am-accent-rgb) / 0.4);
+}
+
+.am-sheet__action--primary:hover {
+  background: rgb(var(--am-accent-rgb) / 0.24);
+}
+
+.am-sheet__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-inline: 5px;
+}
+
+.am-sheet__segment {
+  --am-segment-color: var(--am-accent);
+  --am-segment-bg: var(--am-fill-1);
+  --am-segment-border: var(--am-line-soft);
+
+  position: relative;
+  isolation: isolate;
+  min-block-size: 36px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--am-dim);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  transition: color var(--am-fast) var(--am-ease);
+}
+
+/* Наклон у подложки: подписи и область нажатия остаются прямыми. */
+.am-sheet__segment::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--am-segment-bg);
+  border: 1px solid var(--am-segment-border);
+  border-radius: 2px;
+  content: '';
+  transform: skewX(-12deg);
+  transition:
+    background-color var(--am-fast) var(--am-ease),
+    border-color var(--am-fast) var(--am-ease);
+}
+
+.am-sheet__segment:is(:hover, :focus-visible) {
+  color: var(--am-text);
+  --am-segment-bg: color-mix(in srgb, var(--am-segment-color) 16%, var(--am-panel));
+  --am-segment-border: color-mix(in srgb, var(--am-segment-color) 40%, var(--am-line));
+}
+
+.am-sheet__segment[aria-pressed='true'] {
+  color: var(--am-text);
+  --am-segment-bg: color-mix(in srgb, var(--am-segment-color) 29%, var(--am-panel));
+  --am-segment-border: color-mix(in srgb, var(--am-segment-color) 70%, var(--am-line));
+}
+
+.am-sheet__segment:focus-visible {
+  outline: none;
+}
+
+.am-sheet__segment:focus-visible::before {
+  outline: 2px solid var(--am-accent);
+  outline-offset: -2px;
+}

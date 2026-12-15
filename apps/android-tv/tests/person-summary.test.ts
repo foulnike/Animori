@@ -1,7 +1,13 @@
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fetchCharacterCard, type CharacterCard } from '@/api/anilist-person'
+import {
+  fetchCharacterCard,
+  fetchStaffCard,
+  type CharacterCard,
+  type StaffCard,
+} from '@/api/anilist-person'
+import { fetchStaffWorks } from '@/api/anilist-staff-works'
 import PersonSheet from '@/app/components/PersonSheet.vue'
 import { askRussianPersonFull, type PersonAnswer } from '@/core/person-title'
 import { settings } from '@/core/settings'
@@ -11,6 +17,7 @@ vi.mock('@/api/anilist-person', () => ({
   fetchCharacterCard: vi.fn(),
   fetchStaffCard: vi.fn(),
 }))
+vi.mock('@/api/anilist-staff-works', () => ({ fetchStaffWorks: vi.fn() }))
 vi.mock('@/core/person-title', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/core/person-title')>()),
   askRussianPersonFull: vi.fn(),
@@ -37,21 +44,25 @@ const card: CharacterCard = {
 }
 
 const translateCharacters = settings.translateCharacters
+const translateStaff = settings.translateStaff
 let app: App | undefined
 
-function mount(): void {
+function mount(
+  kind: 'character' | 'staff' = 'character',
+  person: Pick<CharacterCard, 'id' | 'name' | 'siteUrl'> = card,
+): void {
   const host = document.createElement('div')
   document.body.append(host)
   app = createApp({
     render: () =>
       h(PersonSheet, {
         start: {
-          personId: card.id,
-          kind: 'character',
-          name: card.name.full,
+          personId: person.id,
+          kind,
+          name: person.name.full,
           native: null,
           image: null,
-          siteUrl: card.siteUrl,
+          siteUrl: person.siteUrl,
         },
       }),
   })
@@ -76,7 +87,68 @@ afterEach(() => {
   app = undefined
   document.body.replaceChildren()
   settings.translateCharacters = translateCharacters
+  settings.translateStaff = translateStaff
   resetMockBridge()
+})
+
+it.each<PersonAnswer>([
+  { state: 'ready', person: { russian: 'Автор', description: 'Русская биография автора.' } },
+  { state: 'none', person: null },
+])('оставляет описание автора выбранным до и после ответа Шикимори ($state)', async (answer) => {
+  const staff: StaffCard = {
+    ...card,
+    id: 100,
+    name: { full: 'Author', native: null, alternative: null },
+    siteUrl: 'https://anilist.co/staff/100',
+    description: null,
+    primaryOccupations: null,
+    languageV2: null,
+    age: null,
+    yearsActive: null,
+    dateOfDeath: null,
+    homeTown: null,
+    characters: [],
+  }
+  settings.translateStaff = true
+  vi.mocked(fetchStaffCard).mockResolvedValue({ state: 'ready', card: staff })
+  vi.mocked(fetchStaffWorks).mockResolvedValue([
+    {
+      mediaId: 1,
+      name: 'Работа автора',
+      role: null,
+      year: null,
+      cover: null,
+      color: null,
+      isAdult: false,
+      regulated: false,
+    },
+  ])
+  const { promise, resolve } = Promise.withResolvers<PersonAnswer>()
+  vi.mocked(askRussianPersonFull).mockReturnValue(promise)
+  mount('staff', staff)
+
+  await vi.waitFor(() => {
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
+      'Описание',
+    )
+    expect(document.querySelector('.am-ps-skel')).not.toBeNull()
+    expect(document.querySelector('.am-ps-works')).toBeNull()
+  })
+
+  resolve(answer)
+  await vi.waitFor(() => {
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
+      'Описание',
+    )
+    expect(document.querySelector('.am-ps-skel')).toBeNull()
+    expect(document.querySelector('.am-sheet__body')?.textContent).toContain(
+      answer.person?.description ?? 'Описание отсутствует',
+    )
+  })
+
+  button(document, '[role="tab"][aria-selected="false"]').click()
+  await nextTick()
+  expect(document.querySelector('.am-ps-works')?.textContent).toContain('Работа автора')
 })
 
 describe('сведения в карточке персонажа', () => {

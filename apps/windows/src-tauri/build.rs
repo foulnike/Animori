@@ -7,6 +7,9 @@ const COMMANDS: &[&str] = &[
     // Полноэкранный режим окна. Параметров нет: только переключение туда-обратно, чтобы код в окне не мог запереть его в полном экране повторными вызовами.
     "animori_toggle_fullscreen",
     "animori_open_external",
+    "animori_answer_external",
+    "animori_check_update",
+    "animori_install_update",
     // Картинка в картинке движку по силам самому, а отдать поток устройству — нет: приёмника трансляции в WebView2 нет.
     "animori_cast_panel",
     // Консоль WebView2 отдельным окном. Параметров нет: панель открывает тот, кто зовёт, и разговаривать ей не о чем.
@@ -39,6 +42,7 @@ const COMMANDS: &[&str] = &[
     // Выгрузка списка в папку, выбранную человеком. Окно выбора открывает сам Rust: разрешение dialog разметке не выдано и не будет.
     "animori_export_pick_dir",
     "animori_export_write",
+    "animori_stats_export_save",
     // Загрузка темы с AnimeThemes отдельным файлом. Пара своя, а не переиспользованная: выгрузка списка спрашивает папку однажды и пишет текст.
     "animori_track_pick_dir",
     "animori_track_write",

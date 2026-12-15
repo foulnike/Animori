@@ -273,7 +273,7 @@ describe('настройки Android TV', () => {
     clickButton(proxy, 'button', 'Проверить прокси')
     await vi.waitFor(() => {
       const result = dialog('Проверка прокси')
-      expect(result.textContent).toContain('Проверьте адрес и порт')
+      expect(result.textContent).toContain('Нужно проверить адрес и порт')
       expect(result.textContent).toContain('Состояние при запуске')
       expect(result.textContent).toContain('трафик идёт напрямую')
     })

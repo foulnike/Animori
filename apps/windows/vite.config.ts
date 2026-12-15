@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { startupScreen } from '../../packages/startup/vite.mjs'
 
 // Номер версии — из package.json, единственный источник в ветке: отсюда его берёт Tauri, а по нему обновляются установленные копии. Чтение файла, а не import JSON: иначе resolveJsonModule и типы.
 const readJson = (name: string) =>
@@ -52,7 +53,7 @@ export default defineConfig({
     __VUE_PROD_DEVTOOLS__: 'false',
     __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
   },
-  plugins: [vue()],
+  plugins: [startupScreen(), vue()],
   build: {
     // Путь абсолютный: корень сборки — src/app, и относительный 'dist' уехал бы внутрь исходников. Именно на dist/app смотрит frontendDist в tauri.conf.json.
     outDir: fileURLToPath(new URL('./dist/app', import.meta.url)),

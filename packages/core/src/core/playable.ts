@@ -61,6 +61,7 @@ const BOOT_GRACE_MS = 4000
 
 /** Ответ источников: вход есть или входа нет. Третьего значения нет намеренно. */
 export type PlayState = 'yes' | 'no'
+export type PlayMark = PlayState | 'checking'
 
 /**
  * Чем спрашивать об одном тайтле; `airing` необязателен — без него состояние берётся по году, и от этого зависит лишь срок отказа.
@@ -313,6 +314,7 @@ function hushOne(mediaId: number): void {
   heard.delete(mediaId)
   tried.delete(mediaId)
   missed.delete(mediaId)
+  notify()
 }
 
 function healthOf(source: VideoSource): Health {
@@ -681,6 +683,11 @@ export function peekPlayable(mediaId: number): PlayState | null {
   return known(mediaId)
 }
 
+/** Метка для интерфейса. Незавершённый запрос хранится только в очереди. */
+export function peekPlayableMark(mediaId: number): PlayMark | null {
+  return known(mediaId) ?? (queue.has(mediaId) ? 'checking' : null)
+}
+
 /**
  * Поднимает ответы со склада — без сети; возвращает, сколько тайтлов получили метку (ноль — перерисовывать нечего).
  */
@@ -717,6 +724,7 @@ export async function primePlayable(mediaIds: readonly number[]): Promise<number
 export function requestPlayable(asks: readonly PlayAsk[]): number {
   const added = enqueue(asks)
   pump()
+  if (added > 0) notify()
   return added
 }
 
@@ -745,7 +753,7 @@ export async function warmPlayable(asks: readonly PlayAsk[]): Promise<number> {
   return found
 }
 
-/** Подписка на новые ответы; возвращённую отписку экран обязан позвать при уходе. */
+/** Подписка на изменения очереди и ответов; экран снимает её при уходе. */
 export function onPlayableChange(watcher: () => void): () => void {
   watchers.add(watcher)
 
@@ -764,4 +772,5 @@ export function forgetPlayable(): void {
   missed.clear()
   hushed.clear()
   health.clear()
+  notify()
 }

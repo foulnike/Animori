@@ -74,6 +74,22 @@ const PEOPLE_QUERY = `query ($id: Int!, $characters: Int!, $staff: Int!) {
   }
 }`
 
+const CHARACTERS_QUERY = `query ($id: Int!, $page: Int!, $perPage: Int!) {
+  Media(id: $id) {
+    characters(page: $page, perPage: $perPage, sort: [ROLE, RELEVANCE, ID]) {
+      pageInfo { hasNextPage }
+      edges {
+        node {
+          id
+          siteUrl
+          name { full native }
+          image { large medium }
+        }
+      }
+    }
+  }
+}`
+
 interface PersonReply {
   id?: number
   siteUrl?: string | null
@@ -92,6 +108,15 @@ interface PeopleReply {
     } | null
     staff?: {
       edges?: Array<{ role?: string | null; node?: PersonReply | null } | null> | null
+    } | null
+  } | null
+}
+
+interface CharactersReply {
+  Media?: {
+    characters?: {
+      pageInfo?: { hasNextPage?: boolean | null } | null
+      edges?: Array<{ node?: PersonReply | null } | null> | null
     } | null
   } | null
 }
@@ -234,6 +259,26 @@ export async function fetchMediaPeople(mediaId: number): Promise<MediaPeople> {
   }
 
   return await once(`people-${mediaId}`, () => load(mediaId))
+}
+
+/** Пул для тир-листов читает все страницы и запрашивает только портреты и имена. */
+export function fetchMediaCharactersPage(
+  mediaId: number,
+  page: number,
+): Promise<{ items: PersonRef[]; hasNext: boolean } | null> {
+  return once(`characters-${mediaId}-${page}`, async () => {
+    const reply = await anilistQuery<CharactersReply>(CHARACTERS_QUERY, {
+      id: mediaId,
+      page,
+      perPage: CHARACTER_LIMIT,
+    })
+    const found = reply.data?.Media?.characters
+    if (!Array.isArray(found?.edges)) return null
+    return {
+      items: found.edges.map((edge) => readPerson(edge?.node)).filter((person) => person !== null),
+      hasNext: found.pageInfo?.hasNextPage === true,
+    }
+  })
 }
 
 /** Забыть людей в памяти запуска. Зовётся при ручной очистке склада. */

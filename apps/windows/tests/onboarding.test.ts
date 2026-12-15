@@ -37,9 +37,9 @@ describe('первый запуск AniMori', () => {
     expect(root.querySelector('.am-intro-sakura')?.getAttribute('aria-hidden')).toBe('true')
     next.click()
     await nextTick()
-    expect(heading()).toBe('Смотрите аниме')
+    expect(heading()).toBe('Просмотр аниме')
     expect(root.querySelector('.am-intro__copy > p:not(.am-intro__label)')?.textContent).toBe(
-      'Продолжайте с того места, где остановились.',
+      'Воспроизведение продолжается с сохранённой позиции.',
     )
     const scene = () => root.querySelector<HTMLElement>('.am-scene')!
     expect(scene().dataset.scene).toBe('player')

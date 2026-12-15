@@ -2,6 +2,7 @@
 // Диалог выбора папки в Rust (см. Cargo.toml про dialog): разметке ровно четыре умения; путь из настроек — отсюда строгие проверки ниже.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -14,6 +15,7 @@ const MAX_BYTES: usize = 8 * 1024 * 1024;
 
 /// Потолок трека. Тема в ogg тянет от двух до десяти мегабайт, полная версия песни — до сорока; шестьдесят четыре закрывают их все и по-прежнему ловят случай.
 const MAX_TRACK_BYTES: usize = 64 * 1024 * 1024;
+const MAX_REPORT_BYTES: usize = 64 * 1024 * 1024;
 
 /// Разрешённое окончание имени. Выгрузка у нас одна — список в XML, и проверка расширения не даёт превратить команду в способ положить рядом что угодно.
 const ALLOWED_SUFFIX: &str = ".xml";
@@ -112,6 +114,94 @@ pub async fn animori_export_pick_dir(
     window: WebviewWindow,
 ) -> Result<Option<String>, String> {
     ask_folder(app, window, "Куда сохранять выгрузки AniMori").await
+}
+
+#[tauri::command]
+pub async fn animori_stats_export_save(
+    app: AppHandle,
+    window: WebviewWindow,
+    name: String,
+    bytes: String,
+    tier_list: Option<bool>,
+) -> Result<bool, String> {
+    let title = if tier_list.unwrap_or(false) {
+        "Сохранить тир-лист"
+    } else {
+        "Сохранить статистику"
+    };
+    check_shape(&name)?;
+    let (label, extension, marker): (&str, &str, &[u8]) =
+        match Path::new(&name).extension().and_then(|part| part.to_str()) {
+            Some("png") => ("Изображение PNG", "png", b"\x89PNG\r\n\x1a\n"),
+            Some("pdf") => ("Документ PDF", "pdf", b"%PDF-"),
+            Some("html") => ("Документ HTML", "html", b"<!doctype html>"),
+            _ => return Err("Неизвестный формат отчёта".into()),
+        };
+    if bytes.len() > MAX_REPORT_BYTES.div_ceil(3) * 4 {
+        return Err("Файл отчёта превышает 64 МБ".into());
+    }
+
+    let body = tauri::async_runtime::spawn_blocking(move || {
+        let body = BASE64
+            .decode(bytes.as_bytes())
+            .map_err(|error| format!("Не удалось прочитать отчёт: {error}"))?;
+        if body.len() > MAX_REPORT_BYTES {
+            return Err("Файл отчёта превышает 64 МБ".to_string());
+        }
+        if !body.starts_with(marker) {
+            return Err("Содержимое файла не соответствует формату отчёта".into());
+        }
+        Ok(body)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.dialog()
+        .file()
+        .set_parent(&window)
+        .set_title(title)
+        .set_file_name(name)
+        .add_filter(label, &[extension])
+        .save_file(move |picked| {
+            let _ = tx.send(picked);
+        });
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(picked) = rx.recv().map_err(|error| error.to_string())? else {
+            return Ok(false);
+        };
+        let path = picked.into_path().map_err(|error| error.to_string())?;
+        if !path
+            .extension()
+            .and_then(|part| part.to_str())
+            .is_some_and(|part| part.eq_ignore_ascii_case(extension))
+        {
+            return Err(format!("Файлу нужно расширение .{extension}"));
+        }
+        write_report(&path, &body)
+            .map_err(|error| format!("Не удалось сохранить отчёт: {error}"))?;
+        Ok(true)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+fn write_report(path: &Path, body: &[u8]) -> std::io::Result<()> {
+    let mut random = [0; 8];
+    getrandom::fill(&mut random).map_err(|error| std::io::Error::other(error.to_string()))?;
+    let temp = path.with_file_name(format!(".animori-{:016x}.part", u64::from_ne_bytes(random)));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)?;
+    let written = file.write_all(body).and_then(|()| file.sync_all());
+    drop(file);
+    let result = written.and_then(|()| fs::rename(&temp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 /// Папка под трек: спрашивается на КАЖДОЕ скачивание и нигде не запоминается.

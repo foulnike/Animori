@@ -338,7 +338,7 @@ async function onUpCheck(): Promise<void> {
     if (updateOffer.value === null) upNote.value = 'Установлена последняя версия.'
   } catch {
     updateOffer.value = null
-    upNote.value = 'Не удалось проверить обновления. Повторите позже.'
+    upNote.value = 'Не удалось проверить обновления. Проверку можно повторить позже.'
   } finally {
     upBusy.value = false
     // Кнопка гасла disabled, и пульт стоял на крестике: возвращаем его к ответу, который теперь читается строкой ниже.
@@ -835,11 +835,11 @@ onMounted(() => {
             <span class="am-serv__text">
               <span class="am-serv__name">MyAnimeList</span>
               <span class="am-serv__note">
-                Перейдите
+                Файл XML можно выгрузить на
                 <button v-if="outside" class="am-link" type="button" @click="onMalExportLink">
-                  сюда
+                  MyAnimeList
                 </button>
-                <span v-else>сюда</span>
+                <span v-else>MyAnimeList</span>
                 → «Export my anime list».
               </span>
             </span>
@@ -855,7 +855,7 @@ onMounted(() => {
            список целиком. -->
           <div v-if="askingMal && malFile" class="am-ask">
             <p class="am-ask__text">
-              Файл: {{ malFile.name }}, записей в нём {{ malFile.count }}. Записей у вас:
+              Файл: {{ malFile.name }}, записей в нём {{ malFile.count }}. Записей в моём списке:
               {{ listCount }}.
             </p>
 
@@ -1069,7 +1069,7 @@ onMounted(() => {
         <div v-if="adultMode === 'partial' && ageVerified" class="am-adult-options">
           <p class="am-adult-options__title">Синие теги</p>
           <p class="am-adult-options__hint">
-            Выберите, какие категории скрывать, и задайте порог для каждой.
+            Для каждой категории можно настроить свой порог скрытия.
           </p>
           <label v-for="(rule, name) in adultTagRules" :key="name" class="am-adult-tag"
             ><input
@@ -1101,7 +1101,7 @@ onMounted(() => {
         </div>
 
         <div v-if="askingAge" class="am-age">
-          <p class="am-age__ask">Укажите ваш возраст</p>
+          <p class="am-age__ask">Возрастная группа</p>
 
           <DateField
             :value="birth"

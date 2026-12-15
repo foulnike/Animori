@@ -1,0 +1,131 @@
+.tier-report,
+.tier-report * {
+  box-sizing: border-box;
+}
+
+.tier-report {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(12px, 3%, 36px);
+  background: #080c16;
+  color: #eef1fd;
+  font:
+    14px/1.35 'Segoe UI',
+    'Yu Gothic UI',
+    sans-serif;
+}
+
+.tier-report > .report-head {
+  margin-block-end: 18px;
+}
+
+.tier-report__rows {
+  display: grid;
+  gap: 8px;
+}
+
+.tier-report__row {
+  display: grid;
+  grid-template-columns: minmax(75px, 12%) minmax(0, 1fr);
+  overflow: hidden;
+  min-height: 84px;
+  border: 1px solid #343b4f;
+  border-radius: 8px;
+  background: #151b2a;
+}
+
+.tier-report__rank {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 5px;
+  border-inline-start: 4px solid transparent;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: 13px;
+}
+
+.tier-report__rank strong {
+  font-size: clamp(21px, 3vw, 36px);
+}
+
+.tier-report__rank span {
+  color: var(--tier-report-rank-caption, #eef1fd);
+}
+
+.tier-report__row ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(75px, 1fr));
+  align-content: start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px;
+  list-style: none;
+}
+
+.tier-report__row li {
+  min-width: 0;
+  max-width: 128px;
+}
+
+.tier-report__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  border-radius: 5px;
+  background: #252d45;
+  color: #a8b2d8;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.tier-report__art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tier-report__caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 5px;
+  height: 34px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.tier-report__caption-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.tier-report__word {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.tier-report__caption-number {
+  align-self: end;
+  color: #b0b9d1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tier-report__empty {
+  align-self: center;
+  margin: 0 12px;
+  color: #b0b9d1;
+}

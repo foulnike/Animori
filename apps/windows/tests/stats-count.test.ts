@@ -17,8 +17,16 @@ import {
   splitLegend,
   watchTime,
 } from '@/app/screens/stats-count'
+import { monthlyActivity } from '@/app/screens/stats-activity'
+import {
+  compareScores,
+  completedGroups,
+  genreScoreComparisons,
+  scoreDeltaBands,
+  scoreMoments,
+} from '@/app/screens/stats-insights'
 // Геометрия графиков живёт отдельно от счёта: ею же пользуется компонент StatsPlot.vue.
-import { niceTicks, pointsForBars, smoothAreaPath, smoothPath } from '@/app/charts'
+import { niceTicks } from '@/app/charts'
 import { dropEntry, putEntry } from '@/core/collection'
 import { rememberBrief, type MediaLook } from '@/core/media-looks'
 import { settings } from '@/core/settings'
@@ -89,6 +97,124 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const mediaId of seeded) dropEntry(mediaId)
+})
+
+describe('расширенная статистика', () => {
+  it('считает оценку десятилетия по записям, а не по средним каждого года', () => {
+    seed([
+      entry(831, { seasonYear: 2001, progress: 10, duration: 24, score10: 10 }),
+      entry(832, { seasonYear: 2005, progress: 3, duration: 20, score10: 4 }),
+      entry(833, { seasonYear: 2005, progress: 2, duration: 25, score10: 4 }),
+      entry(834, { seasonYear: 2005, progress: 1, duration: 20 }),
+      entry(835, { seasonYear: 2011, progress: 1, score10: 7 }),
+    ])
+    const stats = buildStats()
+    expect(stats.releases.map((row) => row.year)).toEqual([2001, 2005, 2011])
+    expect(stats.decades[0]).toMatchObject({
+      year: 2000,
+      titles: 4,
+      episodes: 16,
+      hours: 6.2,
+      meanScore: 6,
+    })
+  })
+
+  it('оставляет завершённые без даты и считает только выставленные оценки', () => {
+    const entries = [
+      entry(831, { score10: 9.5, completedAt: '2024-12-01', repeat: 1 }),
+      entry(832, { score10: 6.5 }),
+      entry(833, { status: 'CURRENT' }),
+    ]
+    expect(completedGroups(entries).map(({ year, entries }) => [year, entries.length])).toEqual([
+      [2024, 1],
+      [0, 1],
+    ])
+    expect(scoreMoments(entries)).toEqual({
+      median: 8,
+      deviation: 1.5,
+      lowerQuartile: 7.25,
+      upperQuartile: 8.75,
+      completions: 2,
+      ratedCompletions: 2,
+      repeats: 1,
+    })
+    const comparisons = compareScores(
+      entries,
+      new Map([
+        [831, 7.5],
+        [833, 8],
+      ]),
+    )
+    expect(comparisons).toHaveLength(1)
+    expect(comparisons[0]).toMatchObject({ id: 831, own: 9.5, community: 7.5, delta: 2 })
+    const withNames = compareScores(
+      entries,
+      new Map([[831, 7.5]]),
+      new Map([[831, 'Русское название']]),
+    )
+    expect(withNames[0]?.title).toBe('Русское название')
+  })
+
+  it('сравнивает оценки жанра по одним и тем же завершённым тайтлам', () => {
+    const entries = [
+      entry(831, { score10: 9 }),
+      entry(832, { score10: 7 }),
+      entry(833, { score10: 4 }),
+    ]
+    const pairs = compareScores(
+      entries,
+      new Map([
+        [831, 8],
+        [833, 6],
+      ]),
+    )
+    const metadata = new Map(
+      entries.map(({ mediaId }) => [mediaId, { genres: ['Drama', 'Drama'], studios: [] }]),
+    )
+    expect(genreScoreComparisons(pairs, metadata, new Set([831, 832]))).toEqual([
+      { genre: 'Drama', count: 1, own: 9, community: 8, delta: 1 },
+    ])
+  })
+
+  it('группирует разницу оценок по границам отображаемых интервалов', () => {
+    const deltas = [-1.5, -0.5, -0.49, 0, 0.49, 0.5, 1.49, 1.5]
+    const pairs = deltas.map((delta, id) => ({
+      id,
+      title: '',
+      own: 7,
+      community: 7 - delta,
+      delta,
+    }))
+    expect(scoreDeltaBands(pairs)).toEqual([1, 1, 3, 2, 1])
+  })
+
+  it('различает даты списка и прибавления серий в журнале', () => {
+    const entries = [
+      entry(831, { startedAt: '2024-12-01', completedAt: '2025-01-02', progress: 10 }),
+    ]
+    const day = new Date(2024, 11, 31).getTime()
+    const progress = {
+      mediaId: 831,
+      kind: 'progress' as const,
+      day,
+      at: day,
+      episode: 7,
+      from: 4,
+      title: '',
+    }
+    expect(
+      monthlyActivity(entries, [
+        progress,
+        { ...progress, from: 8 },
+        { ...progress, from: undefined },
+        { ...progress, mediaId: 832 },
+        { ...progress, kind: 'watch' },
+      ]),
+    ).toEqual([
+      { year: 2024, month: 12, started: 1, completed: 0, episodes: 3 },
+      { year: 2025, month: 1, started: 0, completed: 1, episodes: 0 },
+    ])
+  })
 })
 
 describe('formatNumber', () => {
@@ -483,76 +609,6 @@ describe('buildStats', () => {
     seed([entry(1, { completedAt: '2024-05-01', progress: 10 })])
 
     expect(buildStats().years[0]?.months[0]?.meanScore).toBe(0)
-  })
-})
-
-describe('spline generation', () => {
-  it('на пустом списке точек или одной точке не строит путь', () => {
-    expect(smoothPath([])).toBe('')
-    expect(smoothPath([{ x: 10, y: 20 }])).toBe('')
-    expect(smoothAreaPath([])).toBe('')
-    expect(smoothAreaPath([{ x: 10, y: 20 }])).toBe('')
-  })
-
-  it('на двух и более точках строит кубическую кривую Безье', () => {
-    const points = [
-      { x: 100, y: 800 },
-      { x: 300, y: 400 },
-      { x: 500, y: 200 },
-    ]
-    const d = smoothPath(points)
-
-    expect(d.startsWith('M 100.0 800.0 C ')).toBe(true)
-    expect(d.includes('500.0 200.0')).toBe(true)
-
-    const area = smoothAreaPath(points, 1000)
-    expect(area.startsWith(d)).toBe(true)
-    expect(area.endsWith('L 500.0 1000.0 L 100.0 1000.0 Z')).toBe(true)
-  })
-
-  it('рассчитывает координаты верхушек столбиков с учётом минимальной высоты', () => {
-    const bars = [{ share: 0 }, { share: 0.5 }, { share: 1 }]
-    const points = pointsForBars(bars)
-
-    expect(points).toHaveLength(3)
-    // 3 столбика: центры при x = ((i + 0.5) / 3) * 1000
-    expect(points[0]?.x).toBeCloseTo((0.5 / 3) * 1000, 5)
-    expect(points[1]?.x).toBeCloseTo((1.5 / 3) * 1000, 5)
-    expect(points[2]?.x).toBeCloseTo((2.5 / 3) * 1000, 5)
-
-    // При нуле — высота 0, y = 1000
-    expect(points[0]?.y).toBe(1000)
-    // При 50% — y = 1000 - 500 = 500
-    expect(points[1]?.y).toBe(500)
-    // При 100% — y = 1000 - 1000 = 0
-    expect(points[2]?.y).toBe(0)
-  })
-
-  it('кривая не выходит из промежутка между соседними вершинами', () => {
-    // Данные дискретные (годы, оценки): линия, проходящая между ними, читалась бы как правда,
-    // поэтому ни одна точка кривой не вправе оказаться выше или ниже своих соседей.
-    const points = [
-      { x: 100, y: 900 },
-      { x: 200, y: 500 },
-      { x: 300, y: 700 },
-      { x: 400, y: 100 },
-      { x: 500, y: 600 },
-    ]
-    const d = smoothPath(points)
-    const segments = d.split(' C ').slice(1)
-
-    expect(segments).toHaveLength(points.length - 1)
-    segments.forEach((segment, i) => {
-      const a = points[i]?.y ?? 0
-      const b = points[i + 1]?.y ?? 0
-      // Две контрольные точки и конец сегмента — три числа Y на каждую «C».
-      const heights = [...segment.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[2]))
-      expect(heights).toHaveLength(3)
-      for (const y of heights) {
-        expect(y).toBeGreaterThanOrEqual(Math.min(a, b) - 0.1)
-        expect(y).toBeLessThanOrEqual(Math.max(a, b) + 0.1)
-      }
-    })
   })
 })
 

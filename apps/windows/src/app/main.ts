@@ -4,6 +4,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { createApp } from 'vue'
 import App from './App.vue'
 import { startAppearance } from './appearance'
+import { settleLayout, startPhotoReveal } from './content-motion'
 import { systemName } from './host'
 import { seen } from './see-tile'
 import { initSplash } from './splash'
@@ -15,19 +16,16 @@ import { loadCoversFromStore, prefetchCovers, type CoverPair } from '@/core/post
 import { loadSettings, settings } from '@/core/settings'
 import { installGlobalErrorHandlers, Logger, setLogEnabled } from '@/utils/logger'
 import { needsOnboarding } from '../../../../packages/onboarding/src/first-launch'
+import { dismissBoot, waitForIntro } from '../../../../packages/startup/boot'
 
 // Стиль всплывающих подписей: плашка живёт в body, и scoped-правила
 // компонентов до неё не достают.
 import './styles/tip.css'
+import './styles/card-window.css'
 
 // Корень обязан существовать: он лежит в нашем же index.html. Если его нет, разметка разошлась с кодом — молчать об этом вредно.
 const root = document.getElementById('app')
 if (!root) throw new Error('AniMori: корень #app не найден в index.html')
-
-/** Снимает заставку index.html сразу после монтирования: раньше нельзя — Vue дописывает своё, не стирая. */
-function hideBoot(): void {
-  document.getElementById('boot')?.remove()
-}
 
 /** Обложки своей полки: сперва то, что уже лежит на диске, затем догрузка недостающего фоном.
  * Второй шаг намеренно не ждётся: первый запуск тянет десятки мегабайт, и заставка столько не ждёт. */
@@ -72,7 +70,8 @@ async function start(): Promise<void> {
 
   if (isTauri() && (await needsOnboarding())) {
     const { assets, showOnboarding } = await import('./onboarding')
-    await showOnboarding(root as HTMLElement, assets, hideBoot)
+    await waitForIntro()
+    await showOnboarding(root as HTMLElement, assets, dismissBoot)
   }
   // Круг приветствий служит признаком прежнего запуска, поэтому первая запись
   // делается после завершения знакомства.
@@ -89,12 +88,13 @@ async function start(): Promise<void> {
     Logger('WARN', `Предупреждение Vue: ${message}`, trace)
   }
 
+  const stopPhotoReveal = startPhotoReveal()
+  if (stopPhotoReveal) app.onUnmount(stopPhotoReveal)
   app
     .directive('tip', tip)
     .directive('seen', seen)
+    .directive('settle-layout', settleLayout)
     .mount(root as HTMLElement)
-
-  hideBoot()
 
   // Ошибка подъёма окно не роняет — список просто останется пустым до первого действия, а причина уйдёт в журнал.
   try {

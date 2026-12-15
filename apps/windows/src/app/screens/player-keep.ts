@@ -244,13 +244,25 @@ export function splitSpot(key: string): SpotParts | null {
   return { mediaId, voiceKey: key.slice(head + 1, tail), episode }
 }
 
-/** Секунда, с которой продолжать. Ноль — смотреть с начала. */
-export function peekSpot(key: string): number {
-  const mark = keep.marks[key]
-  if (mark === undefined) return 0
+function resumeAt(mark: Pick<WatchMark, 'at' | 'full'> | undefined): number {
+  if (mark === undefined || !Number.isFinite(mark.at) || mark.at <= 0) return 0
   if (mark.full > 0 && mark.at >= mark.full - TAIL_SEC) return 0
 
   return mark.at
+}
+
+/** Секунда, с которой продолжать. Ноль — смотреть с начала. */
+export function peekSpot(key: string): number {
+  return resumeAt(keep.marks[key] ?? historySpot(key))
+}
+
+/** История пригодна для восстановления метки только той же озвучки. */
+function historySpot(key: string): WatchRow | undefined {
+  const parts = splitSpot(key)
+  if (parts === null || parts.voiceKey === '') return undefined
+
+  const row = keep.history[historyKey(parts.mediaId, parts.episode)]
+  return row?.voiceKey === parts.voiceKey && row.at >= MIN_SEC ? row : undefined
 }
 
 /** Доля просмотренного от 0 до 1. Без известной длины доли нет. */
@@ -297,12 +309,7 @@ function noteWatch(parts: SpotParts, at: number, full: number, what: WatchWhat):
 
 /** Запоминает место остановки. Первые секунды не считаются за просмотр. */
 export function rememberSpot(key: string, seconds: number, full: number, what?: WatchWhat): void {
-  if (key === '') return
-
-  if (seconds < MIN_SEC) {
-    forgetSpot(key)
-    return
-  }
+  if (key === '' || !Number.isFinite(seconds) || seconds < MIN_SEC) return
 
   const at = Math.floor(seconds)
   const length = full > 0 ? Math.floor(full) : 0
@@ -331,13 +338,25 @@ export function finishSpot(key: string, full: number, what?: WatchWhat): void {
     }
   }
 
-  forgetSpot(key)
+  // Если законченный просмотр ушёл без данных для обновления истории, её старая секунда
+  // не должна снова стать точкой продолжения.
+  if (resumeAt(historySpot(key)) > 0) restartSpot(key)
+  else forgetSpot(key)
 }
 
-export function forgetSpot(key: string): void {
+function forgetSpot(key: string): void {
   if (keep.marks[key] === undefined) return
 
   delete keep.marks[key]
+  schedule()
+}
+
+/** Явное «Сначала» сбрасывает продолжение, сохраняя прошлый просмотр в истории. */
+export function restartSpot(key: string): void {
+  if (key === '') return
+
+  keep.marks[key] = { at: 0, full: 0, when: Date.now() }
+  trim(keep.marks, MARK_LIMIT)
   schedule()
 }
 

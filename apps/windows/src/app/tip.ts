@@ -1,29 +1,19 @@
-// Свои подписи вместо системного title: плашка одна на окно и живёт в body — псевдоэлемент обрезался бы
-// постером с overflow: hidden. Системный title отвергнут: задержка, чужой шрифт, без темы.
-
 import type { Directive } from 'vue'
 
-/** Задержка перед показом: проход мышью по сетке не должен мигать плашками. */
 const SHOW_DELAY_MS = 240
-
-/** Зазор между целью и плашкой. */
 const AIM_GAP = 9
-
-/** Отступ от краёв окна: подпись у крайней плитки не липнет к границе. */
+const POINTER_GAP = 14
 const EDGE_PAD = 10
 
-/** Подписи по узлам. Слабые ссылки: снятая с экрана плитка уводит свою запись сама. */
 const words = new WeakMap<Element, string>()
 
 let plate: HTMLElement | null = null
-
-/** Чей текст сейчас на экране: нужен для подмены подписи на лету. */
-let shownFor: Element | null = null
-
+let target: Element | null = null
+let pointer: { x: number; y: number } | null = null
 let timer = 0
 let watching = false
 
-/** Плашка показа: создаётся перед первой подписью и дальше живёт в body. */
+/** Общая плашка в body, чтобы прокрутка полок и обрезка постеров её не скрывали. */
 function plateNode(): HTMLElement {
   if (plate !== null) return plate
 
@@ -37,53 +27,51 @@ function plateNode(): HTMLElement {
   return node
 }
 
-/** Текст подписи из значения директивы. Пустое значение — подписи нет. */
 function textOf(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-/** Ставит плашку у цели: под ней, а когда снизу тесно — над ней. Считается по уже поставленному тексту. */
-function place(aim: Element): void {
-  const node = plateNode()
+/** При наведении плашка рядом с курсором, при фокусе — рядом с элементом. */
+function place(node: HTMLElement, aim: Element): void {
   const box = aim.getBoundingClientRect()
   const own = node.getBoundingClientRect()
-
-  const below = box.bottom + AIM_GAP
-  const above = box.top - AIM_GAP - own.height
-  const up = below + own.height > window.innerHeight - EDGE_PAD && above >= EDGE_PAD
+  const { clientWidth, clientHeight } = document.documentElement
+  const gap = pointer === null ? AIM_GAP : POINTER_GAP
+  const below = (pointer?.y ?? box.bottom) + gap
+  const above = (pointer?.y ?? box.top) - gap - own.height
+  const maxTop = Math.max(EDGE_PAD, clientHeight - own.height - EDGE_PAD)
+  const up = below > maxTop && above >= EDGE_PAD
 
   node.classList.toggle('am-tip--up', up)
   node.classList.toggle('am-tip--down', !up)
 
-  const wanted = box.left + box.width / 2 - own.width / 2
-  const limit = Math.max(EDGE_PAD, window.innerWidth - own.width - EDGE_PAD)
-
-  node.style.left = `${Math.round(Math.min(Math.max(wanted, EDGE_PAD), limit))}px`
-  node.style.top = `${Math.round(up ? above : below)}px`
+  const wanted = (pointer?.x ?? box.left + box.width / 2) - own.width / 2
+  const maxLeft = Math.max(EDGE_PAD, clientWidth - own.width - EDGE_PAD)
+  const left = Math.min(Math.max(wanted, EDGE_PAD), maxLeft)
+  const top = Math.min(Math.max(up ? above : below, EDGE_PAD), maxTop)
+  // Привязка считается в координатах окна, а плашка позиционируется в документе.
+  node.style.left = `${Math.round(left + window.scrollX)}px`
+  node.style.top = `${Math.round(top + window.scrollY)}px`
 }
 
-/** Показывает подпись цели. Пустая подпись показом не считается. */
 function show(aim: Element): void {
-  const text = words.get(aim) ?? ''
-  if (text === '') return
+  const text = words.get(aim)
+  if (!text || !aim.isConnected) return
+  if (pointer !== null && !aim.contains(document.elementFromPoint(pointer.x, pointer.y))) return
 
   const node = plateNode()
   node.textContent = text
-
-  // Появление рисует возврат из display: none — своего перезапуска не надо.
+  node.style.left = '0'
+  node.style.top = '0'
   node.hidden = false
-  shownFor = aim
-
-  place(aim)
-  watchWindow()
+  place(node, aim)
 }
 
-/** Убирает подпись и гасит отложенный показ. */
 function hide(): void {
   window.clearTimeout(timer)
   timer = 0
-  shownFor = null
-
+  target = null
+  pointer = null
   if (plate !== null) plate.hidden = true
 }
 
@@ -91,7 +79,11 @@ function onKey(e: KeyboardEvent): void {
   if (e.key === 'Escape') hide()
 }
 
-/** Прокрутка и смена размера уводят цель из-под плашки; слушатели — раз на окно: узлов сотни, плашка одна. */
+function onMove(e: PointerEvent): void {
+  if (pointer !== null) pointer = { x: e.clientX, y: e.clientY }
+}
+
+/** Ловим прокрутку окна и вложенных полок, в том числе до первого показа. */
 function watchWindow(): void {
   if (watching) return
   watching = true
@@ -99,23 +91,28 @@ function watchWindow(): void {
   window.addEventListener('scroll', hide, true)
   window.addEventListener('resize', hide)
   window.addEventListener('keydown', onKey, true)
+  window.addEventListener('pointermove', onMove, { capture: true, passive: true })
 }
 
-/** Наведение или фокус: подпись всплывает после короткой задержки. */
 function onEnter(e: Event): void {
   const aim = e.currentTarget
-  if (!(aim instanceof Element)) return
+  if (!(aim instanceof Element) || !words.get(aim)) return
 
-  window.clearTimeout(timer)
-  timer = window.setTimeout(() => show(aim), SHOW_DELAY_MS)
-}
-
-/** Уход курсора, потеря фокуса и нажатие: подписи больше не место. */
-function onLeave(): void {
   hide()
+  target = aim
+  if (e instanceof PointerEvent) pointer = { x: e.clientX, y: e.clientY }
+  watchWindow()
+  timer = window.setTimeout(() => {
+    timer = 0
+    show(aim)
+  }, SHOW_DELAY_MS)
 }
 
-/** Подпись к любому узлу: v-tip="'Повторных просмотров: 3'". Пустая строка и null — «подписи нет». */
+function onLeave(e: Event): void {
+  if (target === e.currentTarget) hide()
+}
+
+/** Пустая строка и null отключают подпись. */
 export const tip: Directive<HTMLElement, string | null | undefined> = {
   mounted(el, binding) {
     words.set(el, textOf(binding.value))
@@ -129,19 +126,17 @@ export const tip: Directive<HTMLElement, string | null | undefined> = {
 
   updated(el, binding) {
     const text = textOf(binding.value)
+    if (text === words.get(el)) return
+
     words.set(el, text)
-
-    // Подпись сменилась под курсором: счёт проходов растёт правкой тут же.
-    if (shownFor !== el) return
-
+    if (target !== el) return
     if (text === '') hide()
-    else show(el)
+    else if (plate?.hidden === false) show(el)
   },
 
   unmounted(el) {
     words.delete(el)
-    if (shownFor === el) hide()
-
+    if (target === el) hide()
     el.removeEventListener('pointerenter', onEnter)
     el.removeEventListener('pointerleave', onLeave)
     el.removeEventListener('pointerdown', onLeave)

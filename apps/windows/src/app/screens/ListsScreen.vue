@@ -12,13 +12,17 @@ import { Logger } from '@/utils/logger'
 
 import EmptyMark from '../components/EmptyMark.vue'
 import EntrySheet from '../components/EntrySheet.vue'
+import ListSearch from '../components/ListSearch.vue'
 import MediaRow from '../components/MediaRow.vue'
 import MediaTile from '../components/MediaTile.vue'
 import PickBox from '../components/PickBox.vue'
+import TileMark from '../components/TileMark.vue'
 import { statusList } from '../labels'
 import { navigate } from '../router'
+import { searchWord } from '../search-keep'
 
 import {
+  ALL_STATUS,
   keptSort,
   keptStatus,
   keptView,
@@ -48,7 +52,7 @@ const TAIL_MARGIN = '600px'
 
 /** Порядки показа. Все считаются на месте: сети сортировка не требует. */
 const SORT_TABS: ReadonlyArray<{ key: SortName; title: string }> = [
-  { key: 'updated', title: 'Свежие правки' },
+  { key: 'updated', title: 'По обновлению' },
   { key: 'score', title: 'Своя оценка' },
   { key: 'rating', title: 'Оценка каталога' },
   { key: 'nameUp', title: 'Название А—Я' },
@@ -56,11 +60,11 @@ const SORT_TABS: ReadonlyArray<{ key: SortName; title: string }> = [
 ]
 
 /** Виды показа: в закладке на тысячу строка читается быстрее постера. */
-const VIEW_TABS: ReadonlyArray<{ key: ViewName; title: string; icon: string }> = [
-  { key: 'tiles', title: 'Большие постеры', icon: '▦' },
-  { key: 'slim', title: 'Компактные строки', icon: '≡' },
-  { key: 'wide', title: 'Строки с постером', icon: '▤' },
-]
+const VIEW_TABS = [
+  { key: 'tiles', title: 'Постеры', icon: 'grid' },
+  { key: 'slim', title: 'Компактный список', icon: 'rows' },
+  { key: 'wide', title: 'Список с постерами', icon: 'posterRows' },
+] as const
 
 /** Виды правки, доступные со списка. Удаление записи сюда не входит. */
 type EntryEdit = 'status' | 'score' | 'progress' | 'repeat' | 'startedAt' | 'completedAt' | 'notes'
@@ -70,6 +74,7 @@ const busy = ref(true)
 
 /** Идёт ли отбор по слову. На кириллице перед отбором поднимается склад. */
 const searchBusy = ref(false)
+const searchFailed = ref(false)
 
 const trouble = ref('')
 
@@ -82,6 +87,7 @@ const word = keptWord
 const rows = ref<Row[]>([])
 const counts = ref<Map<string, number>>(new Map())
 const total = ref(0)
+const collectionTotal = ref(0)
 
 /** Сколько строк показываем: растёт шагом PAGE_LIMIT, на смене отбора возвращается к первой сотне. */
 const limit = ref(PAGE_LIMIT)
@@ -104,18 +110,14 @@ const editName = ref('')
 /** Счётчик правок: мап коллекции вне реактивности Vue и пересчёт не закажет. */
 const editStamp = ref(0)
 
-/** Закладки статуса. Список теперь одного вида, и подписи у него одни. */
-const statusTabs = statusList()
+const ALL_TAB = { key: ALL_STATUS, title: 'Всё', glyph: 'rows' } as const
+const statusTabs = [ALL_TAB, ...statusList()]
 
 const searching = computed(() => word.value.trim() !== '')
-const shown = computed(() =>
-  searching.value ? total.value : (counts.value.get(activeStatus.value) ?? 0),
-)
+const showAll = computed(() => activeStatus.value === ALL_TAB.key)
 
 /** Остался ли хвост за потолком. */
 const hasMore = computed(() => picked.value > rows.value.length)
-
-/** Сколько ещё скрыто: число на кнопке честнее голого «ещё». */
 
 /** Запись в правке из памяти коллекции. undefined — окно не показывается. */
 const editRow = computed<SnapshotEntry | undefined>(() => {
@@ -160,7 +162,9 @@ function describe(e: unknown): string {
 /** Снимает кусок коллекции в плитки: при поиске берутся находки; потолок отрезается после сортировки. */
 function redraw(): void {
   // Взрослое прячется и здесь: тумблер один на всё приложение. Числа считаются по видимому, а спрятанное сказано словами ниже — так счёт и список сходятся.
-  const raw = searching.value ? foundEntries : selectEntries({ status: [activeStatus.value] })
+  const raw = searching.value
+    ? foundEntries
+    : selectEntries(showAll.value ? {} : { status: [activeStatus.value] })
   const list = keepAllowed(
     raw,
     (entry) => entry.isAdult,
@@ -168,7 +172,8 @@ function redraw(): void {
   )
 
   counts.value = countByStatus({ hideAdult: true })
-  total.value = countEntries({ hideAdult: true })
+  total.value = [...counts.value.values()].reduce((sum, count) => sum + count, 0)
+  collectionTotal.value = countEntries()
   // Поиск считает спрятанное сам: он отсеивает находки ещё до выдачи.
   hidden.value = searching.value ? foundHidden : raw.length - list.length
 
@@ -176,11 +181,7 @@ function redraw(): void {
   rows.value = sortEntries(list, sortKey.value).slice(0, limit.value).map(toRow)
 }
 
-// Доборы обложек, названий и меток доступности живут рядом со сборкой строки: экран отдаёт свои строки и перерисовку. Флажки нужны подвалу и кнопок не держат.
-const { looksBusy, titlesBusy, playBusy, fillLooks, fillTitles, loadMarks, onRowSeen } = useRowWarm(
-  rows,
-  redraw,
-)
+const { fillLooks, fillTitles, loadMarks, onRowSeen } = useRowWarm(rows, redraw)
 
 /** Отрисовка и три добора вслед. Сами доборы зовут только redraw — круга нет. */
 function refill(): void {
@@ -197,7 +198,7 @@ function resetLimit(): void {
 
 /** Добор следующей сотни. За концом списка ничего не делает. */
 function showMore(): void {
-  if (!hasMore.value) return
+  if (!hasMore.value || searchBusy.value || searchFailed.value) return
 
   limit.value += PAGE_LIMIT
   refill()
@@ -209,6 +210,7 @@ async function runSearch(): Promise<void> {
   const asked = word.value.trim()
 
   resetLimit()
+  searchFailed.value = false
 
   if (asked === '') {
     foundEntries = []
@@ -227,6 +229,7 @@ async function runSearch(): Promise<void> {
     foundHidden = found.hidden
     refill()
   } catch (e) {
+    if (mine === searchRun) searchFailed.value = true
     Logger('WARN', 'Списки: поиск по своему списку не удался', e)
   } finally {
     if (mine === searchRun) searchBusy.value = false
@@ -234,8 +237,15 @@ async function runSearch(): Promise<void> {
 }
 
 /** Набор слова: поиск ждёт короткую паузу, чтобы не бегать на каждую букву. */
-function onType(): void {
+function onType(value: string): void {
+  word.value = value
+  if (!searching.value) {
+    onClear()
+    return
+  }
   if (timer !== null) clearTimeout(timer)
+  searchRun++
+  searchBusy.value = true
 
   timer = setTimeout(() => {
     timer = null
@@ -252,16 +262,28 @@ function onClear(): void {
 
   word.value = ''
   foundEntries = []
+  foundHidden = 0
   searchRun++
+  searchBusy.value = false
+  searchFailed.value = false
   resetLimit()
   refill()
 }
 
+function searchInCatalog(): void {
+  searchWord.value = word.value.trim()
+  navigate('search')
+}
+
 /** Переключение закладки статуса. */
 function pickStatus(status: string): void {
-  if (activeStatus.value === status) return
+  if (!searching.value && activeStatus.value === status) return
 
   activeStatus.value = status
+  if (searching.value) {
+    onClear()
+    return
+  }
   resetLimit()
   refill()
 }
@@ -397,81 +419,69 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="am-page">
-    <div class="am-lists__top">
-      <label class="am-find">
-        <span class="am-find__mark" aria-hidden="true">⌕</span>
-        <input
-          v-model="word"
-          class="am-find__field"
-          type="search"
-          aria-label="Поиск в списке"
-          placeholder="Поиск в списке"
-          @input="onType"
-        />
-        <span v-if="searching" v-tip="'Найдено в своём списке'" class="am-find__num">{{
-          picked
-        }}</span>
+  <section v-settle-layout class="am-page am-lists" aria-label="Мои списки">
+    <header class="am-lists__top">
+      <div class="am-lists__tabs" role="group" aria-label="Закладки списка">
         <button
-          v-if="searching"
-          v-tip="'Очистить поиск'"
-          aria-label="Очистить поиск"
-          class="am-find__wipe"
-          type="button"
-          @click="onClear"
-        >
-          ×
-        </button>
-      </label>
-
-      <!-- Порядок показа на своём ролл-ауте: системный список выпадал
-           белым на тёмных темах: его рисует оболочка, а не наши стили. -->
-      <PickBox
-        class="am-sort"
-        :model-value="sortKey"
-        :items="SORT_TABS"
-        icon="sort"
-        label="Порядок показа"
-        @update:model-value="pickSort"
-      />
-
-      <div class="am-seg am-look" role="group" aria-label="Вид показа">
-        <button
-          v-for="tab in VIEW_TABS"
+          v-for="tab in statusTabs"
           :key="tab.key"
-          v-tip="tab.title"
-          class="am-seg__btn am-look__btn"
-          :class="{ 'am-seg__btn--on': tab.key === view }"
+          class="am-lists__tab"
           type="button"
-          :aria-label="tab.title"
-          :aria-pressed="tab.key === view"
-          @click="pickView(tab.key)"
+          :data-status="tab.key"
+          :aria-pressed="!searching && tab.key === activeStatus"
+          @click="pickStatus(tab.key)"
         >
-          <span aria-hidden="true">{{ tab.icon }}</span>
+          <TileMark :name="tab.glyph" />
+          {{ tab.title }}
+          <span class="am-lists__count">{{
+            tab.key === ALL_TAB.key ? total : (counts.get(tab.key) ?? 0)
+          }}</span>
         </button>
       </div>
-    </div>
 
-    <div v-if="!searching" class="am-lists__tabs">
-      <button
-        v-for="tab in statusTabs"
-        :key="tab.key"
-        class="am-chip"
-        :class="{ 'am-chip--on': tab.key === activeStatus }"
-        type="button"
-        @click="pickStatus(tab.key)"
-      >
-        {{ tab.title }}
-        <span class="am-chip__num">{{ counts.get(tab.key) ?? 0 }}</span>
-      </button>
-    </div>
+      <div class="am-lists__toolbar">
+        <ListSearch
+          class="am-lists__search"
+          label="Поиск в списке"
+          :model-value="word"
+          :count="searching && !searchBusy && !searchFailed ? picked : undefined"
+          @update:model-value="onType"
+        />
+
+        <!-- Порядок показа на своём ролл-ауте: системный список выпадал
+           белым на тёмных темах: его рисует оболочка, а не наши стили. -->
+        <PickBox
+          class="am-sort"
+          :model-value="sortKey"
+          :items="SORT_TABS"
+          label="Порядок показа"
+          fit-viewport
+          @update:model-value="pickSort"
+        />
+
+        <div class="am-look" role="group" aria-label="Вид списка">
+          <button
+            v-for="tab in VIEW_TABS"
+            :key="tab.key"
+            v-tip="tab.title"
+            class="am-look__btn"
+            type="button"
+            :aria-label="tab.title"
+            :aria-pressed="tab.key === view"
+            @click="pickView(tab.key)"
+          >
+            <TileMark :name="tab.icon" />
+          </button>
+        </div>
+      </div>
+    </header>
 
     <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
     <!-- Заглушки под тот вид, который человек выбрал: сетка плиток на месте
          строк дёргала бы высоту экрана в момент подъёма списка. -->
-    <template v-if="busy && rows.length === 0">
-      <ul v-if="view === 'tiles'" class="am-grid">
+    <template v-else-if="busy && rows.length === 0">
+      <ul v-if="view === 'tiles'" class="am-grid am-lists__grid">
         <li v-for="n in HOLD_COUNT" :key="n" class="am-hold">
           <span class="am-skeleton am-hold__art" />
           <span class="am-skeleton am-hold__line" />
@@ -487,13 +497,20 @@ onBeforeUnmount(() => {
 
     <!-- Пустой список и список, целиком скрытый меткой 18+, — разные вещи,
          и говорить о них одними словами нельзя: первое правда, второе ложь. -->
-    <div v-else-if="total === 0 && hidden === 0" class="am-empty">
+    <div v-else-if="collectionTotal === 0" class="am-empty am-lists__empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
-      <span>Записей пока нет.</span>
-      <span>Добавьте аниме из поиска или импортируйте список.</span>
+      <h2>Список пока пуст</h2>
+      <div class="am-lists__actions">
+        <button class="am-btn am-btn--soft" type="button" @click="navigate('search')">
+          <TileMark name="search" /> Найти аниме
+        </button>
+        <button class="am-btn" type="button" @click="navigate('settings', { id: 'import' })">
+          <TileMark name="download" /> Импорт списка
+        </button>
+      </div>
     </div>
 
-    <div v-else-if="total === 0" class="am-empty">
+    <div v-else-if="collectionTotal > 0 && total === 0" class="am-empty am-lists__empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
       <span>Записи скрыты фильтром 18+</span>
       <button
@@ -505,11 +522,14 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div v-else-if="searchBusy && rows.length === 0" class="am-empty">
-      <span>Ищем…</span>
+    <div v-else-if="searchBusy" class="am-empty am-lists__empty" role="status">Ищем…</div>
+
+    <div v-else-if="searchFailed" class="am-empty am-lists__empty">
+      <h2>Не удалось найти записи</h2>
+      <button class="am-btn" type="button" @click="runSearch">Повторить</button>
     </div>
 
-    <div v-else-if="searching && rows.length === 0" class="am-empty">
+    <div v-else-if="searching && rows.length === 0" class="am-empty am-lists__empty">
       <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
       <template v-if="hidden > 0">
         <span>Результаты скрыты фильтром 18+</span>
@@ -522,14 +542,14 @@ onBeforeUnmount(() => {
         </button>
       </template>
       <template v-else>
-        <span>В своём списке ничего не нашлось.</span>
-        <span>Попробуйте поискать в каталоге.</span>
+        <h2>В списке ничего не найдено</h2>
+        <button class="am-btn" type="button" @click="searchInCatalog">Искать в каталоге</button>
       </template>
     </div>
 
     <!-- Пустая закладка — не пустой список: записи есть в соседних закладках, «записей нет» было бы
          ложью. Тот же случай — закладка, где всё скрыто меткой 18+. -->
-    <div v-else-if="rows.length === 0" class="am-empty">
+    <div v-else-if="rows.length === 0" class="am-empty am-lists__empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
       <template v-if="hidden > 0">
         <span>Записи скрыты фильтром 18+</span>
@@ -542,13 +562,13 @@ onBeforeUnmount(() => {
         </button>
       </template>
       <template v-else>
-        <span>В этой закладке записей нет.</span>
+        <h2>В этой закладке пока пусто</h2>
       </template>
     </div>
 
     <!-- Отметка показа висит только на плитках: только они показывают метку
          доступности, а спрашивать источники ради невидимого знака незачем. -->
-    <ul v-else-if="view === 'tiles'" class="am-grid">
+    <ul v-else-if="view === 'tiles'" class="am-grid am-lists__grid">
       <MediaTile
         v-for="row in rows"
         :key="row.mediaId"
@@ -557,7 +577,8 @@ onBeforeUnmount(() => {
         :facts="row.facts"
         :cover="row.cover"
         :color="row.color"
-        :mark="row.mark"
+        :list-status="row.listStatus"
+        :own-score="row.mark ? '★ ' + row.mark : null"
         :repeat="row.repeat"
         :note="row.note"
         :ongoing="row.ongoing"
@@ -581,6 +602,7 @@ onBeforeUnmount(() => {
         :facts="row.facts"
         :cover="row.cover"
         :color="row.color"
+        :list-status="searching || showAll ? row.listStatus : null"
         :mark="row.mark"
         :repeat="row.repeat"
         :ongoing="row.ongoing"
@@ -598,17 +620,23 @@ onBeforeUnmount(() => {
 
     <!-- Метка конца списка живёт всегда: смотритель берёт её один раз при сборке. -->
     <div ref="tailMark" class="am-tail">
-      <button v-if="hasMore" class="am-btn am-btn--soft" type="button" @click="showMore">
+      <button
+        v-if="hasMore && !searchBusy && !searchFailed"
+        class="am-btn am-btn--soft"
+        type="button"
+        @click="showMore"
+      >
         Показать ещё
       </button>
     </div>
 
-    <p class="am-lists__foot">
-      {{ rows.length }} из {{ shown }} · всего {{ total }}
-      <template v-if="hidden > 0"> · скрыто 18+: {{ hidden }}</template>
-      <template v-if="looksBusy"> · обложки…</template>
-      <template v-if="titlesBusy"> · названия…</template>
-      <template v-if="playBusy"> · доступность…</template>
+    <p
+      v-if="!searchBusy && !searchFailed && rows.length > 0 && (hasMore || hidden > 0)"
+      class="am-lists__foot"
+    >
+      <template v-if="hasMore">{{ rows.length }} из {{ picked }}</template>
+      <template v-if="hasMore && hidden > 0"> · </template>
+      <template v-if="hidden > 0">Скрыто 18+: {{ hidden }}</template>
     </p>
 
     <!-- То же окно, что на карточке; потолок счёта из склада обликов: без облика потолка нет — это
@@ -641,200 +669,248 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Отбор одной стеклянной полосой: три капсулы без общего фона читались несвязанными панелями.
- * position и z-index не украшение. */
+.am-lists {
+  gap: 16px;
+  min-width: 0;
+}
+
 .am-lists__top {
   position: relative;
-  z-index: 5;
+  z-index: 3;
+  display: grid;
+  gap: 12px;
+}
+
+.am-lists__tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 0 4px;
+  max-width: 100%;
+  border-bottom: 1px solid var(--am-line);
+}
+
+.am-lists__tab {
+  display: inline-flex;
+  gap: 6px;
   align-items: center;
-  padding: 10px;
-  background: var(--am-glass);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-xl);
-  box-shadow: inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur)) saturate(1.4);
-}
-
-/* Поле поиска занимает всё свободное место ряда. */
-.am-find {
-  position: relative;
-  display: flex;
-  flex: 1 1 320px;
-  gap: 10px;
-  align-items: center;
-  min-height: var(--am-ctl);
-  padding: 0 12px;
-  background: var(--am-fill-1);
-  border: 1px solid transparent;
-  border-radius: var(--am-r-cap);
-  transition:
-    border-color var(--am-fast) var(--am-ease),
-    box-shadow var(--am-mid) var(--am-ease);
-}
-
-.am-find:focus-within {
-  border-color: rgb(var(--am-accent-rgb) / 0.5);
-  box-shadow: var(--am-sh-glow);
-}
-
-.am-find__mark {
-  flex: 0 0 auto;
-  font-size: 15px;
-  color: var(--am-faint);
-}
-
-.am-find__field {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--am-text);
-  background: none;
+  min-height: 42px;
+  padding: 5px 9px;
   border: 0;
-  outline: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--am-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--am-fast) var(--am-ease),
+    background-color var(--am-fast) var(--am-ease),
+    border-color var(--am-fast) var(--am-ease);
 }
 
-.am-find__field::-webkit-search-cancel-button {
-  display: none;
+.am-lists__tab:is(:hover, :focus-visible) {
+  color: var(--am-text);
+  background: var(--am-fill-1);
 }
 
-/* Ответ поиска внутри поля: глаз уже смотрит сюда. */
-.am-find__num {
-  flex: 0 0 auto;
+.am-lists__tab[aria-pressed='true'] {
+  color: var(--am-text);
+  border-bottom-color: var(--am-accent);
+}
+
+.am-lists__tab :deep(.am-tile-mark) {
+  width: 17px;
+  height: 17px;
+  color: var(--am-bookmark-color, var(--am-accent));
+  stroke-width: 2;
+}
+
+.am-lists__tab[data-status='REPEATING'] {
+  --am-bookmark-color: var(--am-accent-2);
+}
+
+.am-lists__tab[data-status='PLANNING'] {
+  --am-bookmark-color: var(--am-warn);
+}
+
+.am-lists__tab[data-status='COMPLETED'] {
+  --am-bookmark-color: var(--am-good);
+}
+
+.am-lists__tab[data-status='PAUSED'] {
+  --am-bookmark-color: color-mix(in srgb, var(--am-bad) 45%, var(--am-warn));
+}
+
+.am-lists__tab[data-status='DROPPED'] {
+  --am-bookmark-color: var(--am-bad);
+}
+
+.am-lists__count,
+.am-lists__foot {
+  color: var(--am-dim);
   font-size: 12px;
-  color: var(--am-faint);
   font-variant-numeric: tabular-nums;
 }
 
-.am-find__wipe {
+.am-lists__count {
+  font-weight: 500;
+}
+
+.am-lists__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.am-look__btn {
   display: grid;
-  flex: 0 0 auto;
+  flex: none;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  font-size: 15px;
-  line-height: 1;
+  padding: 0;
+  background: transparent;
   color: var(--am-dim);
   cursor: pointer;
-  background: var(--am-fill-2);
-  border: 0;
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
+  width: 34px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  transition:
+    color var(--am-fast) var(--am-ease),
+    background-color var(--am-fast) var(--am-ease);
 }
 
-.am-find__wipe:hover {
-  color: var(--am-text);
-}
-
-/* Выбор порядка — свой ролл-аут: вся отделка живёт в самом компоненте,
-   здесь только место в ряду и потолок ширины на узком окне. */
 .am-sort {
-  flex: 0 1 220px;
+  flex: 0 1 192px;
   max-width: 100%;
 }
 
-/* Вид показа — три значка в одной капсуле. Подписи ушли в подсказку:
-   «Большие постеры» словами занимали половину полосы отбора. */
+.am-sort :deep(.am-roll__hit) {
+  min-height: 38px;
+  border-radius: 6px;
+}
+
+.am-sort :deep(.am-roll__hit[aria-expanded='true']) {
+  box-shadow: none;
+}
+
+.am-sort :deep(.am-roll__drop) {
+  border-radius: 6px;
+}
+
 .am-look {
-  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--am-line-soft);
+  border-radius: 6px;
 }
 
-/* Знак ставится сеткой в кнопку известной ширины: на padding он гулял
-   по кнопке от глифа к глифу — у ▦ и ≡ разная ширина. */
-.am-look__btn {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  padding: 0;
-  font-size: 14px;
-  line-height: 1;
+.am-look__btn:is(:hover, :focus-visible) {
+  color: var(--am-text);
+  background: var(--am-fill-2);
 }
 
-/* Закладки лентой: шесть чипов с числами на узком окне раскладывались
-   в три этажа и уводили сетку за границу первого экрана. */
-.am-lists__tabs {
-  display: flex;
-  gap: 8px;
-  padding-bottom: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  /* Затухание осталось только справа. Левая кромка маски съедала первые 18 px
-     ленты, а чипы стоят у самого края, и «Смотрю» выглядел обрезанным слева.
-     Слева о прокрутке говорит срез чипов: лента начинается в нуле, и в начале
-     подсказка и не нужна. */
-  mask-image: linear-gradient(to right, #000 92%, transparent);
+.am-look__btn :deep(.am-tile-mark) {
+  color: inherit;
 }
 
-.am-lists__tabs::-webkit-scrollbar {
-  height: 0;
+.am-look__btn[aria-pressed='true'] {
+  color: var(--am-accent);
+  background: var(--am-accent-soft);
 }
 
-.am-lists__tabs .am-chip {
-  flex: 0 0 auto;
+.am-lists__grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--am-tile)), 1fr));
+  gap: clamp(12px, 1.15vw, 22px);
 }
 
-/* Список строками: свой столбец с малым шагом, сетка плиток здесь ни при чём. */
 .am-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  container: am-list-rows / inline-size;
+  display: grid;
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--am-line-soft);
   list-style: none;
 }
 
-.am-lines--art {
+.am-lines__hold {
+  display: flex;
+  align-items: center;
+  min-height: 49px;
+  padding-inline: 8px;
+  border-bottom: 1px solid var(--am-line-soft);
+}
+
+.am-lines--art .am-lines__hold {
+  min-height: 79px;
+}
+
+.am-lines__hold .am-skeleton {
+  width: min(58%, 360px);
+  height: 13px;
+  border-radius: 4px;
+}
+
+.am-lists__empty {
+  gap: 10px;
+  min-height: 190px;
+  text-align: center;
+}
+
+.am-lists__empty h2 {
+  margin: 0;
+  color: var(--am-text);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.am-lists__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
 }
 
-/* Заглушка строки повторяет её высоту: иначе экран подпрыгивал в момент,
-   когда заглушки сменялись живыми строками. */
-.am-lines__hold .am-skeleton {
-  display: block;
-  height: 46px;
-  border-radius: var(--am-r-cap);
+.am-lists :is(.am-lists__empty, .am-tail) .am-btn {
+  border-radius: 6px;
+  box-shadow: none;
+  transform: none;
 }
 
-.am-lines--art .am-lines__hold .am-skeleton {
-  height: 74px;
-  border-radius: var(--am-r-m);
-}
-
-/* Конец списка: место под кнопку добора и сама метка для смотрителя. */
 .am-tail {
   display: flex;
   justify-content: center;
-  min-height: 8px;
+  min-height: 1px;
 }
 
-/* Счётчики внизу — служебная строка, а не часть показа. */
 .am-lists__foot {
   margin: 0;
-  font-size: 12px;
-  color: var(--am-faint);
   text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
-/* Заглушка — элемент сетки, а общий .am-hold в слое тем сам сетка. */
 .am-hold {
   display: flex;
   flex-direction: column;
   gap: 9px;
 }
 
-.am-hold__art {
-  display: block;
-  aspect-ratio: 2 / 3;
-}
-
 .am-hold__line {
   display: block;
   width: 72%;
   height: 12px;
-  border-radius: var(--am-r-s);
+  border-radius: 4px;
+}
+
+@media (max-width: 700px) {
+  .am-lists__toolbar > .am-lists__search {
+    flex-basis: 100%;
+  }
+
+  .am-sort {
+    flex: 1 1 168px;
+  }
 }
 </style>

@@ -99,7 +99,7 @@ function onSource(url: string): void {
 </template>
 <style scoped>
 .am-credits {
-  margin-top: 16px;
+  margin-top: 12px;
   border-top: 1px solid var(--am-line-soft);
 }
 
@@ -117,7 +117,7 @@ function onSource(url: string): void {
   cursor: pointer;
   background: none;
   border: 0;
-  border-radius: var(--am-r-cap);
+  border-radius: 6px;
   transition: color var(--am-fast) var(--am-ease);
 }
 
@@ -139,11 +139,12 @@ function onSource(url: string): void {
 
 /* Счётчик — тем же приёмом, что и год на карточке: число рядом со словом читается быстрее. */
 .am-credits__count {
-  padding: 1px 7px;
-  font-size: 11px;
-  color: var(--am-faint);
+  padding: 2px 6px;
+  border-radius: 4px;
   background: var(--am-fill-1);
-  border-radius: 999px;
+  font-size: 11px;
+  color: var(--am-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Стрелка разворота. Поворот на самом SVG: смена transform на кнопке тянула бы за собой
@@ -186,6 +187,7 @@ function onSource(url: string): void {
 
 .am-credits__chip {
   flex: none;
+  border-radius: 6px;
 }
 
 /* У источников без адреса чип остаётся на месте, но гаснет: кликнуть его нельзя, и видеть это

@@ -160,7 +160,7 @@ function pullText(got: {
         :disabled="cloudBusy || !linkDraft.trim()"
         @click="onLinkFind"
       >
-        {{ cloudBusy ? 'Подождите…' : 'Найти копию' }}
+        {{ cloudBusy ? 'Ищем копию…' : 'Найти копию' }}
       </button>
     </div>
     <div class="am-settings-actions">

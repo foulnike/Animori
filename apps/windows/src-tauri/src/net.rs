@@ -402,6 +402,8 @@ const ALLOWED_EXTERNAL: &[&str] = &[
     "https://www.youtube.com/*",
     "https://www.dailymotion.com/*",
     "https://open.spotify.com/*",
+    "https://music.yandex.ru/search",
+    "https://vk.com/audio",
     // Публичные страницы источников, на которые ведёт онбординг.
     "https://docs.anilist.co/",
     "https://kodikplayer.com/",
@@ -445,7 +447,7 @@ fn parse_browser_url(raw: &str) -> Result<reqwest::Url, String> {
     Ok(parsed)
 }
 
-/// Готовит адрес и решает, нужен ли системный диалог. Ссылки из белого списка
+/// Готовит адрес и решает, нужно ли подтверждение. Ссылки из белого списка
 /// открываются сразу, прочие веб-адреса требуют разрешения вызывающего на показ диалога.
 pub fn prepare_external_url(
     raw: &str,
@@ -545,6 +547,8 @@ mod tests {
             "https://shikimori.io/animes/5114",
             "https://shikimori.rip/characters/1",
             "https://myanimelist.net/anime/5114",
+            "https://music.yandex.ru/search?text=Again%20%E2%80%94%20YUI",
+            "https://vk.com/audio?q=Again%20%E2%80%94%20YUI",
         ] {
             assert!(!prepare_external_url(url, false).unwrap().1, "{url}");
             assert!(!prepare_external_url(url, true).unwrap().1, "{url}");

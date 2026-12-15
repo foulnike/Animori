@@ -1,14 +1,5 @@
 // Данные карточки аниме: подробности, русская карточка, оценки, франшиза и правки записи. Правда о списке — в памяти коллекции; карточки кешируются, чтобы возврат назад не спрашивал заново.
-import {
-  computed,
-  nextTick,
-  onScopeDispose,
-  ref,
-  useTemplateRef,
-  type ComputedRef,
-  type Ref,
-  type ShallowRef,
-} from 'vue'
+import { computed, onScopeDispose, ref, type ComputedRef, type Ref } from 'vue'
 
 import { fetchMediaCard, type MediaCard } from '@/api/anilist-media'
 import { setupVideoSources } from '@/api/video-sources'
@@ -26,14 +17,16 @@ import {
 import {
   onPlayableChange,
   peekPlayable,
+  peekPlayableMark,
   primePlayable,
   requestPlayable,
   type PlayAsk,
-  type PlayState,
+  type PlayMark,
 } from '@/core/playable'
 import { getTitleRatings, type TitleRatings } from '@/core/ratings'
 import { localCover } from '@/core/posters'
 import { studioLogos } from '@/core/studio-logos'
+import { getPlural } from '@/utils/dom'
 import { Logger } from '@/utils/logger'
 
 import { watchCovers } from '../covers'
@@ -89,7 +82,6 @@ export interface MediaCardView {
   card: Ref<MediaCard | null>
   busy: Ref<boolean>
   trouble: Ref<string>
-  franList: Readonly<ShallowRef<HTMLElement | null>>
   status: ComputedRef<string>
   score10: ComputedRef<number>
   progress: ComputedRef<number>
@@ -105,6 +97,7 @@ export interface MediaCardView {
   /** Обложка героя: свой постер, когда он сохранён, иначе адрес с сервера. */
   heroCover: ComputedRef<string | null>
   donePart: ComputedRef<string>
+  partsText: ComputedRef<string>
   progressText: ComputedRef<string>
   about: ComputedRef<string>
   /** Описание ещё не приехало: вместо текста показывается заглушка. */
@@ -115,15 +108,15 @@ export interface MediaCardView {
   mineFacts: ComputedRef<MineFact[]>
   franchiseRows: ComputedRef<readonly FranchiseWork[]>
   franchiseHidden: ComputedRef<number>
+  franchisePending: Ref<boolean>
   load: () => Promise<void>
   studioLogo: (name: string) => string | null
   franchiseName: (work: FranchiseWork) => string
   franchiseStatus: (work: FranchiseWork) => string | null
   franchiseHint: (work: FranchiseWork) => string
-  franchisePlay: (work: FranchiseWork) => PlayState | null
+  franchisePlay: (work: FranchiseWork) => PlayMark | null
   onPartSeen: (work: FranchiseWork) => void
   openFranchiseWork: (work: FranchiseWork) => void
-  openStudio: (studioId: number) => void
   onPickStatus: (value: string) => void
   onPickScore: (value: number) => void
   onPickProgress: (value: number) => void
@@ -172,6 +165,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
 
   /** Хронология франшизы: null — дерева нет или оно не приехало. */
   const franchise = ref<FranchiseWork[] | null>(null)
+  const franchisePending = ref(false)
 
   /** Счётчик добора русских имён франшизы: заставляет пересчитать строки. */
   const franchiseStamp = ref(0)
@@ -181,9 +175,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
 
   /** Счётчик добора имени из датасета: заставляет пересчитать заголовок. */
   const nameStamp = ref(0)
-
-  /** Полка франшизы: к нынешнему аниме она прокручивается сама. */
-  const franList = useTemplateRef<HTMLElement>('franList')
 
   /** Счётчик правок этого показа: заставляет пересчитать взятое из памяти. */
   const editStamp = ref(0)
@@ -363,7 +354,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     })
   })
 
-  /** Факты пилюлями под названием: только то, что сервер впрямь назвал. */
+  /** Факты под названием: только известные данные каталога. */
   const facts = computed<string[]>(() => {
     const found = card.value
     if (found === null) return []
@@ -372,7 +363,8 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     const kindWord = formatWord(found.format)
     if (kindWord !== null) list.push(kindWord)
     if (found.seasonYear !== null) list.push(String(found.seasonYear))
-    if (partsPlanned.value !== null) list.push(`Серий: ${partsPlanned.value}`)
+    const planned = partsPlanned.value
+    if (planned !== null) list.push(`${planned} ${getPlural(planned, ['серия', 'серии', 'серий'])}`)
 
     // У идущего сезона важно вышедшее: `partsAired` не подменяет ноль объявленным итогом.
     const aired = partsAired(found)
@@ -445,15 +437,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     )
   })
 
-  /** Прокручивает полку франшизы к нынешнему аниме. */
-  function scrollToHere(): void {
-    void nextTick(() => {
-      franList.value
-        ?.querySelector('.am-part__hit--here')
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    })
-  }
-
   /** Снимает показанное: на экране будет другое аниме. */
   function forgetShown(): void {
     card.value = null
@@ -461,6 +444,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     ruState.value = 'wait'
     platformRatings.value = null
     franchise.value = null
+    franchisePending.value = false
   }
 
   /** Кладёт открытую карточку в память захода, вытесняя самую давнюю. */
@@ -581,7 +565,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     if (mine !== run || works === null) return
 
     franchise.value = works
-    scrollToHere()
 
     // Манга из дерева не показывается: ни имён, ни меток ей не нужно.
     const ids = works.flatMap((w) => (w.type !== 'MANGA' && w.mediaId !== null ? [w.mediaId] : []))
@@ -620,6 +603,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
       ruState.value = seen.russian === null ? 'none' : 'ready'
       platformRatings.value = seen.ratings
       franchise.value = seen.franchise
+      franchisePending.value = false
       priming = Promise.resolve()
       busy.value = false
 
@@ -627,7 +611,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
       nameStamp.value += 1
       franchiseStamp.value += 1
       playStamp.value += 1
-      scrollToHere()
       return
     }
 
@@ -648,7 +631,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
       if (mine !== run) return
 
       if (!found) {
-        trouble.value = 'Сервер не отдал это аниме. Попробуйте позже.'
+        trouble.value = 'Сервер не вернул карточку аниме. Запрос можно повторить позже.'
         return
       }
 
@@ -675,9 +658,14 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
         })
 
       // Дерево франшизы — фоном: полка его не ждёт.
-      void beginFranchise(mine, id, found).catch((e) => {
-        Logger('WARN', `Карточка ${id}: франшиза не загрузилась`, e)
-      })
+      franchisePending.value = true
+      void beginFranchise(mine, id, found)
+        .catch((e) => {
+          Logger('WARN', `Карточка ${id}: франшиза не загрузилась`, e)
+        })
+        .finally(() => {
+          if (mine === run) franchisePending.value = false
+        })
     } catch (e) {
       if (mine !== run) return
       trouble.value = describe(e)
@@ -713,10 +701,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
   }
 
   /** Работы студии — внутренним переходом, а не внешней ссылкой. */
-  function openStudio(studioId: number): void {
-    navigate('studio', { id: String(studioId) })
-  }
-
   /** Литография студии по имени; промах — чип без картинки, это штатно. */
   function studioLogo(name: string): string | null {
     return logos.value?.get(name.trim().toLowerCase()) ?? null
@@ -742,9 +726,9 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
   }
 
   /** Есть ли часть у источников; счётчик в зависимостях: память ответов вне реактивности Vue. */
-  function franchisePlay(work: FranchiseWork): PlayState | null {
+  function franchisePlay(work: FranchiseWork): PlayMark | null {
     void playStamp.value
-    return work.mediaId === null ? null : peekPlayable(work.mediaId)
+    return work.mediaId === null ? null : peekPlayableMark(work.mediaId)
   }
 
   /** Переход на карточку части франшизы: нынешняя и несопоставленная не ведут. */
@@ -806,7 +790,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     card,
     busy,
     trouble,
-    franList,
     status,
     score10,
     progress,
@@ -821,6 +804,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     heroStyle,
     heroCover,
     donePart,
+    partsText,
     progressText,
     about,
     aboutWait,
@@ -830,6 +814,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     mineFacts,
     franchiseRows,
     franchiseHidden,
+    franchisePending,
     load,
     studioLogo,
     franchiseName,
@@ -838,7 +823,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     franchisePlay,
     onPartSeen,
     openFranchiseWork,
-    openStudio,
     onPickStatus,
     onPickScore,
     onPickProgress,

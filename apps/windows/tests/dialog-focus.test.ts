@@ -1,6 +1,6 @@
 // Ловушка фока окон: перенос при открытии, inert фона, возврат при закрытии, обход Tab.
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { holdDialog, releaseAllDialogs } from '@/app/dialog-focus'
 
@@ -54,6 +54,28 @@ describe('открытие окна', () => {
 
     release()
     expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  it('привязывает окно к видимой части прокрученной страницы', () => {
+    const scrollY = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(218)
+    const { root } = scene()
+
+    try {
+      const release = holdDialog(root)
+      expect(root.hasAttribute('data-am-dialog-layer')).toBe(true)
+      expect(root.style.getPropertyValue('--am-dialog-top')).toBe('218px')
+
+      scrollY.mockReturnValue(164)
+      window.dispatchEvent(new Event('scroll'))
+      expect(root.style.getPropertyValue('--am-dialog-top')).toBe('164px')
+
+      release()
+      scrollY.mockReturnValue(300)
+      window.dispatchEvent(new Event('scroll'))
+      expect(root.style.getPropertyValue('--am-dialog-top')).toBe('164px')
+    } finally {
+      scrollY.mockRestore()
+    }
   })
 })
 

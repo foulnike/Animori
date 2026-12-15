@@ -2,11 +2,11 @@
 // Живёт в надстройке: у ядра нет ни адресов экранов, ни оболочки.
 
 import { fetchBriefsByMal } from '@/api/anilist-lookup'
-import { Bridge } from '@/bridge'
 import { resolveShikiPerson } from '@/core/person-link'
 import type { RichAim } from '@/core/rich-text'
 import { Logger } from '@/utils/logger'
 
+import { requestExternalLink } from './external-link'
 import { openPerson } from './person-layer'
 import { navigate } from './router'
 
@@ -18,9 +18,7 @@ const known = new Map<number, number | null>()
 
 /** Уводит наружу через оболочку: в WebView2 переход в новом окне молча теряется. */
 export function openDescriptionLink(url: string): void {
-  void Bridge.shell.openExternal(url, { confirm: true }).catch((e) => {
-    Logger('WARN', 'Описание: внешняя ссылка не открылась', e)
-  })
+  void requestExternalLink(url)
 }
 
 /** Номер AniList по номеру MAL. Отказ не запоминается: сеть вернётся. */

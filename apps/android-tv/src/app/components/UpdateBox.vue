@@ -117,9 +117,10 @@ const said = ref('')
 const away = ref(false)
 const downloading = computed(() => updateDownload.value === 'downloading')
 const installNotice = computed(() => {
-  if (away.value) return 'Разрешите установку приложений для AniMori и повторите попытку.'
+  if (away.value)
+    return 'Для повторной установки AniMori требуется разрешение на установку приложений.'
   if (updateDownload.value === 'failed')
-    return 'Не удалось подготовить обновление. Повторите попытку.'
+    return 'Не удалось подготовить обновление. Подготовку можно повторить.'
   return ''
 })
 let stopDownload: (() => void) | undefined
@@ -144,7 +145,7 @@ async function onCheck(): Promise<void> {
     if (updateOffer.value === null) said.value = 'Установлена последняя версия.'
   } catch {
     updateOffer.value = null
-    said.value = 'Не удалось проверить обновления. Повторите позже.'
+    said.value = 'Не удалось проверить обновления. Проверку можно повторить позже.'
   } finally {
     busy.value = false
   }

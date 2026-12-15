@@ -15,6 +15,7 @@ import { initDatasetNames, updateDatasetNamesInBackground } from '@/core/dataset
 import { loadSettings } from '@/core/settings'
 import { installGlobalErrorHandlers } from '@/utils/logger'
 import { needsOnboarding } from '../../../../packages/onboarding/src/first-launch'
+import { dismissBoot, waitForIntro } from '../../../../packages/startup/boot'
 import { initSplash } from './splash'
 
 // Стиль всплывающих подписей: плашка живёт в body, и scoped-правила
@@ -31,12 +32,6 @@ markPlatform()
 // Пульт: на десктопе не нужен — там стрелками крутят страницу.
 if (isWeakPlatform()) startDpad()
 
-/// Снимает заставку из index.html: она стоит отдельным узлом рядом с корнем, а Vue не стирает содержимое корня,
-/// а дописывает своё — знак висел бы под окном. Снимается сразу после монтирования, до него — нельзя.
-function hideBoot(): void {
-  document.getElementById('boot')?.remove()
-}
-
 /// Настройки поднимаются до первой отрисовки: от них зависит отбор 18+ и источник названий; ошибок `loadSettings`
 /// не бросает — без хранилища остаются дефолты. Коллекция идёт после монтирования, датасет — фоном.
 async function start(): Promise<void> {
@@ -52,7 +47,8 @@ async function start(): Promise<void> {
 
   if (isTauri() && (await needsOnboarding())) {
     const { assets, showOnboarding } = await import('./onboarding')
-    await showOnboarding(root as HTMLElement, assets, hideBoot)
+    await waitForIntro()
+    await showOnboarding(root as HTMLElement, assets, dismissBoot)
   }
   await initSplash().catch(() => undefined)
 
@@ -62,8 +58,6 @@ async function start(): Promise<void> {
     .directive('tip', tip)
     .directive('seen', seen)
     .mount(root as HTMLElement)
-
-  hideBoot()
 
   // Ошибка подъёма окно не роняет: список просто останется пустым до первого действия, причина уйдёт в журнал.
   try {

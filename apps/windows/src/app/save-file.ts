@@ -1,6 +1,8 @@
 // Выгрузка списка файлом. Путей два: (1) папка выбрана — пишем прямо в неё (диалог и запись живут в src-tauri/src/export.rs, разрешений на диалог разметке не выдано); (2) папки нет или среда её не умеет — прежняя загрузка окном, работает всегда, но куда ляжет файл, отсюда не видно.
 // Место — app/, а не packages/core/src/core/: здесь Blob, URL и download, то есть DOM. Прежняя шапка ошибалась: новая команда в Rust потребовалась, а разрешение на диалог плагин дёргается только из Rust и права окна не меняет.
 
+import { invoke, isTauri } from '@tauri-apps/api/core'
+
 import { Bridge } from '@/bridge'
 import { settings } from '@/core/settings'
 import { Logger } from '@/utils/logger'
@@ -18,11 +20,10 @@ export interface SaveResult {
 
 /** Отдаёт текст файлом средствами окна: кодировка названа явно, иначе импортёры портят русские буквы;
  * отказ механизма после нажатия отсюда не виден — поэтому выше есть путь с папкой. */
-function saveByWindow(name: string, text: string): void {
+export function downloadBlob(name: string, blob: Blob): void {
   let href = ''
 
   try {
-    const blob = new Blob([text], { type: 'application/xml;charset=utf-8' })
     href = URL.createObjectURL(blob)
 
     const link = document.createElement('a')
@@ -48,6 +49,25 @@ function saveByWindow(name: string, text: string): void {
   }
 }
 
+export async function saveReportFile(name: string, blob: Blob, tierList = false): Promise<boolean> {
+  if (!isTauri()) {
+    downloadBlob(name, blob)
+    return true
+  }
+  if (blob.size > 64 * 1024 * 1024) throw new Error('Файл экспорта превышает 64 МБ')
+
+  const bytes = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const data = String(reader.result)
+      resolve(data.slice(data.indexOf(',') + 1))
+    }
+    reader.onerror = () => reject(new Error('Не удалось прочитать файл экспорта'))
+    reader.readAsDataURL(blob)
+  })
+  return invoke<boolean>('animori_stats_export_save', { name, bytes, tierList })
+}
+
 /** Сохраняет выгрузку XML и говорит, куда легла; папка читается в момент вызова — копия устарела бы.
  * Отклоняется с внятным текстом: молчание после нажатия и было дефектом, из-за которого файл искали по диску. */
 export async function saveXmlFile(name: string, text: string): Promise<SaveResult> {
@@ -59,6 +79,6 @@ export async function saveXmlFile(name: string, text: string): Promise<SaveResul
     return { path, toFolder: true }
   }
 
-  saveByWindow(name, text)
+  downloadBlob(name, new Blob([text], { type: 'application/xml;charset=utf-8' }))
   return { path: '', toFolder: false }
 }

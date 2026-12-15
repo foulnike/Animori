@@ -63,7 +63,7 @@ describe('тост сети: в нём есть код, причина и сов
   it('незнакомый код не ломает тост, а даёт общий совет', () => {
     const toast = toastFor(record('serverError', 'HTTP 418'))
 
-    expect(toast?.advice).toBe('попробуйте позже')
+    expect(toast?.advice).toBe('запрос можно повторить позже')
   })
 
   it('у здорового источника тоста нет', () => {

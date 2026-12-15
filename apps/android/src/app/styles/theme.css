@@ -238,7 +238,7 @@ html {
 }
 
 @media (any-pointer: coarse) {
-  button:active:not(:disabled, [aria-disabled='true']):not(
+  button:active:not(:disabled, [aria-disabled='true'], [data-tap-feedback='off']):not(
       :has(
         > :is(
           .am-tile__art,
@@ -254,7 +254,7 @@ html {
     box-shadow: inset 0 0 0 2px rgb(var(--am-accent-rgb) / 0.7);
   }
 
-  button:active:not(:disabled, [aria-disabled='true'])
+  button:active:not(:disabled, [aria-disabled='true'], [data-tap-feedback='off'])
     > :is(
       .am-tile__art,
       .am-face__frame,

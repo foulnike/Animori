@@ -234,7 +234,7 @@ function catalogStock(kind: PackKind): Stock {
   }
 }
 
-/** Запас подбора «под ваш вкус». Без оценок 8+ добирать нечего. */
+/** Запас для полки «Рекомендации». Без оценок 8+ добирать нечего. */
 function tasteStock(): Stock {
   return {
     raw: [],

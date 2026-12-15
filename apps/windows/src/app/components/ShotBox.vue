@@ -10,6 +10,7 @@ import type { MediaClip, MediaShot, MediaTrailer } from '@/core/types'
 import { Logger } from '@/utils/logger'
 
 import { holdDialog } from '../dialog-focus'
+import TileMark from './TileMark.vue'
 
 const props = defineProps<{
   mediaId: number
@@ -29,8 +30,10 @@ const busy = ref(false)
 /** Кадры не загрузились: источник ответил, а картинки не приехали. */
 const broken = ref(false)
 
-/** Номер кадра в просмотре; −1 — просмотр закрыт. */
+/** Запрошенный номер кадра; −1 — просмотр закрыт. */
 const look = ref(-1)
+const frame = ref<{ index: number; url: string } | null>(null)
+let frameRequest = 0
 
 /** Открыто ли окно трейлера. */
 const reel = ref(false)
@@ -113,25 +116,38 @@ const cells = computed<MediaShot[]>(() =>
 /** Показывать ли плитку: без кадров и без трейлера показывать нечего. */
 const empty = computed<boolean>(() => shots.value.length === 0 && reelTrailer.value === null)
 
-/** Открытый кадр или null. */
-const nowShot = computed<MediaShot | null>(() => shots.value[look.value] ?? null)
-
 /** Подпись счётчика кадров: «12 из 55». */
 const lookText = computed<string>(() =>
-  shots.value.length === 0 ? '' : `${look.value + 1} из ${shots.value.length}`,
+  frame.value ? `${frame.value.index + 1} из ${shots.value.length}` : '',
 )
 
 /** Открывает просмотр на кадре; номер зажимается по списку — шаг за край вернул бы пустоту. */
 function openLook(at: number): void {
-  if (shots.value.length === 0) return
-  look.value = Math.min(Math.max(at, 0), shots.value.length - 1)
+  const index = Math.min(Math.max(at, 0), shots.value.length - 1)
+  const shot = shots.value[index]
+  if (!shot) return
+  frameRequest++
+  look.value = index
+  frame.value = { index, url: shot.original }
 }
 
-/** Шаг по кадрам с заворотом: с последнего — на первый. */
-function stepLook(by: number): void {
+/** Текущий кадр виден, пока следующий декодируется. */
+async function stepLook(by: number): Promise<void> {
   const count = shots.value.length
-  if (count === 0) return
-  look.value = (look.value + by + count) % count
+  if (count < 2) return
+  const index = (look.value + by + count) % count
+  const shot = shots.value[index]!
+  const request = ++frameRequest
+  look.value = index
+  if (frame.value?.index === index) return
+
+  const image = new Image()
+  image.src = shot.original
+  const url = await image.decode().then(
+    () => shot.original,
+    () => shot.preview,
+  )
+  if (request === frameRequest && look.value === index) frame.value = { index, url }
 }
 
 /** Открывает трейлер: окном, если площадка встраивается, иначе наружу;
@@ -203,6 +219,7 @@ async function load(): Promise<void> {
   clips.value = []
   ready.value = new Set()
   look.value = -1
+  frame.value = null
   reel.value = false
   gal.value = false
   broken.value = false
@@ -233,6 +250,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
+  frameRequest++
   track(false, null, galHold)
   track(false, null, lookHold)
   track(false, null, reelHold)
@@ -246,7 +264,7 @@ watch(() => [props.mediaId, props.malId], load)
 // Flush post: корень окна появляется в DOM раньше, чем watch срабатывает.
 watch(gal, (open) => track(open, galRoot.value, galHold), { flush: 'post' })
 watch(
-  () => look.value >= 0 && nowShot.value !== null,
+  () => look.value >= 0 && frame.value !== null,
   (open) => track(open, lookRoot.value, lookHold),
   { flush: 'post' },
 )
@@ -342,25 +360,29 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
 
   <!-- ГАЛЕРЕЯ. Все кадры сеткой в отдельном окне; кадры уменьшенные и грузятся лениво. -->
   <Teleport to="body">
-    <Transition name="am-sheet">
-      <div v-if="gal" ref="galRoot" class="am-sheet am-shots__gal">
-        <button class="am-sheet__veil" type="button" aria-label="Закрыть" @click="gal = false" />
-
+    <Transition name="am-card-window">
+      <div v-if="gal" ref="galRoot" class="am-card-window am-shots__gal" @click.self="gal = false">
         <div
-          class="am-sheet__box"
+          class="am-card-window__panel"
           role="dialog"
           aria-modal="true"
           aria-label="Кадры тайтла"
           tabindex="-1"
         >
-          <header class="am-sheet__top">
-            <h3 class="am-h3">Кадры</h3>
-            <span class="am-shots__count">{{ shots.length }}</span>
-            <span class="am-bar__gap" />
-            <button class="am-btn am-btn--ghost" type="button" @click="gal = false">Закрыть</button>
+          <header class="am-card-window__bar">
+            <h3 class="am-card-window__title">Кадры</h3>
+            <span class="am-card-window__count">{{ shots.length }}</span>
+            <button
+              class="am-card-window__icon am-card-window__close"
+              type="button"
+              aria-label="Закрыть"
+              @click="gal = false"
+            >
+              <TileMark name="close" />
+            </button>
           </header>
 
-          <div class="am-sheet__body">
+          <div class="am-card-window__body">
             <div class="am-shots__wall">
               <button
                 v-for="(shot, at) in shots"
@@ -368,6 +390,7 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
                 class="am-shots__cell"
                 :class="{ 'am-skeleton': pending(shot.preview) }"
                 type="button"
+                :aria-label="`Открыть кадр ${at + 1}`"
                 @click="openLook(at)"
               >
                 <img
@@ -390,43 +413,44 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
   <!-- ПРОСМОТР КАДРА. Один кадр во весь экран, шаг по стрелкам и счёт.
        Полный кадр грузится только здесь — в сетке стоят уменьшенные. -->
   <Teleport to="body">
-    <div v-if="look >= 0 && nowShot" ref="lookRoot" class="am-look">
+    <div v-if="look >= 0 && frame" ref="lookRoot" class="am-look">
       <button class="am-look__veil" type="button" aria-label="Закрыть" @click="look = -1" />
 
       <div class="am-look__box" role="dialog" aria-modal="true" aria-label="Кадр">
-        <img class="am-look__art" :src="nowShot.original" alt="" decoding="async" />
-
         <div class="am-look__row">
+          <span class="am-look__num">{{ lookText }}</span>
+          <button
+            class="am-look__step am-look__close"
+            type="button"
+            aria-label="Закрыть"
+            @click="look = -1"
+          >
+            <TileMark name="close" />
+          </button>
+        </div>
+        <div class="am-look__stage">
+          <Transition name="am-look-frame">
+            <img :key="frame.index" class="am-look__art" :src="frame.url" alt="" />
+          </Transition>
           <button
             v-tip="'Предыдущий кадр'"
-            class="am-look__step"
+            class="am-look__step am-look__step--previous"
             type="button"
             aria-label="Предыдущий кадр"
+            :disabled="shots.length < 2"
             @click="stepLook(-1)"
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M11.9 3.5 6.2 8l5.7 4.5z" />
-              <rect x="4" y="3.9" width="1.3" height="8.2" rx="0.65" />
-            </svg>
+            <TileMark name="chevron" />
           </button>
-
-          <span class="am-look__num">{{ lookText }}</span>
-
           <button
             v-tip="'Следующий кадр'"
-            class="am-look__step"
+            class="am-look__step am-look__step--next"
             type="button"
             aria-label="Следующий кадр"
+            :disabled="shots.length < 2"
             @click="stepLook(1)"
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M4.1 3.5 9.8 8l-5.7 4.5z" />
-              <rect x="10.7" y="3.9" width="1.3" height="8.2" rx="0.65" />
-            </svg>
-          </button>
-
-          <button class="am-btn am-btn--ghost am-look__close" type="button" @click="look = -1">
-            Закрыть
+            <TileMark name="chevron" />
           </button>
         </div>
       </div>
@@ -455,13 +479,15 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
           <span class="am-bar__gap" />
           <button
             v-tip="'Открыть ролик в браузере'"
-            class="am-btn am-btn--ghost"
+            class="am-btn am-btn--ghost am-reel__link"
             type="button"
             @click="openOut(reelTrailer.url)"
           >
             В браузере
           </button>
-          <button class="am-btn am-btn--ghost" type="button" @click="reel = false">Закрыть</button>
+          <button class="am-look__step" type="button" aria-label="Закрыть" @click="reel = false">
+            <TileMark name="close" />
+          </button>
         </div>
       </div>
     </div>
@@ -643,97 +669,18 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
   font-variant-numeric: tabular-nums;
 }
 
-/* ГАЛЕРЕЯ. Тот же приём, что у прочих окон (.am-sheet): классы общие, правила свои.
-   Ширина 1080: клетка 16:9 в четыре столбца — видно, что на кадре, а не только что он есть. */
-.am-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(12px, 3vw, 32px);
+.am-shots__gal {
+  --am-window-width: 1080px;
 }
 
-/* Занавес — кнопка: клик мимо коробки закрывает, и это доступно с клавиатуры. */
-.am-sheet__veil {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  cursor: default;
-  background: var(--am-veil);
-  border: 0;
-  backdrop-filter: blur(6px);
-  animation: am-shots-veil var(--am-mid) var(--am-ease) both;
-}
-
-.am-sheet__box {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(1080px, 100%);
-  max-height: min(86vh, 900px);
-  overflow: hidden;
-  background: var(--am-panel);
-  border: 1px solid var(--am-line);
-  border-radius: var(--am-r-drop);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
-  animation: am-shots-in var(--am-mid) var(--am-ease-soft) both;
-}
-
-@keyframes am-shots-veil {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes am-shots-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Шапка держится на месте: кадров полсотни, и уехавший заголовок с кнопкой
-   закрытия заставлял бы искать их прокруткой. */
-.am-sheet__top {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 10px;
-  align-items: center;
-  padding: 14px clamp(14px, 1.8vw, 22px);
-  border-bottom: 1px solid var(--am-line-soft);
-}
-
-/* Заголовок в ряду не несёт своего нижнего отступа: он там для отбивки
-   от содержимого, а в ряду с выравниванием по центру сдвигал бы счётчик. */
-.am-sheet__top .am-h3 {
-  margin: 0;
-}
-
-.am-sheet__body {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 14px clamp(14px, 1.8vw, 22px) 16px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-}
-
-/* Стена кадров: четыре в ряд. Пропорция задана клетке, как и в плитке, —
-   кадры приходят разной ширины, и по картинке ряды вышли бы разной высоты. */
 .am-shots__wall {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 206px), 1fr));
+  gap: 10px;
+}
+
+.am-shots__wall .am-shots__cell {
+  border-radius: var(--am-window-radius);
 }
 
 /* ПРОСМОТР. Занавес глуше, чем у окон: под кадром не должно читаться
@@ -763,20 +710,39 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
-  max-width: min(1400px, 100%);
+  width: min(1400px, 100%, calc((100dvh - clamp(85px, 12vh, 118px)) * 16 / 9));
   max-height: 100%;
+}
+
+.am-look__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
 }
 
 /* Полный кадр вписан, а не обрезан: смотреть пришли на кадр целиком. */
 .am-look__art {
-  display: block;
-  max-width: 100%;
-  max-height: calc(100vh - 130px);
-  object-fit: contain;
-  border-radius: var(--am-r-m);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: scale-down;
+  border-radius: 6px;
   box-shadow: var(--am-sh-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .am-look-frame-enter-active,
+  .am-look-frame-leave-active {
+    transition: opacity 240ms var(--am-ease);
+  }
+
+  .am-look-frame-enter-from,
+  .am-look-frame-leave-to {
+    opacity: 0;
+  }
 }
 
 .am-look__row,
@@ -790,27 +756,46 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
 
 .am-look__step {
   display: grid;
+  flex: none;
   place-items: center;
   width: 34px;
   height: 34px;
   padding: 0;
   color: #eef3fb;
   cursor: pointer;
-  background: rgb(255 255 255 / 0.1);
-  border: 0;
-  border-radius: var(--am-r-cap);
+  background: rgb(6 9 15 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 6px;
   transition: background-color var(--am-fast) var(--am-ease);
 }
 
-.am-look__step:hover,
-.am-look__step:focus-visible {
-  background: rgb(255 255 255 / 0.2);
+.am-look__step:not(:disabled):is(:hover, :focus-visible) {
+  background: rgb(42 57 77 / 0.94);
 }
 
-.am-look__step svg {
-  width: 16px;
-  height: 16px;
-  fill: currentcolor;
+.am-look__step :deep(.am-tile-mark) {
+  color: inherit;
+}
+
+.am-look__step:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.am-look__step--previous,
+.am-look__step--next {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 8px;
+  translate: 0 -50%;
+}
+
+.am-look__step--previous :deep(.am-tile-mark) {
+  rotate: 180deg;
+}
+
+.am-look__step--next {
+  inset-inline: auto 8px;
 }
 
 .am-look__num {
@@ -838,7 +823,7 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
   aspect-ratio: 16 / 9;
   background: #000;
   border: 0;
-  border-radius: var(--am-r-l);
+  border-radius: 6px;
   box-shadow: var(--am-sh-2);
 }
 
@@ -850,12 +835,8 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
   white-space: nowrap;
 }
 
-/* Окно галереи в уменьшенном движении появляется без сдвига: появление
-   не должно быть движением. */
-@media (prefers-reduced-motion: reduce) {
-  .am-sheet,
-  .am-sheet__box {
-    animation: none;
-  }
+.am-reel__link {
+  color: #eef3fb;
+  border-radius: 6px;
 }
 </style>

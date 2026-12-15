@@ -1,6 +1,6 @@
 // Строки списка вынесены из показа: сборка, порядок и доборы обложек с названиями. Метки доступности: склад — целиком
 // (даром), сеть — только по показанным плиткам (v-seen из app/see-tile.ts): закладка на полторы сотни не должна стоить столько же вопросов.
-import { onScopeDispose, ref, type Ref } from 'vue'
+import { onScopeDispose, type Ref } from 'vue'
 
 import { setupVideoSources } from '@/api/video-sources'
 import {
@@ -15,10 +15,11 @@ import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import {
   onPlayableChange,
   peekPlayable,
+  peekPlayableMark,
   primePlayable,
   requestPlayable,
   type PlayAsk,
-  type PlayState,
+  type PlayMark,
 } from '@/core/playable'
 import type { SnapshotEntry } from '@/core/snapshot'
 import { Logger } from '@/utils/logger'
@@ -40,13 +41,14 @@ export interface Row {
   title: string
   facts: string
   mark: string | null
+  listStatus: string | null
   repeat: number
   note: string | null
   ongoing: boolean
   /** Ни одной части ещё не вышло: на постере вместо сезона стоит анонс. */
   soon: boolean
   /** Есть ли аниме у источников видео. null — ещё не спрашивали. */
-  play: PlayState | null
+  play: PlayMark | null
   /** Чем спрашивать источники про это аниме: добор видит только строки, а номер MAL и латиница — в снимке. */
   ask: PlayAsk
   own: string | null
@@ -58,11 +60,8 @@ export interface Row {
   regulated: boolean
 }
 
-/** Доборы, отданные экрану: флажки для подвала, пуски и отметка о показе. */
+/** Доборы, отданные экрану. */
 export interface RowWarm {
-  looksBusy: Ref<boolean>
-  titlesBusy: Ref<boolean>
-  playBusy: Ref<boolean>
   fillLooks: () => Promise<void>
   fillTitles: () => Promise<void>
   loadMarks: () => Promise<void>
@@ -165,13 +164,14 @@ export function toRow(entry: SnapshotEntry): Row {
     mediaId: entry.mediaId,
     title: titleOf(entry),
     facts: factsText(look),
-    mark: entry.score10 > 0 ? `★ ${entry.score10.toFixed(1)}` : null,
+    mark: entry.score10 > 0 ? entry.score10.toFixed(1) : null,
+    listStatus: entry.status,
     repeat: entry.repeat,
     note: entry.notes,
     ongoing: (look?.airingEpisode ?? null) !== null,
     soon: notOutYet(look),
     // Спрашивается только память: сеть здесь задержала бы отрисовку списка целиком.
-    play: peekPlayable(entry.mediaId),
+    play: peekPlayableMark(entry.mediaId),
     ask: playAskOf(entry, look),
     own: ownText(entry, parts),
     done: donePart(entry, parts),
@@ -184,16 +184,9 @@ export function toRow(entry: SnapshotEntry): Row {
 
 /** Доборы для показанных строк: обложек в снимке нет, имена — на складе; номера гасят устаревшие ответы. */
 export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
-  const looksBusy = ref(false)
-  const titlesBusy = ref(false)
-  const playBusy = ref(false)
-
   let lookRun = 0
   let titleRun = 0
   let playRun = 0
-
-  /** Номера, о которых вопрос уже задан: по ним горит флажок в подвале. */
-  const askedRows = new Set<number>()
 
   /** Плитки, попавшие в окно и ещё без метки: о них уйдёт ближайший заказ. */
   const seenRows = new Set<number>()
@@ -203,22 +196,9 @@ export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
   /** Подъём меток со склада: заказ в сеть ждёт его — спрашивать чужое о том, что уже на диске, незачем. */
   let priming: Promise<void> = Promise.resolve()
 
-  /** Гасит флажок подвала, когда на свои вопросы пришли ответы: счёт по своим, а не по очереди ядра. */
-  function keepFlag(): void {
-    for (const id of askedRows) {
-      if (peekPlayable(id) !== null) askedRows.delete(id)
-    }
-
-    playBusy.value = askedRows.size > 0
-  }
-
   // Метки приходят по одной и долго: подписка рисует каждый ответ, и метки
   // проступают на глазах, а не рывком в конце.
-  const unwatch = onPlayableChange(() => {
-    keepFlag()
-    redraw()
-  })
-  onScopeDispose(unwatch)
+  onScopeDispose(onPlayableChange(redraw))
 
   // Отложенный заказ пережил бы экран и будил очередь ради списка, которого больше нет.
   onScopeDispose(() => {
@@ -231,8 +211,6 @@ export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
     if (seenTimer !== null) clearTimeout(seenTimer)
     seenTimer = null
     seenRows.clear()
-    askedRows.clear()
-    playBusy.value = false
   }
 
   /** Добирает обложки для показанных плиток: сотня строк — два запроса, возврат в ту же закладку — даром. */
@@ -244,8 +222,6 @@ export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
 
     if (wanted.length === 0) return
 
-    looksBusy.value = true
-
     try {
       await warmLooks(wanted)
       if (mine !== lookRun) return
@@ -254,8 +230,6 @@ export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
     } catch (e) {
       // Без обложек список живой: на плитке останется первая буква названия.
       Logger('WARN', 'Списки: обложки добрать не вышло', e)
-    } finally {
-      if (mine === lookRun) looksBusy.value = false
     }
   }
 
@@ -267,8 +241,6 @@ export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
       .map((row) => row.mediaId)
 
     if (wanted.length === 0) return
-
-    titlesBusy.value = true
 
     try {
       for (let from = 0; from < wanted.length; from += TITLE_CHUNK) {
@@ -283,8 +255,6 @@ export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
       }
     } catch (e) {
       Logger('WARN', 'Списки: названия добрать не вышло', e)
-    } finally {
-      if (mine === titleRun) titlesBusy.value = false
     }
   }
 
@@ -327,7 +297,6 @@ export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
       if (peekPlayable(row.mediaId) !== null) continue
 
       wanted.push(row.ask)
-      askedRows.add(row.mediaId)
     }
 
     seenRows.clear()
@@ -337,7 +306,6 @@ export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
     // Реестр источников собирает экран: ядро своих поставщиков не зовёт.
     setupVideoSources()
 
-    playBusy.value = true
     requestPlayable(wanted)
   }
 
@@ -354,5 +322,5 @@ export function useRowWarm(rows: Ref<Row[]>, redraw: () => void): RowWarm {
     }, SEEN_PAUSE_MS)
   }
 
-  return { looksBusy, titlesBusy, playBusy, fillLooks, fillTitles, loadMarks, onRowSeen }
+  return { fillLooks, fillTitles, loadMarks, onRowSeen }
 }

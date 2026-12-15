@@ -9,7 +9,7 @@ import {
   LIFE_SEARCH,
 } from '../core/cache-life'
 import { datasetMalId, initDatasetNames } from '../core/dataset-names'
-import { dbGet, dbSet } from '../core/db'
+import { dbGet, dbGetMany, dbSet } from '../core/db'
 import type { MalCacheRecord, MediaCacheRecord, MediaTrailer, MediaType } from '../core/types'
 import { Logger } from '../utils/logger'
 import { anilistQuery } from './anilist'
@@ -172,11 +172,11 @@ const SEARCH_QUERY = `query ($word: String!, $page: Int!, $perPage: Int!) {
 
 // Работы студии для её экрана. Запись хозяина не просится по той же причине, что и в поиске: свои метки
 // плитка ставит по памяти.
-const STUDIO_QUERY = `query ($id: Int!, $page: Int!, $perPage: Int!) {
+const STUDIO_QUERY = `query ($id: Int!, $page: Int!, $perPage: Int!, $sort: [MediaSort], $main: Boolean) {
   Studio(id: $id) {
     id
     name
-    media(page: $page, perPage: $perPage, sort: POPULARITY_DESC) {
+    media(page: $page, perPage: $perPage, sort: $sort, isMain: $main) {
       pageInfo {
         hasNextPage
         total
@@ -338,6 +338,26 @@ export interface StudioRef {
   name: string
   /** Основная студия производства по классификации сервера. */
   main: boolean
+}
+
+export async function fetchFeaturedStudios(): Promise<StudioRef[]> {
+  return once('featured-animation-studios', async () => {
+    const reply = await anilistQuery<{
+      Page?: { studios?: Array<{ id: number; name: string; isAnimationStudio: boolean }> }
+    }>(
+      `{
+      Page(page: 1, perPage: 24) {
+        studios(sort: [FAVOURITES_DESC]) { id name isAnimationStudio }
+      }
+    }`,
+      {},
+    )
+    const studios = reply.data?.Page?.studios
+    if (!Array.isArray(studios)) throw new Error('AniList не вернул студии.')
+    return studios
+      .filter((studio) => studio?.isAnimationStudio && studio.name)
+      .map((studio) => ({ studioId: studio.id, name: studio.name, main: true }))
+  })
 }
 
 /** Подробности тайтла для карточки: в снимке их нет — снимок держит состояние списка, описания и
@@ -600,6 +620,20 @@ async function readCard(mediaId: number): Promise<MediaCard | null> {
     Logger('WARN', `Карточка ${mediaId}: склад не прочитался`, e)
     return null
   }
+}
+
+/** Поднимает уже сохранённые карточки для сводных экранов одним чтением. */
+export async function readCachedMediaCards(
+  ids: readonly number[],
+): Promise<Map<number, MediaCard>> {
+  const keys = ids.map(cardKey)
+  const cached = await dbGetMany<MediaCacheRecord<MediaCard>>('mediaCache', keys)
+  const cards = new Map<number, MediaCard>()
+  for (const key of keys) {
+    const record = cached?.get(key)
+    if (record && cardUsable(key, record)) cards.set(record.data.mediaId, record.data)
+  }
+  return cards
 }
 
 /** Кладёт карточку на склад. Промах записи показу не мешает. */
@@ -883,9 +917,10 @@ export async function fetchStudioWorks(
   studioId: number,
   page = 1,
   previous: ReadonlyArray<MediaBrief> = [],
+  sort: 'POPULARITY_DESC' | 'SCORE_DESC' = 'POPULARITY_DESC',
 ): Promise<StudioPage | null> {
-  return once(`studio-${studioId}|${page}|${previous.length}`, () =>
-    loadStudioWorks(studioId, page, previous),
+  return once(`studio-${studioId}|${page}|${previous.length}|${sort}`, () =>
+    loadStudioWorks(studioId, page, previous, sort),
   )
 }
 
@@ -894,11 +929,14 @@ async function loadStudioWorks(
   studioId: number,
   page: number,
   previous: ReadonlyArray<MediaBrief>,
+  sort: 'POPULARITY_DESC' | 'SCORE_DESC',
 ): Promise<StudioPage | null> {
   const reply = await anilistQuery<StudioReply>(STUDIO_QUERY, {
     id: studioId,
     page,
-    perPage: STUDIO_PAGE_SIZE,
+    perPage: sort === 'SCORE_DESC' ? 25 : STUDIO_PAGE_SIZE,
+    sort: [sort],
+    ...(sort === 'SCORE_DESC' ? { main: true } : {}),
   })
 
   const studio = reply.data?.Studio

@@ -1,0 +1,74 @@
+.report-head {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(14px, 2.8vw, 29px);
+  border: 1px solid #b7b2f539;
+  background: #0c0f1b;
+  color: #edf2ff;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+
+.report-head::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #090c168c, transparent 80%);
+}
+
+.report-ink {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.report-head-meta,
+.report-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.report-head-meta {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.report-brand {
+  color: #e2dcff;
+  font-weight: 650;
+}
+
+.report-brand img {
+  display: block;
+  width: 32px;
+  height: auto;
+}
+
+.report-head h1 {
+  margin: clamp(8px, 1.5vw, 16px) 0 0;
+  overflow-wrap: anywhere;
+  font:
+    700 clamp(24px, 4.65vw, 48px) / 1.1 Georgia,
+    serif;
+}
+
+.report-head p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-head-meta > p:not(.report-brand),
+.report-head .report-nickname {
+  color: #a7b5cf;
+}
+
+.report-head p.report-nickname {
+  margin-top: 8px;
+}

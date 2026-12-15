@@ -26,6 +26,7 @@ export interface VideoEpisode {
   number: number
   title?: string
   durationSec?: number
+  preview?: string
   /** Заставка и титры, если источник их знает. Кнопку пропуска рисует экран. */
   opening?: VideoSkip
   ending?: VideoSkip

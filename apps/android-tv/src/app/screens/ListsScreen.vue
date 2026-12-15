@@ -482,7 +482,7 @@ onBeforeUnmount(() => {
     <div v-else-if="total === 0 && hidden === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
       <span>Записей пока нет.</span>
-      <span>Добавьте аниме из поиска или импортируйте список.</span>
+      <span>Аниме можно добавить из каталога или импортировать список.</span>
     </div>
 
     <div v-else-if="total === 0" class="am-empty">
@@ -515,7 +515,7 @@ onBeforeUnmount(() => {
       </template>
       <template v-else>
         <span>В своём списке ничего не нашлось.</span>
-        <span>Попробуйте поискать в каталоге.</span>
+        <span>Продолжить поиск можно в каталоге.</span>
       </template>
     </div>
 

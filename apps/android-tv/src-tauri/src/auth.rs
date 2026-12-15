@@ -335,7 +335,7 @@ const RELAY_SCRIPT: &str = concat!(
     "<script>(function(){",
     "var t=document.getElementById('text');",
     "var h=location.hash.slice(1);",
-    "if(!h){t.textContent='В адресе возврата нет пропуска. Закрой окно и попробуй ещё раз.';return;}",
+    "if(!h){t.textContent='В адресе возврата нет пропуска. Для повторного входа нужно закрыть это окно.';return;}",
     "location.replace('/token?'+h);",
     "})();</script>"
 );
@@ -437,7 +437,7 @@ fn serve(app: &AppHandle, stream: TcpStream) -> bool {
         page(
             stream,
             "Не вышло",
-            "Вход не распознан. Попробуй ещё раз.",
+            "Вход не распознан. Попытку можно повторить.",
             "",
         );
         return false;
@@ -463,7 +463,7 @@ fn serve(app: &AppHandle, stream: TcpStream) -> bool {
             page(
                 stream,
                 "Не вышло",
-                "Пропуск не принят. Попробуй ещё раз.",
+                "Пропуск не принят. Вход можно повторить.",
                 "",
             );
             false

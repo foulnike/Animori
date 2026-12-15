@@ -149,7 +149,7 @@
 
 .am-intro--television .am-intro__footer {
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'position actions';
+  grid-template-areas: 'progress actions';
   gap: 7px clamp(12px, 3vw, 26px);
   align-items: center;
   padding: 10px clamp(18px, 3vw, 42px);
@@ -160,23 +160,8 @@
   grid-row: 2;
 }
 
-.am-intro--television .am-intro__position {
-  display: grid;
-  grid-area: position;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 7px;
-  font-size: clamp(13px, 2.6vh, 18px);
-}
-
-.am-intro--television .am-intro__steps {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: clamp(3px, 0.65vw, 8px);
-}
-
-.am-intro--television .am-intro__steps i {
-  width: 100%;
+.am-intro--television .am-intro__progress {
+  grid-area: progress;
   height: 5px;
 }
 

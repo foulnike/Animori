@@ -112,7 +112,7 @@ async function openLink(url: string): Promise<void> {
     await Bridge.shell.openExternal(url)
   } catch (error) {
     Logger('WARN', 'Онбординг: ссылка не открылась', error)
-    linkError.value = 'Не удалось открыть ссылку. Попробуйте ещё раз.'
+    linkError.value = 'Не удалось открыть ссылку. Её можно открыть повторно.'
   }
 }
 
@@ -129,7 +129,7 @@ async function next(): Promise<void> {
     emit('complete')
   } catch (error) {
     Logger('ERROR', 'Онбординг: не удалось сохранить согласие', error)
-    saveError.value = 'Не удалось сохранить согласие. Попробуйте ещё раз.'
+    saveError.value = 'Не удалось сохранить согласие. Сохранение можно повторить.'
   } finally {
     saving.value = false
   }
@@ -216,12 +216,12 @@ async function next(): Promise<void> {
                   <p>
                     AniMori — некоммерческий проект, который я развиваю в свободное время. Иногда за
                     маленьким улучшением стоит целый вечер работы. И когда кто-то ставит звёздочку
-                    или рассказывает о приложении другу, я понимаю, что этот вечер был не зря. Ваша
-                    поддержка помогает AniMori жить и развиваться.
+                    или рассказывает о приложении другу, я понимаю, что этот вечер был не зря.
+                    Поддержка помогает AniMori жить и развиваться.
                   </p>
                   <figure v-if="television" class="am-intro__qr-repository">
                     <img :src="television.repositoryCode" alt="" />
-                    <figcaption>Поставьте звёздочку на GitHub</figcaption>
+                    <figcaption>Поставить звёздочку на GitHub</figcaption>
                   </figure>
                   <a
                     v-else
@@ -229,7 +229,7 @@ async function next(): Promise<void> {
                     :href="REPOSITORY"
                     @click.prevent="openLink(REPOSITORY)"
                   >
-                    Поставьте звёздочку на GitHub <span aria-hidden="true">↗</span>
+                    Поставить звёздочку на GitHub <span aria-hidden="true">↗</span>
                   </a>
                 </div>
                 <figure class="am-intro__joke">
@@ -260,29 +260,8 @@ async function next(): Promise<void> {
 
       <footer class="am-intro__footer">
         <p v-if="saveError" class="am-intro__error" role="alert">{{ saveError }}</p>
-        <div class="am-intro__position">
-          <span>Шаг {{ step + 1 }} из {{ SLIDES.length }}</span>
-          <span
-            class="am-intro__steps"
-            :aria-hidden="television ? undefined : 'true'"
-            :role="television ? 'progressbar' : undefined"
-            :aria-label="television ? 'Прохождение знакомства' : undefined"
-            :aria-valuemin="television ? 0 : undefined"
-            :aria-valuenow="television ? step + 1 : undefined"
-            :aria-valuemax="television ? SLIDES.length : undefined"
-          >
-            <i
-              v-for="(item, index) in SLIDES"
-              :key="item.title"
-              :class="{
-                'am-intro__step--done': index < step,
-                'am-intro__step--here': index === step,
-              }"
-            />
-          </span>
-        </div>
         <progress
-          v-if="!television"
+          class="am-intro__progress"
           :value="step + 1"
           :max="SLIDES.length"
           aria-label="Прохождение знакомства"

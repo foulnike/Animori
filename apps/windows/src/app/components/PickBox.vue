@@ -1,41 +1,46 @@
 <script setup lang="ts">
 // Свой выпадающий список на место <select>: список у нативного выбора рисует оболочка
 // окна, а не наши стили, и на тёмных темах он выпадал белым и нечитаемым.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-
-import EmptyMark from './EmptyMark.vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 /** Строка выбора: ключ уходит наружу, подпись видна человеку. */
 export interface PickItem {
   key: string
   title: string
+  detail?: string
 }
+
+const DROP_LIMIT = 320
+const EDGE_GAP = 15
 
 const props = withDefaults(
   defineProps<{
     modelValue: string
     items: ReadonlyArray<PickItem>
-    /** Значок слева от текущего значения. */
-    mark?: string | null
-    /** Значок утилиты (EmptyMark) вместо текстового mark. */
-    icon?: 'sort' | null
     /** Подпись для читалок экрана. */
     label?: string | null
+    caption?: string
     /** Ширина во всю доступную полосу: для рядов настроек. */
     wide?: boolean
+    fitViewport?: boolean
   }>(),
-  { mark: null, icon: null, label: null, wide: false },
+  { label: null, caption: '', wide: false },
 )
 
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
 
 const open = ref(false)
+const opensUp = ref(false)
+const maxHeight = ref(DROP_LIMIT)
+const listId = useId()
 
 /** Подсвеченная строка при ходьбе стрелками. */
 const hot = ref(0)
 
 /** Корень компонента: по нему отличается клик внутри от клика снаружи. */
 const root = ref<HTMLElement | null>(null)
+const trigger = ref<HTMLButtonElement | null>(null)
+const list = ref<HTMLElement | null>(null)
 
 const nowTitle = computed<string>(
   () => props.items.find((item) => item.key === props.modelValue)?.title ?? '',
@@ -45,11 +50,38 @@ function close(): void {
   open.value = false
 }
 
+function fitDrop(): void {
+  if (!props.fitViewport || !open.value || !trigger.value || !list.value) return
+
+  const box = trigger.value.getBoundingClientRect()
+  const above = box.top - EDGE_GAP
+  const below = window.innerHeight - box.bottom - EDGE_GAP
+  const desired = Math.min(DROP_LIMIT, list.value.scrollHeight + 2)
+  opensUp.value = below < desired && above > below
+  maxHeight.value = Math.max(0, Math.min(DROP_LIMIT, opensUp.value ? above : below))
+}
+
+function revealHot(): void {
+  const menu = list.value
+  const row = menu?.children[hot.value]
+  if (!menu || !row) return
+
+  const viewport = menu.getBoundingClientRect()
+  const option = row.getBoundingClientRect()
+  if (option.top < viewport.top) menu.scrollTop += option.top - viewport.top
+  else if (option.bottom > viewport.bottom) menu.scrollTop += option.bottom - viewport.bottom
+}
+
 /** Открытие ведёт подсветку на текущее значение, а не на первую строку. */
 function show(): void {
   const at = props.items.findIndex((item) => item.key === props.modelValue)
   hot.value = at >= 0 ? at : 0
   open.value = true
+  void nextTick(async () => {
+    fitDrop()
+    await nextTick()
+    revealHot()
+  })
 }
 
 function toggle(): void {
@@ -58,6 +90,7 @@ function toggle(): void {
 }
 
 function pick(key: string): void {
+  trigger.value?.focus({ preventScroll: true })
   close()
   if (key !== props.modelValue) emit('update:modelValue', key)
 }
@@ -73,6 +106,7 @@ function move(step: number): void {
 
   const next = hot.value + step
   hot.value = Math.min(props.items.length - 1, Math.max(0, next))
+  void nextTick(revealHot)
 }
 
 /** Enter и пробел на открытом списке берут подсвеченную строку. */
@@ -86,6 +120,17 @@ function onEnter(): void {
   if (item) pick(item.key)
 }
 
+function onEscape(event: KeyboardEvent): void {
+  if (!open.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  close()
+}
+
+function onFocusOut(event: FocusEvent): void {
+  if (!(event.relatedTarget instanceof Node) || !root.value?.contains(event.relatedTarget)) close()
+}
+
 /** Клик мимо закрывает список: без этого он жил бы поверх экрана вечно. */
 function onOutside(e: PointerEvent): void {
   if (!open.value) return
@@ -96,10 +141,16 @@ function onOutside(e: PointerEvent): void {
 
 onMounted(() => {
   document.addEventListener('pointerdown', onOutside)
+  if (props.fitViewport) {
+    window.addEventListener('resize', fitDrop)
+    window.addEventListener('scroll', fitDrop, { passive: true })
+  }
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onOutside)
+  window.removeEventListener('resize', fitDrop)
+  window.removeEventListener('scroll', fitDrop)
 })
 
 // Смена состава снаружи не должна оставлять подсветку за краем списка.
@@ -112,34 +163,47 @@ watch(
 </script>
 
 <template>
-  <div ref="root" class="am-roll" :class="{ 'am-roll--wide': wide }">
+  <div ref="root" class="am-roll" :class="{ 'am-roll--wide': wide }" @focusout="onFocusOut">
     <button
+      ref="trigger"
       class="am-roll__hit"
       type="button"
-      :aria-label="label ?? undefined"
+      role="combobox"
+      :aria-label="label ? [label, nowTitle].filter(Boolean).join(': ') : undefined"
       :aria-expanded="open"
+      :aria-controls="open ? listId : undefined"
+      :aria-activedescendant="open && items[hot] ? `${listId}-${hot}` : undefined"
       aria-haspopup="listbox"
       @click="toggle"
       @keydown.down.prevent="move(1)"
       @keydown.up.prevent="move(-1)"
       @keydown.enter.prevent="onEnter"
       @keydown.space.prevent="onEnter"
-      @keydown.esc="close"
+      @keydown.esc="onEscape"
     >
-      <EmptyMark v-if="icon" :name="icon" class="am-roll__mark" />
-      <span v-else-if="mark" class="am-roll__mark" aria-hidden="true">{{ mark }}</span>
+      <span v-if="caption" class="am-roll__caption" aria-hidden="true">{{ caption }}</span>
       <span class="am-roll__now">{{ nowTitle }}</span>
-      <span class="am-roll__arrow" :class="{ 'am-roll__arrow--up': open }" aria-hidden="true">
-        ⌄
-      </span>
+      <svg class="am-roll__arrow" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="m4 6 4 4 4-4" />
+      </svg>
     </button>
 
     <!-- Список только в раскрытом виде: скрытый слой перехватывал бы клики
          по плиткам под собой. -->
     <Transition name="am-roll">
-      <ul v-if="open" class="am-roll__drop" role="listbox" :aria-label="label ?? undefined">
-        <li v-for="(item, at) in items" :key="item.key" class="am-roll__line">
+      <ul
+        v-if="open"
+        :id="listId"
+        ref="list"
+        class="am-roll__drop"
+        :class="{ 'am-roll__drop--up': opensUp }"
+        :style="fitViewport ? { maxHeight: maxHeight + 'px' } : undefined"
+        role="listbox"
+        :aria-label="label ?? undefined"
+      >
+        <li v-for="(item, at) in items" :key="item.key" class="am-roll__line" role="presentation">
           <button
+            :id="`${listId}-${at}`"
             class="am-roll__item"
             :class="{
               'am-roll__item--on': item.key === modelValue,
@@ -147,11 +211,15 @@ watch(
             }"
             type="button"
             role="option"
+            tabindex="-1"
             :aria-selected="item.key === modelValue"
             @click="pick(item.key)"
             @mouseenter="hot = at"
           >
-            <span class="am-roll__text">{{ item.title }}</span>
+            <span class="am-roll__text">
+              <span>{{ item.title }}</span>
+              <small v-if="item.detail" class="am-roll__detail">{{ item.detail }}</small>
+            </span>
             <span v-if="item.key === modelValue" class="am-roll__tick" aria-hidden="true">✓</span>
           </button>
         </li>
@@ -206,19 +274,6 @@ watch(
   box-shadow: var(--am-sh-glow);
 }
 
-/* Значок слева — тоже в своём квадрате: символы вроде ⚑ и ◆ имеют
-   разную высоту коробки и без рамки сдвигали строку каждый своё число пикселей. */
-.am-roll__mark {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--am-faint);
-}
-
 .am-roll__now {
   flex: 1 1 auto;
   overflow: hidden;
@@ -226,23 +281,26 @@ watch(
   white-space: nowrap;
 }
 
-/* Стрелка поворачивается на раскрытии: иначе непонятно, открыт список или нет.
-   Свой квадрат под знак обязателен: голый ⌄ сидел ниже середины пилюли. */
+.am-roll__caption {
+  flex: none;
+  color: var(--am-dim);
+  font-size: 12px;
+}
+
 .am-roll__arrow {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
+  flex: none;
   width: 16px;
   height: 16px;
-  margin-top: -2px;
-  font-size: 15px;
-  line-height: 1;
-  color: var(--am-faint);
+  color: var(--am-dim);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   transition: transform var(--am-mid) var(--am-ease);
 }
 
-.am-roll__arrow--up {
-  margin-top: 2px;
+.am-roll__hit[aria-expanded='true'] .am-roll__arrow {
   transform: rotate(180deg);
 }
 
@@ -268,6 +326,11 @@ watch(
   box-shadow: var(--am-sh-2);
   backdrop-filter: blur(var(--am-blur-strong)) saturate(1.4);
   animation: am-roll-in var(--am-fast) var(--am-ease) both;
+}
+
+.am-roll__drop--up {
+  top: auto;
+  bottom: calc(100% + 7px);
 }
 
 @keyframes am-roll-in {
@@ -299,6 +362,7 @@ watch(
 
 .am-roll__line {
   display: flex;
+  flex: none;
 }
 
 .am-roll__item {
@@ -306,6 +370,7 @@ watch(
   flex: 1 1 auto;
   gap: 10px;
   align-items: center;
+  min-width: 0;
   min-height: 34px;
   padding: 0 11px;
   font: inherit;
@@ -338,7 +403,20 @@ watch(
 }
 
 .am-roll__text {
+  display: grid;
   flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.am-roll__text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.am-roll__detail {
+  color: var(--am-dim);
+  font-size: 11px;
 }
 
 /* Галка тоже в квадрате: без него она тянула строку вниз на пиксель. */

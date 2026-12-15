@@ -1,6 +1,5 @@
 // Главное окно приложения грузит СВОЮ сборку (dist/app), а не чужой сайт. Раньше рядом жил запасной вид: настоящий anilist.co со внедрённым бандлом скрипта во втором окне.
 
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_window_state::StateFlags;
@@ -26,6 +25,7 @@ mod storage;
 // Выгрузка списка в папку, выбранную человеком. Отдельно от files.rs: там служебный каталог и список из трёх имён, здесь чужая папка и родное окно выбора.
 mod export;
 
+mod external;
 mod updater;
 
 // Прокси для трафика окна. Без cfg сознательно: чтение настроек одинаково везде, разница в применении спрятана внутри модуля.
@@ -65,51 +65,6 @@ fn animori_toggle_fullscreen(window: WebviewWindow) -> Result<bool, String> {
     let next = !window.is_fullscreen().map_err(|e| e.to_string())?;
     window.set_fullscreen(next).map_err(|e| e.to_string())?;
     Ok(next)
-}
-
-/// Открывает адрес в браузере по умолчанию. В WebView2 target="_blank" и window.open() превращаются в запрос нового окна, и без обработчика он отбрасывается МОЛЧА.
-#[tauri::command]
-async fn animori_open_external(
-    app: AppHandle,
-    window: WebviewWindow,
-    url: String,
-    confirm: Option<bool>,
-) -> Result<(), String> {
-    let (validated, needs_confirmation) =
-        net::prepare_external_url(&url, confirm.unwrap_or(false))?;
-
-    if needs_confirmation {
-        static PENDING: tauri::async_runtime::Mutex<()> =
-            tauri::async_runtime::Mutex::const_new(());
-        let Ok(_guard) = PENDING.try_lock() else {
-            return Ok(());
-        };
-        let dialog = app
-            .dialog()
-            .message(validated.origin().ascii_serialization())
-            .title("Открыть сторонний сайт?")
-            .kind(MessageDialogKind::Warning)
-            .buttons(MessageDialogButtons::OkCancelCustom(
-                "Открыть".to_string(),
-                "Отмена".to_string(),
-            ));
-        #[cfg(desktop)]
-        let dialog = dialog.parent(&window);
-        #[cfg(mobile)]
-        let _ = window;
-
-        let (send, mut answer) = tauri::async_runtime::channel(1);
-        dialog.show(move |accepted| {
-            let _ = send.try_send(accepted);
-        });
-        if answer.recv().await != Some(true) {
-            return Ok(());
-        }
-    }
-
-    app.opener()
-        .open_url(validated.as_str(), None::<&str>)
-        .map_err(|e| e.to_string())
 }
 
 /// Открывает системную панель трансляции экрана и больше ничего: выбор приёмника делает человек, и чем он кончился, система не сообщает никому.
@@ -204,15 +159,20 @@ pub fn run() {
                 .with_state_flags(window_state_flags())
                 .build(),
         )
-        // Родные окна системы. Потребителей теперь два: автообновление (обоснования — в updater.rs) и выбор папки для выгрузки списка и для трека темы (export.rs).
+        // Родное окно выбора папки для выгрузки списка и трека темы.
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(external::ExternalLinks::default())
+        .manage(updater::DesktopUpdater::default())
         // Список команд дублируется в build.rs и в файлах capabilities: разрешено ровно то, что перечислено в capability нужного окна.
         .invoke_handler(tauri::generate_handler![
             animori_reload,
             animori_restart,
             animori_toggle_fullscreen,
-            animori_open_external,
+            external::animori_open_external,
+            external::animori_answer_external,
+            updater::animori_check_update,
+            updater::animori_install_update,
             animori_cast_panel,
             animori_devtools,
             auth::animori_auth_start,
@@ -236,6 +196,7 @@ pub fn run() {
             storage::animori_storage_write,
             export::animori_export_pick_dir,
             export::animori_export_write,
+            export::animori_stats_export_save,
             export::animori_track_pick_dir,
             export::animori_track_write,
             proxy::animori_proxy_status,
@@ -276,9 +237,6 @@ pub fn run() {
                 .center()
                 .devtools(true)
                 .build()?;
-
-            // Проверка обновлений — последним шагом и только фоновой задачей: запрос прямо здесь задержал бы окно на ответ GitHub, а при мёртвой сети — на весь таймаут.
-            updater::spawn_check(app.handle().clone());
 
             Ok(())
         })

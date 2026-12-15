@@ -81,6 +81,12 @@ function syncScrollLock(): void {
   }
 }
 
+/** Позиция окна в документе соответствует видимой области после прокрутки. */
+function syncDialogAnchors(): void {
+  const top = window.scrollY + 'px'
+  for (const { root } of stack) root.style.setProperty('--am-dialog-top', top)
+}
+
 /** Tab не уходит из верхнего окна: за концом — начало, вне окна — внутрь. */
 function onTab(event: KeyboardEvent): void {
   if (event.key !== 'Tab') return
@@ -145,16 +151,24 @@ export function holdDialog(root: HTMLElement, restore?: () => HTMLElement | null
     if (at === -1) return
     const wasTop = at === stack.length - 1
     stack.splice(at, 1)
-    if (stack.length === 0) document.removeEventListener('keydown', onTab)
+    if (stack.length === 0) {
+      document.removeEventListener('keydown', onTab)
+      window.removeEventListener('scroll', syncDialogAnchors)
+    }
     syncBackground()
     syncScrollLock()
     if (wasTop) backWhere(hold)
   }
 
   stack.push(hold)
-  if (stack.length === 1) document.addEventListener('keydown', onTab)
+  if (stack.length === 1) {
+    document.addEventListener('keydown', onTab)
+    window.addEventListener('scroll', syncDialogAnchors, { passive: true })
+  }
+  root.setAttribute('data-am-dialog-layer', '')
   syncBackground()
   syncScrollLock()
+  syncDialogAnchors()
   aim.focus({ preventScroll: true })
   return hold.release
 }
