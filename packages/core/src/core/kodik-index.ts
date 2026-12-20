@@ -6,7 +6,10 @@ import seed from './kodik-v1.json'
 const FILE = 'animori-kodik.json'
 const URL = 'https://github.com/foulnike/animori-data/releases/download/kodik-v1/kodik-v1.json'
 const HOUR = 3600000
-const MAX_AGE = 24 * HOUR
+const MAX_AGE = 72 * HOUR
+const CHECK_INTERVAL = 12 * HOUR
+const CHECKED_AT_KEY = 'am_kodik_checked_at'
+let checkedAt = 0
 let builtAt = seed.builtAt
 let ids = new Set(seed.ids)
 const listeners = new Set<() => void>()
@@ -93,10 +96,14 @@ export function checkKodikIndex(): Promise<DataUpdate> {
     const res = await Bridge.http.request({ url: URL, timeoutMs: 15000, credentials: 'omit' })
     const update = res.ok ? parseKodikIndex(res.text) : null
     if (!update) return 'failed'
-    if (update.builtAt <= builtAt) return 'current'
-    if (Bridge.files.available && !(await Bridge.files.write(FILE, res.text))) return 'failed'
-    apply(update)
-    return 'updated'
+    const newer = update.builtAt > builtAt
+    if (newer) {
+      if (Bridge.files.available && !(await Bridge.files.write(FILE, res.text))) return 'failed'
+      apply(update)
+    }
+    checkedAt = Date.now()
+    await Bridge.storage.set(CHECKED_AT_KEY, { builtAt, checkedAt }).catch(() => {})
+    return newer ? 'updated' : 'current'
   })()
     .catch((): DataUpdate => 'failed')
     .finally(() => {
@@ -106,8 +113,9 @@ export function checkKodikIndex(): Promise<DataUpdate> {
 }
 
 async function refresh(): Promise<void> {
-  if (Date.now() - builtAt >= 2 * HOUR) await checkKodikIndex()
-  setTimeout(() => void refresh(), 2 * HOUR + Math.random() * 600000)
+  const remaining = Math.max(builtAt, checkedAt) + CHECK_INTERVAL - Date.now()
+  if (remaining <= 0) await checkKodikIndex()
+  setTimeout(() => void refresh(), remaining > 0 ? remaining : CHECK_INTERVAL)
 }
 
 export function startKodikIndex(): void {
@@ -115,6 +123,12 @@ export function startKodikIndex(): void {
   loading = (async () => {
     const local = Bridge.files.available ? await Bridge.files.read(FILE).catch(() => null) : null
     if (local) apply(parseKodikIndex(local))
+    const last = await Bridge.storage
+      .get<{ builtAt: number; checkedAt: number } | null>(CHECKED_AT_KEY, null)
+      .catch(() => null)
+    if (last?.builtAt === builtAt && last.checkedAt > 0 && last.checkedAt <= Date.now()) {
+      checkedAt = last.checkedAt
+    }
   })()
   void loading.then(refresh)
 }

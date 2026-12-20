@@ -12,7 +12,7 @@
 
 `core/dataset-names.ts` загружает из `animori-data` файлы `index.json`, `titles-anime.json.gz` и `map-mal-anilist.json.gz`, проверяет SHA-256 и сохраняет распакованный `animori-dataset.json` через файловый мост.
 
-`core/kodik-index.ts` использует встроенный индекс и сохраняет более свежий `kodik-v1.json` в `animori-kodik.json`. Интервал проверки — около двух часов, срок действия — 24 часа.
+`core/kodik-index.ts` использует встроенный индекс и сохраняет более свежий `kodik-v1.json` в `animori-kodik.json`. Интервал проверки — 12 часов, срок действия — 72 часа.
 
 ## XML и облако
 

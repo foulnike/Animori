@@ -63,14 +63,14 @@ it('показывает очередь отдельно от ответа и с
   }
 })
 
-it('свежий индекс отвечает без очереди, спустя сутки нужна проверка', () => {
+it('свежий индекс отвечает без очереди, спустя 72 часа нужна проверка', () => {
   vi.useFakeTimers()
   try {
     vi.setSystemTime(seed.builtAt + 1000)
     const ask = { mediaId: 900000, malId: seed.ids[0]!, titles: ['A'] }
     expect(requestPlayable([ask])).toBe(0)
     expect(peekPlayableMark(ask.mediaId)).toBe('yes')
-    vi.setSystemTime(seed.builtAt + 86400001)
+    vi.setSystemTime(seed.builtAt + 3 * 86400000)
     expect(requestPlayable([ask])).toBe(1)
     expect(peekPlayableMark(ask.mediaId)).toBe('checking')
   } finally {
@@ -88,9 +88,9 @@ it('не принимает обрезанный индекс, дубли и м�
   expect(parseKodikIndex(JSON.stringify({ ...valid, builtAt: Date.now() + 86400000 }))).toBeNull()
 })
 
-it('показывает размер активного индекса и меняет статус через сутки без переоткрытия', () => {
+it('показывает размер активного индекса и меняет статус через 72 часа без переоткрытия', () => {
   vi.useFakeTimers()
-  vi.setSystemTime(seed.builtAt + 86400000 - 1000)
+  vi.setSystemTime(seed.builtAt + 3 * 86400000 - 1000)
   const show = vi.fn()
   const stop = watchKodikStatus(show)
   try {
