@@ -6,12 +6,13 @@ export type SortName = 'updated' | 'score' | 'rating' | 'nameUp' | 'nameDown'
 
 /** Вид показа: компактные строки и строки с миниатюрой; крупные постеры на телевизоре — шесть на экран.
  *  По умолчанию wide: по списку узнают глазами. */
-export type ViewName = 'slim' | 'wide'
+export type ViewName = 'tiles' | 'slim' | 'wide'
 
-export const keptStatus = ref<string>('CURRENT')
+export const ALL_STATUS = 'ALL'
+export const keptStatus = ref<string>(ALL_STATUS)
 
 export const keptSort = ref<SortName>('updated')
 
-export const keptView = ref<ViewName>('wide')
+export const keptView = ref<ViewName>('tiles')
 
 export const keptWord = ref('')

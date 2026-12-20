@@ -1,64 +1,39 @@
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { MediaBrief, MediaCard } from '@/api/anilist-media'
 import AppShell from '@/app/components/AppShell.vue'
 import { startDpad } from '@/app/dpad'
 import HomeScreen from '@/app/screens/HomeScreen.vue'
-import { peekBanner, warmBanner } from '@/core/banner-cache'
+import { homeSlides } from '../../../packages/discovery/home-slides'
 import { shelfFill } from '@/core/recs'
 import { installMockBridge, resetMockBridge } from '@core-tests/bridge-module'
 
-vi.mock('@/core/banner-cache', () => ({ peekBanner: vi.fn(), warmBanner: vi.fn() }))
+vi.mock('../../../packages/discovery/home-slides', () => ({ homeSlides: [], reserveSlides: [] }))
 vi.mock('@/core/recs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/core/recs')>()),
   shelfFill: vi.fn(),
 }))
 
-function brief(mediaId: number): MediaBrief {
-  return {
-    mediaId,
-    malId: null,
-    type: 'ANIME',
-    format: 'TV',
-    status: 'FINISHED',
-    episodes: 12,
-    chapters: null,
-    duration: 24,
-    seasonYear: 2025,
-    averageScore: 80,
-    isAdult: false,
-    tags: null,
-    romaji: `Тайтл ${mediaId}`,
-    english: null,
-    native: null,
-    cover: null,
-    color: null,
-    airingEpisode: null,
-    airingAt: null,
-    ownEntry: null,
+function mountHome(ids: number[]): App {
+  vi.mocked(shelfFill).mockResolvedValue([])
+  homeSlides.length = 0
+  for (const mediaId of ids) {
+    homeSlides.push({
+      mediaId,
+      title: 'Тайтл ' + mediaId,
+      description: 'Описание аниме',
+      image: '/banner-' + mediaId + '.webp',
+      poster: '/cover-' + mediaId + '.webp',
+      tint: '#496273',
+      focus: '50% 50%',
+      year: 2025,
+      score: 8,
+      format: 'MOVIE',
+      length: '100 мин',
+      genres: ['Экшен', 'Сверхъестественное', 'Психологическое', 'Повседневность'],
+      tags: [],
+    })
   }
-}
-
-function mountHome(ready: number[]): App {
-  vi.mocked(shelfFill).mockImplementation(async (name) =>
-    name === 'top' ? [1, 2, 3, 4].map(brief) : [],
-  )
-  vi.mocked(peekBanner).mockImplementation((id) => {
-    if (!ready.includes(id)) return null
-    const card: MediaCard = {
-      ...brief(id),
-      volumes: null,
-      genres: [],
-      siteUrl: null,
-      description: null,
-      banner: null,
-      trailer: null,
-      studios: [],
-    }
-    return { card, title: null, image: `/banner-${id}.jpg` }
-  })
-  vi.mocked(warmBanner).mockImplementation(() => new Promise(() => undefined))
   const host = document.createElement('div')
   document.body.append(host)
   const app = createApp({ render: () => h(AppShell, null, { default: () => h(HomeScreen) }) })
@@ -150,7 +125,7 @@ describe('верхний баннер Android TV', () => {
     expect(window.location.hash).toBe('#/media/4')
   })
 
-  it('показывает баннер без кнопок листания, пока готов только один слайд', async () => {
+  it('показывает баннер без кнопок листания, когда доступен только один слайд', async () => {
     app = mountHome([1])
     await vi.waitFor(() => expect(slideTitle()).toBe('Тайтл 1'))
     expect(document.querySelector('.am-home-hero__navigation')).toBeNull()

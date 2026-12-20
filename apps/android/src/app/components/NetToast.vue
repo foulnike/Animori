@@ -76,13 +76,18 @@ onBeforeUnmount(() => {
 /* Правый нижний угол: плашка не должна закрывать заголовок и кнопки экрана. */
 .am-toasts {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
+  right: calc(12px + var(--am-safe-right));
+  left: calc(12px + var(--am-safe-left));
+  bottom: calc(68px + var(--am-modal-bottom));
+  margin-inline: auto;
   z-index: 40;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: min(420px, calc(100vw - 36px));
+  max-width: 420px;
+  max-height: 35vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 
 .am-toast {
@@ -91,7 +96,8 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 6px;
   margin: 0;
-  padding: 9px 34px 9px 14px;
+  min-height: var(--am-touch);
+  padding: 9px 44px 9px 12px;
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--am-text);
@@ -105,12 +111,12 @@ onBeforeUnmount(() => {
 /* Крестик наезжает на плашку, а не жмёт её по кнопке: на самом краю полосы он промахнётся. */
 .am-toast__x {
   position: absolute;
-  top: 4px;
-  right: 5px;
+  top: 0;
+  right: 0;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--am-touch);
+  height: var(--am-touch);
   padding: 0;
   font-size: 16px;
   line-height: 1;

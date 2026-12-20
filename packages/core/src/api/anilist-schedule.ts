@@ -30,6 +30,11 @@ const SCHEDULE_QUERY = `query Week($from: Int, $to: Int, $ids: [Int], $page: Int
       episode
       mediaId
       media {
+        coverImage { large medium color }
+        averageScore
+        episodes
+        status
+        seasonYear
         isAdult
         tags {
           name
@@ -57,6 +62,14 @@ const ONGOING_QUERY = `query Ongoing($page: Int) {
 
 /** Один выход: серия одного тайтла в назначенный срок. */
 export interface AiringEntry {
+  poster?: {
+    cover: string | null
+    color: string | null
+    averageScore: number | null
+    episodes: number | null
+    status: string | null
+    seasonYear: number | null
+  }
   mediaId: number
   episode: number
   /** Срок выхода в секундах, как его отдаёт AniList и держит облик тайтла. */
@@ -78,6 +91,11 @@ interface ScheduleAnswer {
       episode?: number | null
       mediaId?: number | null
       media?: {
+        coverImage?: { large?: string | null; medium?: string | null; color?: string | null } | null
+        averageScore?: number | null
+        episodes?: number | null
+        status?: string | null
+        seasonYear?: number | null
         isAdult?: boolean | null
         tags?: Array<TagRankReply | null> | null
         title?: { romaji?: string | null; english?: string | null } | null
@@ -107,6 +125,7 @@ export async function fetchAiringSchedules(
   from: number,
   to: number,
   pageLimit = PAGE_LIMIT,
+  onPartial?: (entries: AiringEntry[]) => void,
 ): Promise<AiringEntry[]> {
   if (mediaIds.length === 0 || to <= from) return []
 
@@ -135,11 +154,22 @@ export async function fetchAiringSchedules(
       seen.add(key)
 
       const title = row.media?.title
+      const media = row.media
 
       out.push({
         mediaId,
         episode: typeof row.episode === 'number' ? row.episode : 0,
         airingAt,
+        poster: media?.coverImage
+          ? {
+              cover: text(media.coverImage.large) ?? text(media.coverImage.medium),
+              color: text(media.coverImage.color),
+              averageScore: media.averageScore ?? null,
+              episodes: media.episodes ?? null,
+              status: text(media.status),
+              seasonYear: media.seasonYear ?? null,
+            }
+          : undefined,
         romaji: text(title?.romaji),
         english: text(title?.english),
         // Неизвестный признак считается безопасным: хуже спрятать половину календаря из-за пустого поля.
@@ -149,6 +179,7 @@ export async function fetchAiringSchedules(
     }
 
     if (box?.pageInfo?.hasNextPage !== true) break
+    if (page < pageLimit) onPartial?.(out.slice())
     if (page === pageLimit) {
       Logger('WARN', `Расписание: страниц больше ${pageLimit}, остальное не взято`)
     }

@@ -2,25 +2,33 @@
 // Меню отбора подбора для главной: жанры, годы, форматы, порядок, теги. Правит черновик и
 // отдаёт его одним «Готово»: иначе каждое нажатие чипа било бы в сеть. Взрослого нет.
 
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import { emptyPick, type CatalogPick, type CatalogTag, type FeedSort } from '@/api/anilist-catalog'
+import { type CatalogTag, type FeedSort } from '@/api/anilist-catalog'
 import { genreAllowed, tagAllowed } from '@/core/adult'
 import { tagChoices } from '@/core/recs'
 
 import { formatWord, GENRE_CHOICES, genreWord } from '../labels'
 import { tagGroupWord, tagWord } from '../tag-words'
 
-import SakuraBloom from './SakuraBloom.vue'
+import ListSearch from './ListSearch.vue'
+import SettingsSheet from './SettingsSheet.vue'
+
+import {
+  countHomePick,
+  emptyHomePick,
+  HIDE_STATUS_CHOICES,
+  type HomePick,
+} from '../screens/home-pick'
 
 const props = defineProps<{
   open: boolean
-  pick: CatalogPick
+  pick: HomePick
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'apply', pick: CatalogPick): void
+  (e: 'apply', pick: HomePick): void
 }>()
 
 /** Сколько находок показывать при поиске по тегам. */
@@ -63,7 +71,7 @@ interface TagGroup {
 
 type YearSide = 'from' | 'till'
 
-const draft = ref<CatalogPick>(emptyPick())
+const draft = ref<HomePick>(emptyHomePick())
 const tags = ref<CatalogTag[]>([])
 const tagsBusy = ref(false)
 const hunt = ref('')
@@ -73,9 +81,6 @@ const tillText = ref('')
 
 /** Справочник тянется один раз на сеанс и только при первом открытии. */
 let tagsAsked = false
-
-/** Прежний запрет прокрутки тела: возвращается как было, а не в пустоту. */
-let bodyKeep = ''
 
 const yearMax = new Date().getFullYear() + 1
 
@@ -89,13 +94,7 @@ const YEAR_FIELDS: ReadonlyArray<{ side: YearSide; title: string; hint: string }
 ]
 
 /** Сколько условий сейчас в черновике. Порядок не считается отбором. */
-const count = computed(
-  () =>
-    draft.value.genres.length +
-    draft.value.tags.length +
-    draft.value.formats.length +
-    (draft.value.yearFrom !== null || draft.value.yearTo !== null ? 1 : 0),
-)
+const count = computed(() => countHomePick(draft.value))
 
 /** Готовые промежутки: свежее и четыре десятилетия назад от нынешнего. */
 const spans = computed<YearSpan[]>(() => {
@@ -173,7 +172,7 @@ async function loadTags(): Promise<void> {
   }
 }
 
-function toggled(list: string[], value: string): string[] {
+function toggled<T extends string>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 }
 
@@ -266,13 +265,9 @@ function fitYear(year: number | null): number | null {
   return Math.min(Math.max(year, YEAR_MIN), yearMax)
 }
 
-function onClose(): void {
-  emit('close')
-}
-
 /** Сброс чистит черновик, но не закрывает меню: чаще сбрасывают, чтобы собрать другой отбор. */
 function onReset(): void {
-  draft.value = emptyPick()
+  draft.value = emptyHomePick()
   fromText.value = ''
   tillText.value = ''
   hunt.value = ''
@@ -289,15 +284,11 @@ function onApply(): void {
     genres: [...draft.value.genres],
     tags: [...draft.value.tags],
     formats: [...draft.value.formats],
+    hiddenStatuses: [...draft.value.hiddenStatuses],
     yearFrom: swap ? till : from,
     yearTo: swap ? from : till,
     sort: draft.value.sort,
   })
-}
-
-/** Escape закрывает меню. Слушатель на окне: фокус может быть в поле поиска. */
-function onKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape') onClose()
 }
 
 // При открытии берётся свежая копия отбора: брошенный черновик не должен вскрываться снова.
@@ -309,6 +300,7 @@ watch(
         genres: [...props.pick.genres],
         tags: [...props.pick.tags],
         formats: [...props.pick.formats],
+        hiddenStatuses: [...props.pick.hiddenStatuses],
         yearFrom: props.pick.yearFrom,
         yearTo: props.pick.yearTo,
         sort: props.pick.sort,
@@ -317,407 +309,269 @@ watch(
       tillText.value = props.pick.yearTo === null ? '' : String(props.pick.yearTo)
       hunt.value = ''
 
-      bodyKeep = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
-      window.addEventListener('keydown', onKey)
+      openGroup.value = ''
       void loadTags()
-      return
     }
-
-    document.body.style.overflow = bodyKeep
-    window.removeEventListener('keydown', onKey)
   },
+  { immediate: true },
 )
-
-onBeforeUnmount(() => {
-  // Снятие экрана при открытом меню оставило бы тело без прокрутки навсегда.
-  if (props.open) document.body.style.overflow = bodyKeep
-  window.removeEventListener('keydown', onKey)
-})
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition name="am-sheet">
-      <div v-if="open" class="am-sheet">
-        <button class="am-sheet__veil" type="button" aria-label="Закрыть" @click="onClose" />
+  <SettingsSheet :open="open" title="Фильтры" @close="emit('close')">
+    <section class="am-part">
+      <h3 class="am-h3">Жанры</h3>
+      <div class="am-wrap">
+        <button
+          v-for="genre in genreList"
+          :key="genre"
+          class="am-chip"
+          :class="{ 'am-chip--on': draft.genres.includes(genre) }"
+          :aria-pressed="draft.genres.includes(genre)"
+          type="button"
+          @click="toggleGenre(genre)"
+        >
+          {{ genreWord(genre) ?? genre }}
+        </button>
+      </div>
+    </section>
 
-        <div class="am-sheet__box" role="dialog" aria-modal="true" aria-label="Настройка подбора">
-          <header class="am-sheet__top">
-            <h2 class="am-h2">Подбор</h2>
-            <span v-if="count > 0" v-tip="'Условий в отборе'" class="am-sheet__num">{{
-              count
-            }}</span>
-            <span class="am-bar__gap" />
+    <section class="am-part">
+      <h3 class="am-h3">Годы</h3>
 
-            <!-- Закрытие знаком, как в остальных окнах: слово «Закрыть» рядом с «Готово» читалось
-     как второе действие. Имя кнопке даёт aria-label — знак спрятан от чтецов. -->
+      <div class="am-wrap">
+        <button
+          v-for="span in spans"
+          :key="span.key"
+          class="am-chip"
+          :class="{ 'am-chip--on': spanOn(span) }"
+          :aria-pressed="spanOn(span)"
+          type="button"
+          @click="useSpan(span)"
+        >
+          {{ span.title }}
+        </button>
+      </div>
+
+      <div class="am-years">
+        <div v-for="field in YEAR_FIELDS" :key="field.side" class="am-years__one">
+          <span class="am-meta">{{ field.title }}</span>
+
+          <div class="am-year">
             <button
-              v-tip="'Закрыть'"
-              class="am-sheet__close"
+              class="am-year__step"
               type="button"
-              aria-label="Закрыть"
-              @click="onClose"
+              :aria-label="`${field.title}: меньше`"
+              @click="stepYear(field.side, -1)"
             >
-              <SakuraBloom />
-              <span aria-hidden="true">×</span>
+              <svg class="am-year__arrow" viewBox="0 0 12 8" aria-hidden="true">
+                <path d="M2.6 4 H9.4" />
+              </svg>
             </button>
-          </header>
 
-          <div class="am-sheet__body">
-            <section class="am-part">
-              <h3 class="am-h3">Жанры</h3>
-              <div class="am-wrap">
-                <button
-                  v-for="genre in genreList"
-                  :key="genre"
-                  class="am-chip"
-                  :class="{ 'am-chip--on': draft.genres.includes(genre) }"
-                  type="button"
-                  @click="toggleGenre(genre)"
-                >
-                  {{ genreWord(genre) ?? genre }}
-                </button>
-              </div>
-            </section>
+            <input
+              class="am-input am-year__field"
+              type="text"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="off"
+              :aria-label="field.title"
+              :placeholder="field.hint"
+              :value="yearText(field.side)"
+              @input="onYearInput(field.side, $event)"
+            />
 
-            <section class="am-part">
-              <h3 class="am-h3">Годы</h3>
-
-              <div class="am-wrap">
-                <button
-                  v-for="span in spans"
-                  :key="span.key"
-                  class="am-chip"
-                  :class="{ 'am-chip--on': spanOn(span) }"
-                  type="button"
-                  @click="useSpan(span)"
-                >
-                  {{ span.title }}
-                </button>
-              </div>
-
-              <div class="am-years">
-                <div v-for="field in YEAR_FIELDS" :key="field.side" class="am-years__one">
-                  <span class="am-meta">{{ field.title }}</span>
-
-                  <div class="am-year">
-                    <button
-                      class="am-year__step"
-                      type="button"
-                      :aria-label="`${field.title}: меньше`"
-                      @click="stepYear(field.side, -1)"
-                    >
-                      <svg class="am-year__arrow" viewBox="0 0 12 8" aria-hidden="true">
-                        <path d="M2.6 4 H9.4" />
-                      </svg>
-                    </button>
-
-                    <input
-                      class="am-input am-year__field"
-                      type="text"
-                      inputmode="numeric"
-                      maxlength="4"
-                      autocomplete="off"
-                      :aria-label="field.title"
-                      :placeholder="field.hint"
-                      :value="yearText(field.side)"
-                      @input="onYearInput(field.side, $event)"
-                    />
-
-                    <button
-                      class="am-year__step"
-                      type="button"
-                      :aria-label="`${field.title}: больше`"
-                      @click="stepYear(field.side, 1)"
-                    >
-                      <svg class="am-year__arrow" viewBox="0 0 12 8" aria-hidden="true">
-                        <path d="M2.6 4 H9.4 M6 1.4 V6.6" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section class="am-part">
-              <h3 class="am-h3">Формат выхода</h3>
-              <div class="am-wrap">
-                <button
-                  v-for="format in FORMAT_CHOICES"
-                  :key="format"
-                  class="am-chip"
-                  :class="{ 'am-chip--on': draft.formats.includes(format) }"
-                  type="button"
-                  @click="toggleFormat(format)"
-                >
-                  {{ formatWord(format) ?? format }}
-                </button>
-              </div>
-            </section>
-
-            <section class="am-part">
-              <h3 class="am-h3">Порядок</h3>
-              <!-- Чипы, а не единый сегмент: строка не влезала в узкое окно, и «Новинки» торчали за край. -->
-              <div class="am-wrap">
-                <button
-                  v-for="item in SORT_CHOICES"
-                  :key="item.key"
-                  class="am-chip"
-                  :class="{ 'am-chip--on': draft.sort === item.key }"
-                  type="button"
-                  @click="setSort(item.key)"
-                >
-                  {{ item.title }}
-                </button>
-              </div>
-            </section>
-
-            <section class="am-part">
-              <h3 class="am-h3">Теги</h3>
-
-              <div v-if="chosenTags.length > 0" class="am-wrap am-part__chosen">
-                <button
-                  v-for="name in chosenTags"
-                  :key="name"
-                  class="am-chip am-chip--on"
-                  type="button"
-                  @click="toggleTag(name)"
-                >
-                  {{ tagWord(name) }}
-                  <span class="am-chip__off" aria-hidden="true">×</span>
-                </button>
-              </div>
-
-              <label class="am-search am-part__hunt">
-                <span class="am-search__mark" aria-hidden="true">⌕</span>
-                <input v-model="hunt" class="am-input" type="search" placeholder="Найти тег" />
-              </label>
-
-              <p v-if="tagsBusy" class="am-dim">Поднимаем справочник тегов…</p>
-
-              <p v-else-if="pool.length === 0" class="am-dim">Не удалось загрузить теги</p>
-
-              <template v-else-if="hunt.trim() !== ''">
-                <div v-if="found.length > 0" class="am-wrap">
-                  <button
-                    v-for="tag in found"
-                    :key="tag.name"
-                    class="am-chip"
-                    :class="{ 'am-chip--on': draft.tags.includes(tag.name) }"
-                    type="button"
-                    @click="toggleTag(tag.name)"
-                  >
-                    {{ tagWord(tag.name) }}
-                  </button>
-                </div>
-                <p v-else class="am-dim">Такого тега нет.</p>
-              </template>
-
-              <ul v-else class="am-folds">
-                <li v-for="group in groups" :key="group.key" class="am-fold">
-                  <button class="am-fold__hit" type="button" @click="toggleGroup(group.key)">
-                    <span class="am-fold__name">{{ group.title }}</span>
-                    <span v-if="groupCount(group) > 0" class="am-fold__num">
-                      {{ groupCount(group) }}
-                    </span>
-
-                    <!-- Знак раскрытия нарисован, а не набран символом: ⌈ из шрифта читался буквой «Г» в конце строки. -->
-                    <span
-                      class="am-fold__arrow"
-                      :class="{ 'am-fold__arrow--on': openGroup === group.key }"
-                      aria-hidden="true"
-                    >
-                      <svg class="am-fold__chev" viewBox="0 0 12 8">
-                        <path d="M1.7 2.2 6 6.1 10.3 2.2" />
-                      </svg>
-                    </span>
-                  </button>
-
-                  <div v-if="openGroup === group.key" class="am-wrap am-fold__body">
-                    <button
-                      v-for="tag in group.items"
-                      :key="tag.name"
-                      class="am-chip"
-                      :class="{ 'am-chip--on': draft.tags.includes(tag.name) }"
-                      type="button"
-                      @click="toggleTag(tag.name)"
-                    >
-                      {{ tagWord(tag.name) }}
-                    </button>
-                  </div>
-                </li>
-              </ul>
-            </section>
+            <button
+              class="am-year__step"
+              type="button"
+              :aria-label="`${field.title}: больше`"
+              @click="stepYear(field.side, 1)"
+            >
+              <svg class="am-year__arrow" viewBox="0 0 12 8" aria-hidden="true">
+                <path d="M2.6 4 H9.4 M6 1.4 V6.6" />
+              </svg>
+            </button>
           </div>
-
-          <footer class="am-sheet__foot">
-            <button
-              class="am-btn am-btn--ghost"
-              type="button"
-              :disabled="count === 0"
-              @click="onReset"
-            >
-              Сбросить фильтры
-            </button>
-            <span class="am-bar__gap" />
-            <button class="am-btn am-btn--soft" type="button" @click="onApply">Готово</button>
-          </footer>
         </div>
       </div>
-    </Transition>
-  </Teleport>
+    </section>
+
+    <section class="am-part">
+      <h3 class="am-h3">Формат выхода</h3>
+      <div class="am-wrap">
+        <button
+          v-for="format in FORMAT_CHOICES"
+          :key="format"
+          class="am-chip"
+          :class="{ 'am-chip--on': draft.formats.includes(format) }"
+          :aria-pressed="draft.formats.includes(format)"
+          type="button"
+          @click="toggleFormat(format)"
+        >
+          {{ formatWord(format) ?? format }}
+        </button>
+      </div>
+    </section>
+
+    <section class="am-part">
+      <h3 class="am-h3">Порядок</h3>
+      <!-- Чипы, а не единый сегмент: строка не влезала в узкое окно, и «Новинки» торчали за край. -->
+      <div class="am-wrap">
+        <button
+          v-for="item in SORT_CHOICES"
+          :key="item.key"
+          class="am-chip"
+          :class="{ 'am-chip--on': draft.sort === item.key }"
+          :aria-pressed="draft.sort === item.key"
+          type="button"
+          @click="setSort(item.key)"
+        >
+          {{ item.title }}
+        </button>
+      </div>
+    </section>
+
+    <section class="am-part">
+      <h3 class="am-h3">Скрыть в подборе</h3>
+      <div class="am-wrap">
+        <button
+          v-for="item in HIDE_STATUS_CHOICES"
+          :key="item.key"
+          class="am-chip"
+          :class="{ 'am-chip--on': draft.hiddenStatuses.includes(item.key) }"
+          type="button"
+          :aria-pressed="draft.hiddenStatuses.includes(item.key)"
+          @click="draft.hiddenStatuses = toggled(draft.hiddenStatuses, item.key)"
+        >
+          {{ item.label }}
+        </button>
+      </div>
+    </section>
+    <section class="am-part">
+      <h3 class="am-h3">Теги</h3>
+
+      <div v-if="chosenTags.length > 0" class="am-wrap am-part__chosen">
+        <button
+          v-for="name in chosenTags"
+          :key="name"
+          class="am-chip am-chip--on"
+          type="button"
+          @click="toggleTag(name)"
+        >
+          {{ tagWord(name) }}
+          <span class="am-chip__off" aria-hidden="true">×</span>
+        </button>
+      </div>
+
+      <ListSearch v-model="hunt" class="am-part__hunt" label="Найти тег" />
+
+      <p v-if="tagsBusy" class="am-dim">Загружаем теги…</p>
+
+      <p v-else-if="pool.length === 0" class="am-dim">Не удалось загрузить теги</p>
+
+      <template v-else-if="hunt.trim() !== ''">
+        <div v-if="found.length > 0" class="am-wrap">
+          <button
+            v-for="tag in found"
+            :key="tag.name"
+            class="am-chip"
+            :class="{ 'am-chip--on': draft.tags.includes(tag.name) }"
+            :aria-pressed="draft.tags.includes(tag.name)"
+            type="button"
+            @click="toggleTag(tag.name)"
+          >
+            {{ tagWord(tag.name) }}
+          </button>
+        </div>
+        <p v-else class="am-dim">Такого тега нет.</p>
+      </template>
+
+      <ul v-else class="am-folds">
+        <li v-for="group in groups" :key="group.key" class="am-fold">
+          <button
+            class="am-fold__hit"
+            type="button"
+            :aria-expanded="openGroup === group.key"
+            @click="toggleGroup(group.key)"
+          >
+            <span class="am-fold__name">{{ group.title }}</span>
+            <span v-if="groupCount(group) > 0" class="am-fold__num">
+              {{ groupCount(group) }}
+            </span>
+
+            <!-- Знак раскрытия нарисован, а не набран символом: ⌈ из шрифта читался буквой «Г» в конце строки. -->
+            <span
+              class="am-fold__arrow"
+              :class="{ 'am-fold__arrow--on': openGroup === group.key }"
+              aria-hidden="true"
+            >
+              <svg class="am-fold__chev" viewBox="0 0 12 8">
+                <path d="M1.7 2.2 6 6.1 10.3 2.2" />
+              </svg>
+            </span>
+          </button>
+
+          <div v-if="openGroup === group.key" class="am-wrap am-fold__body">
+            <button
+              v-for="tag in group.items"
+              :key="tag.name"
+              class="am-chip"
+              :class="{ 'am-chip--on': draft.tags.includes(tag.name) }"
+              :aria-pressed="draft.tags.includes(tag.name)"
+              type="button"
+              @click="toggleTag(tag.name)"
+            >
+              {{ tagWord(tag.name) }}
+            </button>
+          </div>
+        </li>
+      </ul>
+    </section>
+    <template #footer>
+      <div class="am-filters__actions">
+        <button
+          class="am-btn am-btn--ghost"
+          type="button"
+          :disabled="count === 0 && draft.sort === 'score'"
+          @click="onReset"
+        >
+          Сбросить
+        </button>
+        <button class="am-btn am-btn--soft" type="button" @click="onApply">
+          Применить{{ count ? ' · ' + count : '' }}
+        </button>
+      </div>
+    </template>
+  </SettingsSheet>
 </template>
 
 <style scoped>
-/* Меню поверх всего: витрина под ним остаётся на месте, чтобы возврат не сбрасывал прокрутку главной. */
-.am-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Системные полосы прибавлены к полю: навбар в три кнопки в env() не приходит. */
-  padding: calc(clamp(12px, 3vw, 32px) + max(env(safe-area-inset-top), var(--am-sys-top)))
-    calc(clamp(12px, 3vw, 32px) + env(safe-area-inset-right))
-    calc(clamp(12px, 3vw, 32px) + max(env(safe-area-inset-bottom), var(--am-sys-bottom)))
-    calc(clamp(12px, 3vw, 32px) + env(safe-area-inset-left));
-}
-
-/* Занавес — кнопка: клик мимо коробки закрывает, и это доступно с клавиатуры. */
-.am-sheet__veil {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  cursor: default;
-  background: var(--am-veil);
-  border: 0;
-  backdrop-filter: blur(6px);
-  animation: am-sheet-veil var(--am-mid) var(--am-ease) both;
-}
-
-.am-sheet__box {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(760px, 100%);
-  max-height: min(86vh, 900px, 100%);
-  overflow: hidden;
-  background: var(--am-panel);
-  border: 1px solid var(--am-line);
-  border-radius: var(--am-r-drop);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
-  animation: am-sheet-in var(--am-mid) var(--am-ease-soft) both;
-}
-
-@keyframes am-sheet-veil {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes am-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Шапка и низ держатся на месте, ездит только середина: иначе «Готово» уезжает за край при длинном справочнике. */
-.am-sheet__top,
-.am-sheet__foot {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 10px;
-  align-items: center;
-  padding: 14px clamp(14px, 1.8vw, 22px);
-  background: var(--am-panel-2);
-}
-
-.am-sheet__top {
-  border-bottom: 1px solid var(--am-line-soft);
-}
-
-.am-sheet__foot {
-  border-top: 1px solid var(--am-line-soft);
-}
-
-.am-sheet__num {
-  padding: 2px 9px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--am-bg);
-  background: linear-gradient(135deg, var(--am-accent), var(--am-accent-2));
-  border-radius: var(--am-r-cap);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Цель нажатия в 44 пикселя. Круг и сакуру под курсором рисует вложенный слой,
-   а кнопка остаётся прямоугольной — при ней остаются попадание и кольцо фокуса. */
-.am-sheet__close {
-  --am-bloom-deep: var(--am-hover);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-hover));
-  --am-bloom-shade: var(--am-sh-1);
-
-  position: relative;
+.am-filters__actions {
   display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  padding: 0;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-
-  /* Ничего не красит: держит круглым только кольцо :focus-visible. */
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 8px;
 }
 
-.am-sheet__close:hover:where(:not(.am-lite *)),
-.am-sheet__close:focus-visible {
-  color: var(--am-text);
+.am-filters__actions .am-btn {
+  min-height: var(--am-touch);
+  min-width: 0;
+  padding-inline: 5px;
+  overflow-wrap: anywhere;
 }
 
-/* Знак поднят над цветком: слой цветка накрывает обычное содержимое. Центровку держит place-items родителя. */
-.am-sheet__close > span {
-  position: relative;
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover:where(:not(.am-lite *)) > span,
-.am-sheet__close:focus-visible > span {
-  transform: translateY(-1px);
-}
-
-.am-sheet__body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 20px;
-  padding: clamp(14px, 1.8vw, 22px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.am-chip {
+  min-height: var(--am-touch);
+  max-width: 100%;
+  padding: 5px 10px;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 
 .am-part {
   display: flex;
+  flex: none;
+  min-width: 0;
   flex-direction: column;
   gap: 10px;
 }
@@ -773,7 +627,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   align-items: center;
   width: 100%;
-  min-height: var(--am-ctl);
+  min-height: var(--am-touch);
   padding: 0 12px;
   font: inherit;
   font-size: 14px;
@@ -799,6 +653,7 @@ onBeforeUnmount(() => {
 
 .am-fold__name {
   flex: 1 1 auto;
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
@@ -856,7 +711,8 @@ onBeforeUnmount(() => {
 
 .am-years__one {
   display: flex;
-  flex: 1 1 190px;
+  min-width: 0;
+  flex: 1 1 164px;
   flex-direction: column;
   gap: 6px;
 }
@@ -870,6 +726,8 @@ onBeforeUnmount(() => {
 
 .am-year__field {
   width: 100%;
+  text-align: center;
+  padding-inline: 4px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -878,8 +736,8 @@ onBeforeUnmount(() => {
   display: grid;
   flex: none;
   place-items: center;
-  width: 38px;
-  height: var(--am-ctl);
+  width: var(--am-touch);
+  height: var(--am-touch);
   padding: 0;
   color: var(--am-dim);
   cursor: pointer;
@@ -908,42 +766,5 @@ onBeforeUnmount(() => {
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-/* На узком экране меню становится нижним листом: коробка по центру оставляла бы полосы пустоты сверху и снизу. */
-@media (max-width: 640px) {
-  .am-sheet {
-    align-items: flex-end;
-    /* Границы как у основных экранов: часы и навбар держат токены из темы. */
-    padding-block: var(--am-modal-top) var(--am-modal-bottom);
-    /* Боковое поле держит коробку внутри кадра: во всю ширину рама уходила за края дисплея. */
-    padding-inline: 12px;
-  }
-
-  .am-sheet__box {
-    width: 100%;
-    /* Поля корня уже вычли систему: потолок всей доступной высоты. */
-    max-height: 100%;
-    border-bottom: 0;
-    /* Шторка парит над навбаром: прямой низ читался срезом. */
-    border-radius: var(--am-r-xl);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .am-sheet__veil,
-  .am-sheet__box {
-    animation: none;
-  }
-
-  .am-sheet__close:hover:where(:not(.am-lite *)) > span,
-  .am-sheet__close:focus-visible > span {
-    transform: none;
-  }
-
-  .am-fold__arrow,
-  .am-year__step {
-    transition: none;
-  }
 }
 </style>

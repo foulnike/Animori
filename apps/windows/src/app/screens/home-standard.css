@@ -22,10 +22,12 @@
 
 .am-home--standard .am-hero__art {
   --am-hero-art-opacity: 1;
+  left: 26%;
 }
 
 .am-home--standard .am-hero::after {
   background:
+    linear-gradient(115deg, color-mix(in srgb, var(--hero-tint) 16%, transparent), transparent 70%),
     linear-gradient(180deg, transparent 56%, var(--am-bg) 100%),
     linear-gradient(
       90deg,

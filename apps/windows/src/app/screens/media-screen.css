@@ -587,13 +587,6 @@
   cursor: default;
 }
 
-/* Текущая строка: акцентная подложка и тонкая кромка по всему контуру. Полоса inset 2px 0 0 слева
- * обрезалась скруглением в огрызок, а рамка сдвинула бы соседние строки на пиксель. */
-.am-part__hit--here {
-  background: rgb(var(--am-accent-rgb) / 0.1);
-  box-shadow: inset 0 0 0 1px rgb(var(--am-accent-rgb) / 0.34);
-}
-
 /* Миниатюра вместо постера: узнать часть франшизы по обложке хватает
    и так, а ряд из них читается списком, а не витриной. */
 .am-part__art {
@@ -618,7 +611,8 @@
 }
 
 .am-part__hit--here .am-part__art {
-  outline-color: rgb(var(--am-accent-rgb) / 0.6);
+  outline: 2px solid var(--am-accent);
+  outline-offset: -2px;
 }
 
 /* Год своей колонкой фиксированной ширины: названия соседних строк
@@ -647,19 +641,16 @@
 /* Знак доступности и метка состояния уходят к правому краю строки. Просвет забирает первый из них,
  * остальные идут за ним вплотную: иначе пустота делилась бы между ними и разводила их по строке. */
 .am-fran .am-part__hit > .am-part__play,
-.am-fran .am-part__hit > .am-part__status,
-.am-fran .am-part__hit > .am-part__here {
+.am-fran .am-part__hit > .am-part__status {
   flex: none;
   align-self: center;
   margin-left: auto;
 }
 
-.am-fran .am-part__hit > .am-part__play ~ .am-part__status,
-.am-fran .am-part__hit > .am-part__play ~ .am-part__here {
+.am-fran .am-part__hit > .am-part__play ~ .am-part__status {
   margin-left: 0;
 }
 
-.am-part__here,
 .am-part__status {
   max-width: 36%;
   padding: 3px 6px;
@@ -679,20 +670,9 @@
   line-height: 1;
 }
 
-.am-part__here {
-  color: var(--am-text);
-  background: rgb(var(--am-accent-rgb) / 0.18);
-}
-
 .am-part__status {
   color: var(--am-dim);
   background: var(--am-fill-2);
-}
-
-.am-fran__hidden {
-  margin: 0;
-  font-size: 12px;
-  color: var(--am-faint);
 }
 
 .am-media :deep(.am-panel) {

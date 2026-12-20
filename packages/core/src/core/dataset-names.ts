@@ -1,3 +1,4 @@
+import type { DataUpdate } from './data-update'
 // Датасет названий: слепок выпуска animori-data на диске, читаемый без сети (ступень между памятью и IndexedDB). Проверка раз в LIFE_DATASET_CHECK с If-None-Match; час проверки и отпечаток — в хранилище окна.
 
 import { Bridge } from '@/bridge'
@@ -47,7 +48,7 @@ let installedBuiltAt = ''
 let loading: Promise<boolean> | null = null
 
 /** Идущее обновление: вторая проверка в том же запуске не нужна. */
-let updating: Promise<void> | null = null
+let updating: Promise<DataUpdate> | null = null
 
 /** Разбор файла в память. Битый или чужой файл равен его отсутствию. */
 function parseDataset(raw: string): boolean {
@@ -120,10 +121,14 @@ export type DatasetAnswer =
 
 /** Русское имя из датасета по номеру AniList; номер MAL — из своей записи, иначе из обратной карты. */
 export async function lookupDatasetName(mediaId: number): Promise<DatasetAnswer> {
-  const ok = await initDatasetNames()
-  if (!ok || !titlesByMal) return { kind: 'unknown' }
+  await initDatasetNames()
+  return peekDatasetName(mediaId)
+}
 
-  const malId = getEntry(mediaId)?.malId ?? byAnilist?.get(mediaId) ?? null
+/** Для первого отображения плиток, когда локальная база уже открыта. */
+export function peekDatasetName(mediaId: number): DatasetAnswer {
+  if (!titlesByMal) return { kind: 'unknown' }
+  const malId = datasetMalId(mediaId)
   if (malId === null) return { kind: 'unknown' }
 
   const russian = titlesByMal.get(malId)
@@ -195,10 +200,17 @@ function dueForCheck(checkedAt: number): boolean {
 }
 
 /** Фоновая сверка с выпуском; `force` минует порог (только для ручной кнопки). */
-export function updateDatasetNamesInBackground(force = false): Promise<void> | undefined {
-  if (!Bridge.files.available || updating) return undefined
+export function updateDatasetNamesInBackground(force = false): Promise<DataUpdate> {
+  if (!Bridge.files.available) return Promise.resolve('failed')
+  if (updating) {
+    return force
+      ? updating.then((result) =>
+          result === 'skipped' ? updateDatasetNamesInBackground(true) : result,
+        )
+      : updating
+  }
 
-  updating = (async () => {
+  updating = (async (): Promise<DataUpdate> => {
     // Сначала диск: сравнивать даты есть с чем только после подъёма.
     await initDatasetNames()
 
@@ -209,18 +221,18 @@ export function updateDatasetNamesInBackground(force = false): Promise<void> | u
 
     if (!force && !dueForCheck(checkedAt)) {
       Logger('DB', 'Датасет: проверка выпуска ещё не к сроку')
-      return
+      return 'skipped'
     }
 
     // Ручная проверка идёт без отпечатка: иначе кнопка не помогла бы там, где отпечаток и содержимое диска разошлись.
     const answer = await fetchDatasetIndex(force ? null : knownEtag || null)
 
     // Ни отказ сети, ни сорванная запись час проверки не сдвигают: иначе одна неудача на старте отодвинула бы следующую попытку на полсуток.
-    if (answer.kind === 'fail') return
+    if (answer.kind === 'fail') return 'failed'
 
     if (answer.kind === 'same') {
       await Bridge.storage.set(CHECKED_AT_KEY, Date.now())
-      return
+      return 'current'
     }
 
     const { index, etag } = answer
@@ -228,23 +240,23 @@ export function updateDatasetNamesInBackground(force = false): Promise<void> | u
     if (installedBuiltAt !== '' && index.builtAt <= installedBuiltAt) {
       await Bridge.storage.set(CHECKED_AT_KEY, Date.now())
       Logger('DB', `Датасет актуален: сборка ${installedBuiltAt}`)
-      return
+      return 'current'
     }
 
     const titlesRef = findFile(index, FILE_TITLES)
     const mapRef = findFile(index, FILE_MAP)
     if (!titlesRef || !mapRef) {
       Logger('WARN', 'Датасет: в описи нет нужных файлов')
-      return
+      return 'failed'
     }
 
     const titles = (await fetchDatasetPayload(titlesRef)) as DatasetTitlesPayload | null
     const map = (await fetchDatasetPayload(mapRef)) as DatasetMapPayload | null
-    if (!titles || !map) return
+    if (!titles || !map) return 'failed'
 
     if (!payloadOk(index, titles, map)) {
       Logger('WARN', 'Датасет: содержимое не сошлось с описью, выпуск отклонён')
-      return
+      return 'failed'
     }
 
     const file: DatasetFile = {
@@ -259,7 +271,7 @@ export function updateDatasetNamesInBackground(force = false): Promise<void> | u
     const ok = await Bridge.files.write(DATASET_FILE, JSON.stringify(file))
     if (!ok) {
       Logger('WARN', 'Датасет: новый выпуск не записался на диск')
-      return
+      return 'failed'
     }
 
     // Отпечаток запоминается только после записи: он значит «на диске ровно этот выпуск». Сохранённый
@@ -268,13 +280,13 @@ export function updateDatasetNamesInBackground(force = false): Promise<void> | u
     await Bridge.storage.set(CHECKED_AT_KEY, Date.now())
 
     loading = null
-    await initDatasetNames()
+    if (!(await initDatasetNames()) || installedBuiltAt !== index.builtAt) return 'failed'
     Logger('DB', `Датасет обновлён до сборки ${index.builtAt}: имён ${titles.count}`)
+    return 'updated'
   })()
-
-  updating
-    .catch((e) => {
+    .catch((e): DataUpdate => {
       Logger('WARN', 'Датасет: фоновое обновление не удалось', e)
+      return 'failed'
     })
     .finally(() => {
       updating = null

@@ -400,6 +400,12 @@ export function usePlayer(mediaId: Ref<number>): PlayerView {
 
   /** Переспросить ссылки открыто: человек уже смотрит на отказ. */
   function refresh(): void {
+    // Если ошибка произошла до выбора серии, запрашивать её ссылку ещё рано.
+    if (!episode.value) {
+      void load()
+      return
+    }
+
     trouble.value = ''
     void resolve(++run)
   }

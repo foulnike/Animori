@@ -3,34 +3,27 @@
 // Подпись режется по двум строкам: ширина трека жёсткая, слитное имя вылезало за плитку.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
 
-import { fetchMalIds } from '@/api/anilist-media'
 import {
   fetchMediaPeople,
   type CharacterRef,
   type PersonRef,
   type StaffRef,
 } from '@/api/anilist-people'
-import {
-  getRussianPerson,
-  peekRussianPerson,
-  prefetchRussianPeople,
-  type PersonKind,
-  type RussianPerson,
-} from '@/core/person-title'
+import type { PersonKind, RussianPerson } from '@/core/person-title'
 import { settings } from '@/core/settings'
+import { translatePersonNames } from '../person-names'
 import { Logger } from '@/utils/logger'
 
 import { openPerson } from '../person-layer'
 import { gridCols, wholeRows } from '../grid-fit'
 
+import FoldRows from './FoldRows.vue'
 import { CREW_WORDS } from './crew-words'
 
 const props = defineProps<{ mediaId: number }>()
 
-/** Сколько авторов видно до раскрытия хвоста. Восемь, а не шесть: сетка встаёт в четыре колонки,
- * и шесть плиток оставляли второй ряд наполовину пустым. Это десктопная норма и только отправная
- * точка: на приставке колонок девять, и восемь занимали один ряд на девять с пустым слотом. */
-const STAFF_HEAD = 8
+/** Количество авторов в свёрнутой панели. */
+const STAFF_HEAD = 4
 
 /** Сколько заглушек класть на полку, пока люди едут. */
 const HOLD_FACES = 8
@@ -61,20 +54,21 @@ const crewBox = ref<HTMLElement | null>(null)
 /** Колонок в сетке авторов по факту. Пока сетки не было в разметке — ноль, и норма остаётся прежней. */
 const crewCols = ref(0)
 
-/** Сколько авторов показывать свёрнутыми: целое число рядов от десктопной нормы. */
+/** Свёрнутый блок авторов показывает полные ряды. */
 const crewHead = computed<number>(() => wholeRows(STAFF_HEAD, crewCols.value))
 
 /** Меряем колонки по готовой раскладке, после того как Vue поставит сетку в разметку. */
 async function measureCrew(): Promise<void> {
   await nextTick()
-  const found = gridCols(crewBox.value)
+  const found = gridCols(crewBox.value?.querySelector<HTMLElement>('.am-crew') ?? null)
   // Пока колонки не измерились, держим прежнюю норму: показать надо что-то, а не ноль плиток.
   if (found > 0) crewCols.value = found
 }
 
-const shownCrew = computed<StaffRef[]>(() =>
-  wide.value ? crew.value : crew.value.slice(0, crewHead.value),
-)
+const crewGroups = computed(() => [
+  crew.value.slice(0, crewHead.value),
+  crew.value.slice(crewHead.value),
+])
 
 const hiddenCrew = computed<number>(() => Math.max(0, crew.value.length - crewHead.value))
 
@@ -159,43 +153,12 @@ async function beginRussian(mine: number): Promise<void> {
       if (person.voice) queue.push({ kind: 'staff', person: person.voice })
     }
   }
-  if (queue.length === 0) return
-
-  // MAL id нынешнего аниме: на нём и массовый проход, и гард тёзок.
-  let malId: number | undefined
-  try {
-    malId = (await fetchMalIds([props.mediaId])).get(props.mediaId)
-  } catch (e) {
-    Logger('WARN', `Русские имена: MAL id аниме ${props.mediaId} не добыт`, e)
-  }
-
-  if (malId) {
-    const left = await prefetchRussianPeople(malId, queue)
-    if (mine !== run) return
-
-    // Список ролей разрешил большинство разом: подметаем в плитки.
-    for (const entry of queue) {
-      const card = peekRussianPerson(entry.kind, entry.person.personId)
-      if (card) russian.set(personKey(entry.kind, entry.person.personId), card)
-    }
-
-    // Кого список не покрыл — добираем точечно, по одному.
-    for (const entry of left) {
-      if (mine !== run) return
-      const card = await getRussianPerson(entry.kind, entry.person, [malId])
-      if (mine !== run) return
-      if (card) russian.set(personKey(entry.kind, entry.person.personId), card)
-    }
-    return
-  }
-
-  // Без номера MAL массового прохода нет: все идут точечным поиском.
-  for (const entry of queue) {
-    if (mine !== run) return
-    const card = await getRussianPerson(entry.kind, entry.person)
-    if (mine !== run) return
-    if (card) russian.set(personKey(entry.kind, entry.person.personId), card)
-  }
+  await translatePersonNames(
+    props.mediaId,
+    queue,
+    () => mine === run,
+    (entry, name) => russian.set(personKey(entry.kind, entry.person.personId), name),
+  )
 }
 
 /** Открывает человека окошком поверх экрана: уход на сайт тут ни к чему. */
@@ -231,7 +194,7 @@ watch(crew, () => {
 <template>
   <div v-if="busy && empty" class="am-panel am-folk">
     <h3 class="am-h3">Персонажи</h3>
-    <div class="am-rail">
+    <div class="am-rail am-cards">
       <span v-for="at in HOLD_FACES" :key="at" class="am-skeleton am-face__wait" />
     </div>
   </div>
@@ -280,53 +243,44 @@ watch(crew, () => {
     </div>
 
     <div v-if="crew.length > 0" class="am-panel am-folk">
-      <div class="am-bar">
-        <h3 class="am-h3">Авторы</h3>
-        <span class="am-bar__gap" />
-        <button
-          v-if="hiddenCrew > 0"
-          class="am-btn am-btn--ghost am-crew__fold"
-          type="button"
-          @click="wide = !wide"
-        >
-          {{ wide ? 'Свернуть' : `Ещё ${hiddenCrew}` }}
-        </button>
+      <h3 class="am-h3">Авторы</h3>
+      <div ref="crewBox">
+        <FoldRows v-for="(group, i) in crewGroups" :key="i" :open="i === 0 || wide">
+          <div class="am-crew" :class="{ extra: i && group.length }">
+            <button
+              v-for="person in group"
+              :key="`${person.personId}-${person.role ?? ''}`"
+              v-tip="personHint('staff', person)"
+              class="am-mate"
+              type="button"
+              @click="onShow('staff', person)"
+            >
+              <img
+                v-if="person.image"
+                class="am-mate__art"
+                :src="person.image"
+                :alt="person.name"
+                loading="lazy"
+                decoding="async"
+              />
+              <span v-else class="am-mate__art am-mate__art--empty" aria-hidden="true">
+                {{ letter(person.name) }}
+              </span>
+
+              <span class="am-mate__text">
+                <span class="am-mate__name">{{ displayName('staff', person) }}</span>
+                <span v-if="crewWord(person.role)" class="am-mate__role">
+                  {{ crewWord(person.role) }}
+                </span>
+              </span>
+            </button>
+          </div>
+        </FoldRows>
       </div>
-
-      <div ref="crewBox" class="am-crew" :class="{ 'am-crew--capped': !wide }">
-        <button
-          v-for="person in shownCrew"
-          :key="`${person.personId}-${person.role ?? ''}`"
-          v-tip="personHint('staff', person)"
-          class="am-mate"
-          type="button"
-          @click="onShow('staff', person)"
-        >
-          <img
-            v-if="person.image"
-            class="am-mate__art"
-            :src="person.image"
-            :alt="person.name"
-            loading="lazy"
-            decoding="async"
-          />
-          <span v-else class="am-mate__art am-mate__art--empty" aria-hidden="true">
-            {{ letter(person.name) }}
-          </span>
-
-          <span class="am-mate__text">
-            <span class="am-mate__name">{{ displayName('staff', person) }}</span>
-            <span v-if="crewWord(person.role)" class="am-mate__role">
-              {{ crewWord(person.role) }}
-            </span>
-          </span>
-        </button>
-      </div>
-
-      <!-- Телефон: кнопка хвоста стоит под прокруткой сетки, а не в шапке — палец дотягивается до неё. -->
       <button
         v-if="hiddenCrew > 0"
         class="am-btn am-btn--ghost am-crew__more"
+        :aria-expanded="wide"
         type="button"
         @click="wide = !wide"
       >
@@ -339,65 +293,42 @@ watch(crew, () => {
 <style scoped>
 /* Ширина лица одним токеном: трек полки, плитка и заглушка иначе повторяли бы цифру три раза и
    расходились. Сам токен в :root (theme.css): на том же размере идёт полка франшизы. */
-.am-folk {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  border-radius: var(--am-r-leaf);
-}
-
-/* Засечка акцентом вместо голого заголовка: панелей на карточке много. */
-.am-folk .am-h3 {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-}
-
-.am-folk .am-h3 {
-}
-
-/* Мягкий сход у правого края: полка длинная и без подсказки обрывалась бы на полуплитке.
-   Размер трека — общий, в `.am-cards` (theme.css): он один на персонажей и на франшизу. */
-.am-folk .am-rail {
-  mask-image: linear-gradient(to right, #000 94%, transparent);
-}
-
 .am-face__wait {
   width: var(--am-face);
   aspect-ratio: 2 / 3;
-  border-radius: var(--am-r-leaf);
+  border-radius: var(--am-poster-radius);
 }
 
-/* Авторов единицы: полка из четырёх плиток смотрелась бы обрубком. */
+.am-face__name {
+  min-height: 2.6em;
+  font-family: var(--am-heading-font);
+}
+
+.am-face__role {
+  padding: 3px 5px;
+  max-width: calc(100% - 8px);
+  bottom: 4px;
+  left: 4px;
+  font-size: 11px;
+  color: #eef3fb;
+  background: #0b1018d9;
+  border-radius: var(--am-poster-radius);
+}
+
+/* У авторов нет прокрутки внутри страницы. Раскрытие дополняет общий поток. */
 .am-crew {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
 }
 
-/* Кнопка хвоста живёт под сеткой на телефоне; на широком окне хвостом ведает шапка. */
+.am-crew.extra {
+  padding-top: 8px;
+}
 .am-crew__more {
-  display: none;
-}
-
-@media (max-width: 640px) {
-  /* Контейнер всегда вмещает ровно три строки. Раскрытие добавляет остальные
-     карточки в этот же scroll-box и не увеличивает высоту блока. */
-  .am-crew {
-    height: 210px;
-    max-height: 210px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .am-crew__fold {
-    display: none;
-  }
-
-  .am-crew__more {
-    display: inline-flex;
-    align-self: flex-start;
-  }
+  width: 100%;
+  min-height: var(--am-touch);
+  margin-top: 8px;
 }
 
 .am-mate {
@@ -412,7 +343,7 @@ watch(crew, () => {
   cursor: pointer;
   background: var(--am-fill-1);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  border-radius: var(--am-r-m);
   transition:
     background-color var(--am-fast) var(--am-ease),
     border-color var(--am-fast) var(--am-ease),
@@ -450,19 +381,15 @@ watch(crew, () => {
 }
 
 .am-mate__name {
-  overflow: hidden;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .am-mate__role {
-  overflow: hidden;
-  font-size: 11.5px;
-  color: var(--am-faint);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12px;
+  color: var(--am-dim);
+  overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {

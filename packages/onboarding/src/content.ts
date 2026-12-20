@@ -6,6 +6,7 @@ export type FeatureKey = 'player' | 'lists' | 'transfer' | 'cloud'
 export interface OnboardingAssets {
   icon: string
   desktop?: { background: Component }
+  phone?: { pushBackStop: (handler: () => boolean) => () => void }
   television?: {
     documentCodes: Readonly<Record<(typeof DOCUMENTS)[number]['id'], string>>
     repositoryCode: string

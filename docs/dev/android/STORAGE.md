@@ -16,6 +16,8 @@
 
 `core/db.ts` хранит ответы API в IndexedDB с типами срока действия из `core/cache-life.ts`. `core/dataset-names.ts` загружает сжатые файлы `animori-data`: `index.json`, `titles-anime.json.gz` и `map-mal-anilist.json.gz`. Проверяются версия и SHA-256; распакованный файл хранится как `animori-dataset.json`.
 
+`core/kodik-index.ts` использует встроенный индекс и сохраняет более свежий `kodik-v1.json` в `animori-kodik.json`. Интервал проверки — около двух часов, срок действия — 24 часа.
+
 При разрешении названия используются память текущего запуска, датасет, IndexedDB и сетевой API. Источник русских названий в рантайме — Shikimori; датасет снижает число сетевых запросов.
 
 ## Импорт, экспорт и облако

@@ -12,6 +12,7 @@ pub const ALLOWED: &[&str] = &[
     "https://s4.anilist.co/*",
     "https://github.com/foulnike/Animori/*",
     "https://api.github.com/repos/foulnike/Animori/*",
+    "https://v1.kod-api.com/*",
     "https://kodik-api.com/*",
     "https://kodikplayer.com/*",
     "https://*.solodcdn.com/*",

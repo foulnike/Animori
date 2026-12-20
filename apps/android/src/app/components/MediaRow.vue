@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import ArtworkImage from './ArtworkImage.vue'
+import TileMark from './TileMark.vue'
+import { statusGlyph, statusWord } from '../labels'
+
 // Строка списка: то же аниме, что на плитке, но в один этаж; два вида — без постера и с миниатюрой.
 // Кнопка правки — сестра строки, а не её содержимое: кнопку в кнопку вложить нельзя, браузер выкидывает её наружу.
 
@@ -8,7 +12,8 @@ const props = withDefaults(
     facts?: string
     cover?: string | null
     color?: string | null
-    mark?: string | null
+    ownScore?: string | null
+    listStatus?: string | null
     repeat?: number
     ongoing?: boolean
     /** Анонс: аниме объявлено, но ни одной серии ещё не вышло. */
@@ -16,6 +21,7 @@ const props = withDefaults(
     own?: string | null
     done?: number
     adult?: boolean
+    regulated?: boolean
     /** Показывать ли миниатюру постера слева. */
     art?: boolean
     /** Есть ли что править: вне своих списков записи нет и кнопки тоже. */
@@ -25,13 +31,15 @@ const props = withDefaults(
     facts: '',
     cover: null,
     color: null,
-    mark: null,
+    ownScore: null,
+    listStatus: null,
     repeat: 0,
     ongoing: false,
     soon: false,
     own: null,
     done: 0,
     adult: false,
+    regulated: false,
     art: false,
     editable: false,
   },
@@ -60,32 +68,39 @@ function barHint(): string {
     :class="{ 'am-row--art': art, 'am-row--bar': done > 0, 'am-row--edit': editable }"
   >
     <button v-tip="title" class="am-row__hit" type="button" @click="emit('open')">
-      <img
-        v-if="art && cover"
-        class="am-row__art"
-        :src="cover"
-        :alt="title"
-        loading="lazy"
-        decoding="async"
-      />
-      <span v-else-if="art" class="am-row__art am-row__art--empty" aria-hidden="true">
-        {{ title.slice(0, 1) }}
+      <span v-if="art" class="am-row__art am-row__art--empty am-poster" aria-hidden="true">
+        <ArtworkImage :src="cover">
+          <template #placeholder="{ pending }">
+            <span v-if="!pending">{{ title.slice(0, 1) }}</span>
+          </template>
+        </ArtworkImage>
       </span>
 
       <span class="am-row__text">
         <span class="am-row__name">{{ title }}</span>
 
         <span class="am-row__facts">
+          <span
+            v-if="listStatus"
+            class="am-row__status"
+            :data-list-status="listStatus"
+            role="img"
+            :aria-label="statusWord(listStatus) ?? undefined"
+            ><TileMark
+              :name="statusGlyph(listStatus)"
+              class="am-status-glyph"
+              :data-list-status="listStatus"
+          /></span>
           <span v-if="facts">{{ facts }}</span>
           <span v-if="own">{{ own }}</span>
           <span v-if="repeat > 0">↻ {{ repeat }}</span>
           <span v-if="ongoing" class="am-row__live">идёт</span>
           <span v-else-if="soon" class="am-row__soon">анонс</span>
-          <span v-if="adult" class="am-row__adult">18+</span>
+          <span v-if="adult || regulated" class="am-row__adult">18+</span>
         </span>
       </span>
 
-      <span v-if="mark" class="am-row__mark">{{ mark }}</span>
+      <span v-if="ownScore" class="am-row__mark">{{ ownScore }}</span>
 
       <!-- Полоса лежит по нижней кромке строки, а не в колонке текста: шкала во всю ширину сама показывает, где у пройденного конец. -->
       <span v-if="done > 0" v-tip="barHint()" class="am-line am-row__line">
@@ -104,11 +119,7 @@ function barHint(): string {
       aria-label="Изменить запись"
       @click="emit('edit')"
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d="M2.2 5.4h6.1M11.3 5.4h2.5M2.2 10.6h2.5M7.6 10.6h6.2" />
-        <circle cx="9.8" cy="5.4" r="1.7" />
-        <circle cx="6.1" cy="10.6" r="1.7" />
-      </svg>
+      <TileMark name="edit" />
     </button>
   </li>
 </template>
@@ -124,30 +135,23 @@ function barHint(): string {
 .am-row__hit {
   position: relative;
   display: flex;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
   width: 100%;
-  min-height: 46px;
-  padding: 7px 14px;
+  min-height: 56px;
+  padding: 8px 10px;
   font: inherit;
   color: inherit;
   text-align: left;
   cursor: pointer;
   background: var(--am-fill-1);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  border-radius: var(--am-r-m);
   transition:
     color var(--am-fast) var(--am-ease),
     background-color var(--am-fast) var(--am-ease),
     border-color var(--am-fast) var(--am-ease),
     transform var(--am-fast) var(--am-ease);
-}
-
-/* Строка с миниатюрой выше и уже не капсула: капсула высотой в 74 пикселя читается таблеткой, и прямоугольный постер в неё не вписывается. */
-.am-row--art .am-row__hit {
-  min-height: 74px;
-  padding: 8px 16px 8px 10px;
-  border-radius: var(--am-r-m);
 }
 
 /* Полоса стоит над кромкой, а не на ней: без запаса снизу она легла бы на границу строки и читалась как подчёркивание. */
@@ -157,29 +161,15 @@ function barHint(): string {
 
 /* Отступ под правку держится всегда, а не только под курсором: иначе название с оценкой дёргались при наведении. */
 .am-row--edit .am-row__hit {
-  padding-right: 48px;
-}
-
-.am-row__hit:hover:where(:not(.am-lite *)),
-.am-row__hit:focus-visible {
-  background: var(--am-hover);
-  border-color: rgb(var(--am-accent-rgb) / 0.45);
-  transform: translateY(-1px);
-}
-
-.am-row__hit:hover:where(:not(.am-lite *)) .am-row__name,
-.am-row__hit:focus-visible .am-row__name {
-  color: var(--am-accent);
+  padding-right: 50px;
 }
 
 .am-row__art {
+  position: relative;
   flex: none;
-  width: 40px;
-  height: 58px;
-  object-fit: cover;
+  width: 46px;
   background: var(--am-fill-2);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-s);
 }
 
 .am-row__art--empty {
@@ -197,23 +187,31 @@ function barHint(): string {
   min-width: 0;
 }
 
-/* Название в одну строку с отсечкой: ровный шаг строк важнее полного имени — полное покажет подпись. */
 .am-row__name {
   overflow: hidden;
-  font-size: 13.5px;
-  font-weight: 600;
+  font-family: var(--am-heading-font);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color var(--am-fast) var(--am-ease);
+}
+
+.am-row--art .am-row__name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .am-row__facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 1px 6px;
   align-items: center;
   font-size: 12px;
-  color: var(--am-faint);
+  color: var(--am-dim);
 }
 
 .am-row__live {
@@ -222,7 +220,7 @@ function barHint(): string {
 
 /* Анонс тише идущего сезона: событие будущее, а не сегодняшнее. */
 .am-row__soon {
-  color: var(--am-accent);
+  color: var(--am-link-text);
 }
 
 .am-row__adult {
@@ -235,7 +233,7 @@ function barHint(): string {
   position: absolute;
   right: 18px;
   bottom: 7px;
-  left: 18px;
+  left: 10px;
   width: auto;
   height: 4px;
   border-radius: var(--am-r-cap);
@@ -245,85 +243,49 @@ function barHint(): string {
    Край здесь не капсула, а мягкий угол, поэтому справа хватает шестнадцати. */
 .am-row--art .am-row__line {
   right: 16px;
-  left: 62px;
+  left: 64px;
 }
 
 /* При кнопке правки полоса не дотягивается до края: иначе её конец уходит под круг и сто процентов от девяноста не отличить. */
 .am-row--edit .am-row__line {
-  right: 48px;
+  right: 50px;
 }
 
 .am-row__mark {
   flex: none;
+  white-space: nowrap;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--am-warn);
   font-variant-numeric: tabular-nums;
 }
 
-/* Правка лежит поверх правого края строки и просыпается под курсором. Полностью прятать нельзя:
-   с клавиатуры до неё надо доезжать, поэтому гаснет она прозрачностью, а не display: none. */
 .am-row__edit {
   position: absolute;
   top: 50%;
-  right: 9px;
+  right: 3px;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--am-touch);
+  height: var(--am-touch);
   padding: 0;
   color: var(--am-dim);
   cursor: pointer;
-  background: var(--am-fill-2);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  opacity: 0;
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease),
-    opacity var(--am-fast) var(--am-ease);
+  background: transparent;
+  border: 0;
+  border-radius: var(--am-r-s);
   transform: translateY(-50%);
 }
 
-/* У строки с полосой середина смещена вниз отступом под шкалу: круг выравнивается по тексту, а не по всей высоте с полосой. */
-.am-row--bar .am-row__edit {
-  top: calc(50% - 4px);
+.am-row__edit :deep(svg) {
+  color: inherit;
 }
 
-.am-row:hover:where(:not(.am-lite *)) .am-row__edit,
-.am-row:focus-within .am-row__edit {
-  opacity: 1;
+.am-row__status {
+  display: inline-flex;
 }
-
-.am-row__edit:hover:where(:not(.am-lite *)),
-.am-row__edit:focus-visible {
-  color: var(--am-accent);
-  background: var(--am-hover);
-  border-color: rgb(var(--am-accent-rgb) / 0.55);
-  opacity: 1;
-}
-
-.am-row__edit svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-/* Где курсора нет вовсе — кнопка видна сразу: навести пальцем нельзя. */
-@media (hover: none) {
-  .am-row__edit {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .am-row__hit:hover:where(:not(.am-lite *)),
-  .am-row__hit:focus-visible {
-    transform: none;
-  }
+.am-row__status :deep(svg) {
+  width: 14px;
+  height: 14px;
 }
 </style>

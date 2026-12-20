@@ -7,6 +7,7 @@ import {
   LIFE_CARD_AIRING,
   LIFE_CARD_FINISHED,
   LIFE_SEARCH,
+  LIFE_SHELF_TOP,
 } from '../core/cache-life'
 import { datasetMalId, initDatasetNames } from '../core/dataset-names'
 import { dbGet, dbGetMany, dbSet } from '../core/db'
@@ -340,24 +341,52 @@ export interface StudioRef {
   main: boolean
 }
 
+// Храним исходные ответы полки. Отбор и дедупликация применяются заново при каждом показе.
+async function studioShelfData<T>(
+  key: string,
+  fetch: () => Promise<T>,
+  valid: (data: T) => boolean,
+): Promise<T> {
+  const cached = await dbGet<MediaCacheRecord<T>>('mediaCache', key).catch(() => null)
+  const saved = cached?.data && valid(cached.data) ? cached : null
+  if (saved && isFresh(key, saved.ts, LIFE_SHELF_TOP)) return saved.data
+  try {
+    const data = await fetch()
+    if (!valid(data)) return saved?.data ?? data
+    await dbSet('mediaCache', { key, data, ts: Date.now() }).catch((e) =>
+      Logger('WARN', 'Главная: не удалось сохранить студии', e),
+    )
+    return data
+  } catch (e) {
+    if (saved) return saved.data
+    throw e
+  }
+}
+
 export async function fetchFeaturedStudios(): Promise<StudioRef[]> {
-  return once('featured-animation-studios', async () => {
-    const reply = await anilistQuery<{
-      Page?: { studios?: Array<{ id: number; name: string; isAnimationStudio: boolean }> }
-    }>(
-      `{
+  return once('featured-animation-studios', () =>
+    studioShelfData(
+      'home-studios:v1',
+      async () => {
+        const reply = await anilistQuery<{
+          Page?: { studios?: Array<{ id: number; name: string; isAnimationStudio: boolean }> }
+        }>(
+          `{
       Page(page: 1, perPage: 24) {
         studios(sort: [FAVOURITES_DESC]) { id name isAnimationStudio }
       }
     }`,
-      {},
-    )
-    const studios = reply.data?.Page?.studios
-    if (!Array.isArray(studios)) throw new Error('AniList не вернул студии.')
-    return studios
-      .filter((studio) => studio?.isAnimationStudio && studio.name)
-      .map((studio) => ({ studioId: studio.id, name: studio.name, main: true }))
-  })
+          {},
+        )
+        const studios = reply.data?.Page?.studios
+        if (!Array.isArray(studios)) throw new Error('AniList не вернул студии.')
+        return studios
+          .filter((studio) => studio?.isAnimationStudio && studio.name)
+          .map((studio) => ({ studioId: studio.id, name: studio.name, main: true }))
+      },
+      (items) => Array.isArray(items) && items.length > 0,
+    ),
+  )
 }
 
 /** Подробности тайтла для карточки: в снимке их нет — снимок держит состояние списка, описания и
@@ -931,14 +960,24 @@ async function loadStudioWorks(
   previous: ReadonlyArray<MediaBrief>,
   sort: 'POPULARITY_DESC' | 'SCORE_DESC',
 ): Promise<StudioPage | null> {
-  const reply = await anilistQuery<StudioReply>(STUDIO_QUERY, {
-    id: studioId,
-    page,
-    perPage: sort === 'SCORE_DESC' ? 25 : STUDIO_PAGE_SIZE,
-    sort: [sort],
-    ...(sort === 'SCORE_DESC' ? { main: true } : {}),
-  })
+  const query = () =>
+    anilistQuery<StudioReply>(STUDIO_QUERY, {
+      id: studioId,
+      page,
+      perPage: sort === 'SCORE_DESC' ? 25 : STUDIO_PAGE_SIZE,
+      sort: [sort],
+      ...(sort === 'SCORE_DESC' ? { main: true } : {}),
+    })
 
+  const reply =
+    sort === 'SCORE_DESC'
+      ? await studioShelfData(
+          `home-studio:v1:${studioId}:${page}`,
+          query,
+          (result) =>
+            result?.data?.Studio?.id === studioId && Array.isArray(result.data.Studio.media?.nodes),
+        )
+      : await query()
   const studio = reply.data?.Studio
   if (!studio || typeof studio.id !== 'number') {
     Logger('WARN', `Студия ${studioId}: сервер её не назвал`, reply.errors)

@@ -5,7 +5,7 @@ use std::fs;
 use tauri::{AppHandle, Manager};
 
 /// Разрешённые имена. Список, а не проверка символов: так команда не станет класть в каталог что угодно. animori-dataset.json — датасет, сверка отпечатков.
-const ALLOWED: &[&str] = &["animori-snapshot.json", "animori-dataset.json"];
+const ALLOWED: &[&str] = &["animori-snapshot.json", "animori-dataset.json", "animori-kodik.json"];
 
 /// Потолок записи. Снимок на десять тысяч записей — около мегабайта, датасет названий — около четырёх, так что восемь с запасом.
 const MAX_BYTES: usize = 8 * 1024 * 1024;

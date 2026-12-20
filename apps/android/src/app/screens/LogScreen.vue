@@ -186,7 +186,6 @@ onBeforeUnmount(() => {
 <template>
   <section class="am-page">
     <div class="am-log__top">
-      <h2 class="am-h2">Журнал</h2>
       <span v-tip="'Строк на экране'" class="am-log__num">{{ rows.length }}</span>
       <span class="am-bar__gap" />
       <button
@@ -210,7 +209,7 @@ onBeforeUnmount(() => {
           <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
         </svg>
       </button>
-      <button class="am-btn am-btn--ghost" type="button" @click="onClear">Очистить журнал</button>
+      <button class="am-btn am-btn--ghost" type="button" @click="onClear">Очистить</button>
     </div>
 
     <div class="am-log__kinds">
@@ -249,28 +248,21 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="budgetOn" class="am-log__panel">
-      <table class="am-log__grid">
-        <thead>
-          <tr>
-            <th>Источник</th>
-            <th>Запросов за минуту</th>
-            <th>Осталось</th>
-            <th>Темп</th>
-            <th>Пауза</th>
-            <th>Запросов за сеанс</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="one in budget" :key="one.name">
-            <td>{{ one.name }}</td>
-            <td>{{ one.inWindow }} / {{ one.ceiling }}</td>
-            <td>{{ one.remaining }}</td>
-            <td>{{ one.intervalMs }} мс</td>
-            <td>{{ one.pauseRemaining > 0 ? secs(one.pauseRemaining) : '—' }}</td>
-            <td>{{ one.sentTotal }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <section v-for="one in budget" :key="one.name" class="am-log__source">
+        <h2 class="am-h3">{{ one.name }}</h2>
+        <dl>
+          <dt>Запросов за минуту</dt>
+          <dd>{{ one.inWindow }} / {{ one.ceiling }}</dd>
+          <dt>Осталось</dt>
+          <dd>{{ one.remaining }}</dd>
+          <dt>Темп</dt>
+          <dd>{{ one.intervalMs }} мс</dd>
+          <dt>Пауза</dt>
+          <dd>{{ one.pauseRemaining > 0 ? secs(one.pauseRemaining) : '—' }}</dd>
+          <dt>Запросов за сеанс</dt>
+          <dd>{{ one.sentTotal }}</dd>
+        </dl>
+      </section>
     </div>
 
     <div v-if="store" class="am-log__panel">
@@ -368,7 +360,7 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   min-width: 48px;
-  min-height: 48px;
+  min-height: var(--am-touch);
 }
 
 .am-log__top {
@@ -430,32 +422,35 @@ onBeforeUnmount(() => {
   margin: 10px 0 0;
 }
 
-.am-log__grid {
-  width: 100%;
-  font-size: 13px;
-  border-collapse: collapse;
+.am-log__source + .am-log__source {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--am-line);
+}
+
+.am-log__source dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  margin: 0;
+  color: var(--am-dim);
+}
+
+.am-log__source dd {
+  margin: 0;
+  color: var(--am-text);
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.am-log__grid th {
-  padding: 0 10px 8px 0;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--am-faint);
-  text-align: left;
-  letter-spacing: 0.04em;
+.am-log__tools button {
+  flex: 1 1 140px;
+  padding: 6px;
 }
 
-.am-log__grid td {
-  padding: 6px 10px 6px 0;
-  color: var(--am-text);
-  border-top: 1px solid var(--am-line-soft);
-}
-
-/* Склад — не таблица: пар «что» и «сколько» много, а колонок две, и на узком окне сетка ложится в столбец сама. */
 .am-log__store {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 4px 18px;
   margin: 0;
   padding: 0;
@@ -482,7 +477,7 @@ onBeforeUnmount(() => {
 }
 
 .am-log__store--sum b {
-  color: var(--am-accent);
+  color: var(--am-link-text);
 }
 
 .am-log {
@@ -526,9 +521,10 @@ onBeforeUnmount(() => {
 }
 
 .am-log__head {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
 }
 
 /* Вид записи цветом: глаз находит ошибку в потоке быстрее, чем читает слово. */
@@ -549,16 +545,18 @@ onBeforeUnmount(() => {
 }
 
 .am-log__text {
-  flex: 1 1 auto;
+  grid-column: 1 / -1;
+  grid-row: 2;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--am-text);
   overflow-wrap: anywhere;
 }
 
 .am-log__open {
-  flex: 0 0 auto;
-  min-height: 28px;
+  grid-column: 3;
+  grid-row: 1;
+  min-height: var(--am-touch);
   padding: 0 12px;
   font-size: 12px;
 }

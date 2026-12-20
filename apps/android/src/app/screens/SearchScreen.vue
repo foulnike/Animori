@@ -14,6 +14,7 @@ import { Logger } from '@/utils/logger'
 
 import EmptyMark from '../components/EmptyMark.vue'
 import { searchWord } from '../search-keep'
+import ListSearch from '../components/ListSearch.vue'
 import MediaTile from '../components/MediaTile.vue'
 import { navigate } from '../router'
 import { toPlayAsk, toTileRow, type TileRow } from '../tile-row'
@@ -48,7 +49,10 @@ const page = ref(1)
 const asked = computed(() => tidyWord(word.value))
 
 /** Набранного мало для похода в каталог: показываем подсказку вместо пустоты. */
-const short = computed(() => asked.value !== '' && !isSearchable(asked.value))
+const short = computed(
+  () => asked.value !== '' && !isSearchable(asked.value) && !shortSubmitted.value,
+)
+const shortSubmitted = ref(false)
 
 /** СЧЁТЧИК ГОВОРИТ О ПОКАЗАННОМ: точное число приезжает только с последней страницы, а пока страницы
  * не кончились, AniList отдаёт оценку с потолком — над дюжиной постеров стояло «5000». */
@@ -262,7 +266,9 @@ async function search(add = false, force = false): Promise<void> {
 }
 
 /** Набор слова: запрос уходит после паузы, а не на каждую букву. */
-function onType(): void {
+function onType(value: string): void {
+  word.value = value
+  shortSubmitted.value = false
   if (timer !== null) clearTimeout(timer)
 
   // Пустому полю ждать нечего: выдачу надо снять сразу, заодно снимается ответ по стёртому слову.
@@ -284,6 +290,7 @@ function onEnter(): void {
   if (timer !== null) clearTimeout(timer)
   timer = null
 
+  shortSubmitted.value = true
   void search(false, true)
 }
 
@@ -327,21 +334,16 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="am-page">
-    <label class="am-hunt">
-      <span class="am-hunt__mark" aria-hidden="true">⌕</span>
-      <input
-        v-model="word"
-        class="am-hunt__field"
-        type="search"
-        aria-label="Название аниме"
-        placeholder="Название аниме"
-        @input="onType"
-        @keyup.enter="onEnter"
+    <header class="am-bar">
+      <ListSearch
+        :model-value="word"
+        label="Название аниме"
+        :count="rows.length ? countText : undefined"
+        :count-hint="countTip"
+        @update:model-value="onType"
+        @submit="onEnter"
       />
-      <span v-if="rows.length > 0" v-tip="countTip" class="am-hunt__num">
-        {{ countText }}
-      </span>
-    </label>
+    </header>
 
     <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
@@ -359,7 +361,10 @@ onBeforeUnmount(() => {
 
     <div v-else-if="short" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="keyboard" /></span>
-      <span>Автопоиск начинается от {{ MIN_WORD_LEN }} символов. Enter запускает поиск сразу.</span>
+      <span>Для автопоиска нужно {{ MIN_WORD_LEN }} символа.</span>
+      <button class="am-btn am-btn--soft" type="button" @click="onEnter">
+        Найти «{{ asked }}»
+      </button>
     </div>
 
     <div v-else-if="rows.length === 0 && !busy" class="am-empty">
@@ -379,14 +384,13 @@ onBeforeUnmount(() => {
         :cover="row.cover"
         :color="row.color"
         :score="row.score"
-        :mark="row.mark"
+        :list-status="row.listStatus"
         :own="row.own"
         :done="row.done"
         :soon="row.soon"
         :play="row.play"
         :adult="row.adult"
         :regulated="row.regulated"
-        stack-tags
         @open="open(row.mediaId)"
       />
     </ul>
@@ -400,79 +404,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Поле поиска — главный предмет экрана, а не одна из контролок в ряду. Обёртка — label: клик по капсуле ставит курсор в поле. */
-.am-hunt {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-height: clamp(48px, 5vw, 60px);
-  padding: 0 clamp(16px, 1.6vw, 24px);
-  cursor: text;
-  background: var(--am-glass);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  box-shadow: inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur)) saturate(1.4);
-  transition:
-    border-color var(--am-mid) var(--am-ease),
-    box-shadow var(--am-mid) var(--am-ease);
-}
-
-/* Кромка вместо обводки поверх капсулы: два кольца одно в другом выглядели браком рисования. */
-.am-hunt:focus-within {
-  border-color: rgb(var(--am-accent-rgb) / 0.6);
-  box-shadow:
-    inset 0 1px 0 var(--am-edge),
-    var(--am-sh-ring);
-}
-
-.am-hunt__mark {
-  font-size: 18px;
-  color: var(--am-faint);
-  transition: color var(--am-mid) var(--am-ease);
-}
-
-.am-hunt:focus-within .am-hunt__mark {
-  color: var(--am-accent);
-}
-
-/* Своё поле без рамки и фона: рамка живёт на капсуле выше. */
-.am-hunt__field {
-  flex: 1 1 auto;
-  min-width: 0;
-  font: inherit;
-  font-size: clamp(14px, 1.1vw, 16px);
-  color: var(--am-text);
-  background: none;
-  border: 0;
-}
-
-.am-hunt__field::placeholder {
-  color: var(--am-faint);
-}
-
-.am-hunt__field:focus {
-  outline: none;
-}
-
-/* Крестик очистки у type=search рисуется тёмным квадратом на светлой теме: приводим его к цвету текста. */
-.am-hunt__field::-webkit-search-cancel-button {
-  cursor: pointer;
-  filter: grayscale(1) opacity(0.6);
-}
-
-/* Счётчик внутри поля: отдельная строка ради одного числа сдвигала всю выдачу вниз. */
-.am-hunt__num {
-  flex: 0 0 auto;
-  padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--am-dim);
-  background: var(--am-fill-2);
-  border-radius: var(--am-r-cap);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Заглушка — элемент сетки, а общий .am-hold в слое тем сам сетка: внутри .am-grid его надо вернуть в колонку. */
 .am-hold {
   display: flex;

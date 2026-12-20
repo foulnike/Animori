@@ -10,6 +10,7 @@ import { seen } from './see-tile'
 import { initSplash } from './splash'
 import { tip } from './tip'
 import { eachEntry, initCollection } from '@/core/collection'
+import { startKodikIndex } from '@/core/kodik-index'
 import { initDatasetNames, updateDatasetNamesInBackground } from '@/core/dataset-names'
 import { hydrateLooks, peekLook, warmLooks } from '@/core/media-looks'
 import { loadCoversFromStore, prefetchCovers, type CoverPair } from '@/core/posters'
@@ -104,6 +105,7 @@ async function start(): Promise<void> {
   }
 
   void initDatasetNames()
+  startKodikIndex()
   updateDatasetNamesInBackground()
 
   // Постеры своей полки — после снимка и обликов, потому что адреса лежат там. Ошибка не роняет старт: без картинок приложение работает, просто сетка без сети останется пустой.

@@ -26,9 +26,19 @@ const consent = ref<HTMLInputElement | null>(null)
 
 const slide = computed(() => {
   const current = SLIDES[step.value] ?? SLIDES[0]
+  if (props.phone && current.kind === 'feature' && current.scene === 'player') {
+    return {
+      ...current,
+      description:
+        'Плеер открывается в альбомном режиме. Просмотр продолжается с сохранённой позиции.',
+    }
+  }
   if (!props.television || current.kind !== 'feature') return current
   return TV_FEATURE_SLIDES[current.scene] ?? current
 })
+const providers = computed(() =>
+  props.phone ? PROVIDERS.filter((entry) => entry.title !== 'AnimeThemes') : PROVIDERS,
+)
 const last = computed(() => step.value === SLIDES.length - 1)
 const nextDisabled = computed(
   () => saving.value || ((slide.value.kind === 'agreement' || last.value) && !agreed.value),
@@ -83,7 +93,7 @@ watch(step, (index) => {
     releaseBack?.()
     releaseBack = undefined
   } else {
-    releaseBack ??= props.television?.pushBackStop(() => {
+    releaseBack ??= (props.television ?? props.phone)?.pushBackStop(() => {
       void move(-1)
       return true
     })
@@ -139,7 +149,11 @@ async function next(): Promise<void> {
 <template>
   <main
     class="am-intro"
-    :class="{ 'am-intro--desktop': desktop, 'am-intro--television': television }"
+    :class="{
+      'am-intro--desktop': desktop,
+      'am-intro--television': television,
+      'am-intro--phone': phone,
+    }"
     aria-labelledby="am-intro-title"
   >
     <component :is="desktop.background" v-if="desktop" />
@@ -165,7 +179,7 @@ async function next(): Promise<void> {
 
             <template v-else-if="slide.kind === 'providers'">
               <ul class="am-intro__providers">
-                <li v-for="provider in PROVIDERS" :key="provider.title">
+                <li v-for="provider in providers" :key="provider.title">
                   <strong v-if="television">{{ provider.title }}</strong>
                   <a v-else :href="provider.url" @click.prevent="openLink(provider.url)">
                     {{ provider.title }} <span aria-hidden="true">↗</span>
@@ -292,7 +306,7 @@ async function next(): Promise<void> {
             >
               <path d="M19 12H5 M12 5l-7 7 7 7" />
             </svg>
-            <template v-else>Предыдущий</template>
+            <template v-else>{{ phone ? 'Назад' : 'Предыдущий' }}</template>
           </button>
           <button
             ref="nextButton"
@@ -315,7 +329,9 @@ async function next(): Promise<void> {
             >
               <path d="M5 12h14 M12 5l7 7-7 7" />
             </svg>
-            <template v-else>{{ last ? 'Открыть AniMori' : 'Следующий' }}</template>
+            <template v-else>{{
+              last ? 'Открыть AniMori' : phone ? 'Далее' : 'Следующий'
+            }}</template>
           </button>
         </div>
       </footer>

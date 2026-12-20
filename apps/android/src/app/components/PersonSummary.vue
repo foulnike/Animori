@@ -122,6 +122,6 @@ const canExpand = computed(() => preview.value.length < rows.value.length)
 
 .am-person-summary__value:deep(.am-rich__reveal) {
   min-height: 28px;
-  color: var(--am-accent);
+  color: var(--am-link-text);
 }
 </style>

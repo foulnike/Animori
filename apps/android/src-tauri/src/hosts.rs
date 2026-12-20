@@ -4,6 +4,7 @@
 
 pub const ALLOWED: &[&str] = &[
     "https://graphql.anilist.co/*",
+    "https://graphql.animethemes.moe/*",
     "https://shikimori.io/*",
     "https://shikimori.rip/*",
     "https://raw.githubusercontent.com/*",
@@ -12,6 +13,7 @@ pub const ALLOWED: &[&str] = &[
     "https://s4.anilist.co/*",
     "https://github.com/foulnike/Animori/*",
     "https://api.github.com/repos/foulnike/Animori/*",
+    "https://v1.kod-api.com/*",
     "https://kodik-api.com/*",
     "https://kodikplayer.com/*",
     "https://*.solodcdn.com/*",

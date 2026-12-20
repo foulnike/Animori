@@ -74,7 +74,6 @@ const {
   facts,
   ratings,
   franchiseRows,
-  franchiseHidden,
   load,
   studioLogo,
   franchiseName,
@@ -421,9 +420,6 @@ watch(card, (now) => {
               </article>
             </div>
 
-            <p v-if="franchiseHidden > 0" class="am-fran__hidden">
-              Скрыто с меткой 18+: {{ franchiseHidden }}
-            </p>
           </div>
 
           <div class="am-board__folk">

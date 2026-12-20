@@ -1,21 +1,36 @@
 <script setup lang="ts">
-// Знак приложения в рельсе: та же картинка, что иконкой окна (src-tauri/icons/128x128.png).
-// Взят 128×128, а не icon.png: в рельсе знак 34 px. Прозрачный: форму держит обводка (тёмная тема) или тёмный лепесток (светлая).
+import { useId } from 'vue'
 
 import markSrc from '../../../src-tauri/icons/128x128.png'
+
+const outlineId = useId()
 </script>
 
 <template>
-  <!-- alt пустой: рядом в рельсе название программы текстом.
-       draggable="false": иначе знак таскается мышью, как любая картинка в браузере — в окне приложения это выглядит поломкой. -->
-  <img class="am-mark" :src="markSrc" alt="" draggable="false" />
+  <svg class="am-mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+    <defs>
+      <filter :id="outlineId" color-interpolation-filters="sRGB">
+        <!-- Синий канал отличает тёмную заливку #0b0716 от фиолетового контура.
+             Исходная альфа сохраняет сглаживание по внешнему краю лепестков. -->
+        <feColorMatrix
+          values="0 0 0 0 0
+                  0 0 0 0 0
+                  0 0 0 0 0
+                  0 0 1.095 0 -0.095"
+        />
+        <feComposite in2="SourceAlpha" operator="in" result="outline" />
+        <feFlood flood-color="currentColor" />
+        <feComposite in2="outline" operator="in" />
+      </filter>
+    </defs>
+    <image :href="markSrc" width="128" height="128" :filter="`url(#${outlineId})`" />
+  </svg>
 </template>
 
 <style scoped>
-/* Ширины и высоты нет сознательно: их задаёт тот, кто ставит знак, и свой размер перебивал бы его класс. */
 .am-mark {
   display: block;
   flex: none;
-  object-fit: contain;
+  color: var(--am-accent-2);
 }
 </style>

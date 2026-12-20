@@ -19,6 +19,8 @@ import {
   type PullMode,
 } from '@/core/collection'
 import { datasetStatus, initDatasetNames } from '@/core/dataset-names'
+import DataCheck from '../../../../../packages/settings/DataCheck.vue'
+import { watchKodikStatus } from '@/core/kodik-index'
 import { clearCache, getDbStats } from '@/core/db'
 import { forgetCoverMemory, posterStats } from '@/core/posters'
 import { buildMalXml, malXmlFileName, parseMalXml } from '@/core/mal-xml'
@@ -186,6 +188,11 @@ const datasetText = ref('')
 /** Датасет старше STALE_DAYS: отдельный признак, а не слово в строке — число дней прочитают и не заметят. */
 const datasetStale = ref(false)
 
+const kodikStatus = ref({ text: '', stale: false })
+onBeforeUnmount(watchKodikStatus((status) => {
+  kodikStatus.value = status
+}))
+
 /** Порог подсветки возраста датасета — тридцать дней: столько пропускают три подряд упавшие недельные сборки.
  * Сторож в репозитории кричит на десятом дне, но письмо можно пропустить, а этот экран открывают сами. */
 const STALE_DAYS = 30
@@ -245,6 +252,10 @@ async function readState(): Promise<void> {
   // Датасет поднимается тем же общим обещанием, что и на старте:
   // второй цены чтения здесь нет.
   await initDatasetNames()
+  showDatasetStatus()
+}
+
+function showDatasetStatus(): void {
   const ds = datasetStatus()
   if (ds.loaded && ds.builtAt !== null) {
     const date = new Date(ds.builtAt).toLocaleDateString('ru-RU')
@@ -1277,7 +1288,13 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                 <li class="am-fact">
                   <span class="am-fact__name">Датасет названий</span>
                   <span class="am-fact__value" :class="{ 'am-fact__value--stale': datasetStale }">
-                    {{ datasetText }}
+                    <DataCheck source="names" @checked="showDatasetStatus">{{ datasetText }}</DataCheck>
+                  </span>
+                </li>
+                <li class="am-fact">
+                  <span class="am-fact__name">Индекс Kodik</span>
+                  <span class="am-fact__value" :class="{ 'am-fact__value--stale': kodikStatus.stale }">
+                    <DataCheck source="kodik">{{ kodikStatus.text }}</DataCheck>
                   </span>
                 </li>
               </ul>

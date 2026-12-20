@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // Кадры и трейлер тайтла. Два источника, и это не видно: трейлер даёт AniList, кадры — Шикимори. У кого нет страницы встраивания, окно не открывается — сразу наружу.
 
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { fetchMediaShots } from '@/api/media-shots'
 import { Bridge } from '@/bridge'
 import type { MediaClip, MediaShot, MediaTrailer } from '@/core/types'
 import { Logger } from '@/utils/logger'
 
-import { canOpenOutside, isWeakPlatform } from '../platform'
+import { canOpenOutside } from '../platform'
+import SettingsSheet from './SettingsSheet.vue'
+import { pushBackStop } from '../back-stop'
 import { setOrientation } from '../orient'
 import { useScrollLock } from '../scroll-lock'
 
@@ -19,27 +21,67 @@ const props = defineProps<{
   trailer: MediaTrailer | null
 }>()
 
-/** Сколько клеток в сетке плитки: восемь — четыре в ряд на двух строках и четыре в два
- *  ряда, когда кадр встаёт боком. Только при восьми ряд ложится ровно. */
-const GRID_SHOTS = 8
+/** Два ряда по два кадра в портрете. */
+const GRID_SHOTS = 4
 
 const shots = ref<MediaShot[]>([])
 const clips = ref<MediaClip[]>([])
 const busy = ref(false)
 
-/** Кадры не загрузились: источник ответил, а картинки не приехали. */
-const broken = ref(false)
+/** Ошибка отдельной миниатюры не прячет остальные и не блокирует оригинал. */
+const broken = ref(new Set<string>())
 
 /** Номер кадра в просмотре; −1 — просмотр закрыт. */
 const look = ref(-1)
+const frame = ref<{ index: number; url: string | null } | null>(null)
+let frameRequest = 0
+const track = ref<HTMLElement | null>(null)
+const side = ref(0)
+const adjacent = ref<string | null>(null)
+let slide: Animation | undefined
+
+function resetTrack(): void {
+  slide?.cancel()
+  slide = undefined
+  swipeX.value = 0
+  side.value = 0
+  adjacent.value = null
+}
+
+const frameGap = 12
+function frameOffset(direction: number): string {
+  return 'translateX(calc(' + direction * 100 + '% + ' + direction * frameGap + 'px))'
+}
+
+async function moveTrack(to: number): Promise<void> {
+  const el = track.value
+  if (!el?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const motion = el.animate(
+    [{ transform: 'translateX(' + swipeX.value + 'px)' }, { transform: frameOffset(to) }],
+    { duration: to ? 240 : 150, easing: 'cubic-bezier(.22,.7,.25,1)', fill: 'forwards' },
+  )
+  slide = motion
+  await motion.finished.catch(() => undefined)
+}
 
 const reel = ref(false)
 const reelFrame = ref<HTMLIFrameElement | null>(null)
 
 const gal = ref(false)
 
-// Любое окно кадров замирает фон: галерея, крупный кадр и трейлер.
-useScrollLock(() => gal.value || reel.value || look.value >= 0)
+// У галереи собственный обработчик «Назад» в SettingsSheet.
+const dialogOpen = computed(() => reel.value || look.value >= 0)
+useScrollLock(() => dialogOpen.value)
+watch(dialogOpen, (open, _wasOpen, onCleanup) => {
+  if (!open) return
+  onCleanup(
+    pushBackStop(() => {
+      if (!dialogOpen.value) return false
+      closeTop()
+      return true
+    }),
+  )
+})
 
 /** Картинки, которые уже отработали — приехали или отвалились. Файлы едут с чужого
  *  CDN: без заглушки плитка на секунду показывает пустые клетки. */
@@ -97,132 +139,147 @@ function onReelError(url: string | null): void {
 }
 
 /** Кадры плитки: счётчик остальных занимает последнюю клетку. */
-const rest = computed<number>(() => Math.max(0, shots.value.length - GRID_SHOTS))
-const cells = computed<MediaShot[]>(() =>
-  shots.value.slice(0, rest.value > 0 ? GRID_SHOTS - 1 : GRID_SHOTS),
+const cells = computed(() =>
+  shots.value.slice(0, shots.value.length > GRID_SHOTS ? GRID_SHOTS - 1 : GRID_SHOTS),
 )
+const rest = computed(() => shots.value.length - cells.value.length)
+
+function onThumbError(url: string): void {
+  broken.value.add(url)
+  markReady(url)
+}
 
 /** Показывать ли плитку: без кадров и без трейлера показывать нечего. */
 const empty = computed<boolean>(() => shots.value.length === 0 && reelTrailer.value === null)
 
-const nowShot = computed<MediaShot | null>(() => shots.value[look.value] ?? null)
-
 /** Подпись счётчика кадров: «12 из 55». */
-const lookText = computed<string>(() =>
-  shots.value.length === 0 ? '' : `${look.value + 1} из ${shots.value.length}`,
+const lookText = computed(() =>
+  look.value < 0 ? '' : `${(frame.value?.index ?? look.value) + 1} из ${shots.value.length}`,
 )
 
 /** Открывает просмотр на кадре. Номер зажимается по списку: у тайтла с одним кадром
  * стрелки всё равно показываются, и шаг за край вернул бы пустоту. */
 function openLook(at: number): void {
   if (shots.value.length === 0) return
+  frame.value = null
   look.value = Math.min(Math.max(at, 0), shots.value.length - 1)
+  void stepLook(0)
 }
 
-/** Шаг по кадрам с заворотом: с последнего — на первый. */
-function stepLook(by: number): void {
+/** Показывает следующий кадр после декодирования, сохраняя предыдущий до этого момента. */
+async function stepLook(by: number): Promise<void> {
   const count = shots.value.length
-  if (count === 0) return
-  look.value = (look.value + by + count) % count
-}
+  if (count === 0 || (count === 1 && by !== 0)) return
 
-/** Полный кадр текущего снимка доехал. Соседние прогреваются заранее (см. warm), чтобы
- *  свайп почти всегда находил картинку готовой. */
-const lookReady = computed<boolean>(() => {
-  const shot = nowShot.value
-  return shot !== null && ready.value.has(shot.original)
-})
+  if (slide) resetTrack()
+  const index = (look.value + by + count) % count
+  look.value = index
+  const shot = shots.value[index]!
+  const request = ++frameRequest
+  const image = new Image()
+  let url: string | null = null
+  for (const candidate of new Set([shot.original, shot.preview])) {
+    image.src = candidate
+    try {
+      await image.decode()
+      url = candidate
+      break
+    } catch {
+      if (request !== frameRequest || look.value < 0) return
+    }
+  }
+  if (request !== frameRequest || look.value < 0) return
+  if (by && frame.value && url && index !== frame.value.index) {
+    side.value = Math.sign(by)
+    adjacent.value = url
+    await nextTick()
+    if (request !== frameRequest) return
+    await moveTrack(-side.value)
+    if (request !== frameRequest) return
+  }
+  frame.value = { index, url }
+  resetTrack()
+}
 
 /** Соседний кадр грузим мимоходом: браузер положит его в свой кэш, и свайп не встанет
  *  на трёхбере. События настоящего <img> всё равно дождёмся сами. */
 function warm(at: number): void {
   const shot = shots.value[at]
-  if (!shot || ready.value.has(shot.original)) return
+  if (!shot || ready.value.has(shot.original) || broken.value.has(shot.original)) return
 
   const img = new Image()
   img.onload = () => markReady(shot.original)
-  img.onerror = () => markReady(shot.original)
+  img.onerror = () => broken.value.add(shot.original)
   img.src = shot.original
 }
 
 // Соседи тёплые в обе стороны: назад и вперёд свайпают одинаково часто.
 watch(look, (at) => {
-  if (at < 0) return
-  warm(at - 1)
-  warm(at + 1)
+  if (at < 0) {
+    frameRequest++
+    frame.value = null
+    resetTrack()
+    swiping.value = false
+    return
+  }
+  const count = shots.value.length
+  if (count < 2) return
+  warm((at - 1 + count) % count)
+  if (count > 2) warm((at + 1) % count)
 })
 
 /** Свайп по кадру: уезд в сторону пальца, въезд нового кадра с противоположной. Мыши не касаемся. */
 const swipeX = ref(0)
 const swiping = ref(false)
 
-/** Движение без пружины: кадр стоит у края и ждёт замены. */
-const flying = ref(false)
-
 let swipeFrom = 0
-let swipeW = 0
-let swipeTimer = 0
 
 /** Клик после свайпа не должен попасть в кнопку под пальцем. */
 let swallowClick = false
 
-/** Длительность уезда и въезда в CSS (.am-look__art); таймер идёт с небольшим запасом. */
-const SLIDE_MS = 200
-
 function onLookDown(event: PointerEvent): void {
-  if (event.pointerType === 'mouse' || look.value < 0) return
-
-  window.clearTimeout(swipeTimer)
-  flying.value = false
-  swiping.value = true
   swallowClick = false
+  if (event.pointerType === 'mouse' || look.value < 0 || shots.value.length < 2) return
+  if (event.target instanceof Element && event.target.closest('button')) return
+
+  if (!event.isPrimary || slide || frame.value?.index !== look.value) return
+  swiping.value = true
   swipeFrom = event.clientX
-  swipeW = (event.currentTarget as Element).getBoundingClientRect().width
   swipeX.value = 0
 }
 
 function onLookMove(event: PointerEvent): void {
-  if (!swiping.value) return
-  swipeX.value = event.clientX - swipeFrom
+  if (!swiping.value || !event.isPrimary) return
+  const dx = event.clientX - swipeFrom
+  const width = track.value?.clientWidth || window.innerWidth
+  swipeX.value = Math.min(width, Math.max(-width, dx))
+  const direction = -Math.sign(dx)
+  if (side.value === direction) return
+  side.value = direction
+  const count = shots.value.length
+  const neighbor = shots.value[(look.value + direction + count) % count]
+  adjacent.value = neighbor
+    ? ready.value.has(neighbor.original)
+      ? neighbor.original
+      : neighbor.preview
+    : null
 }
 
-function onLookUp(): void {
-  if (!swiping.value) return
+function onLookUp(event: PointerEvent): void {
+  if (!swiping.value || !event.isPrimary) return
   swiping.value = false
-
-  const dx = swipeX.value
-
-  // Маленький сдвиг — пружина на место, дальше без шага.
-  if (Math.abs(dx) < 48) {
-    swipeX.value = 0
+  const dx = event.clientX - swipeFrom
+  if (event.type === 'pointercancel' || Math.abs(dx) < 48) {
+    if (swipeX.value) {
+      const current = frameRequest
+      void moveTrack(0).then(() => {
+        if (current === frameRequest) resetTrack()
+      })
+    } else resetTrack()
     return
   }
-
   swallowClick = true
-  slide(dx < 0 ? -1 : 1)
-}
-
-/** Кадр довозится до края в сторону свайпа, заменяется там и заезжает обратно
- *  с противоположного края: новый кадр появляется со стороны, а не на месте старого. */
-function slide(dir: -1 | 1): void {
-  swipeX.value = dir * swipeW
-
-  swipeTimer = window.setTimeout(() => {
-    if (look.value < 0) return
-    stepLook(dir === -1 ? 1 : -1)
-
-    // Смена кадра кадром: без анимации у противоположного края...
-    flying.value = true
-    swipeX.value = -dir * swipeW
-
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        // ...и пружина въезда.
-        flying.value = false
-        swipeX.value = 0
-      })
-    })
-  }, SLIDE_MS)
+  void stepLook(dx < 0 ? 1 : -1)
 }
 
 function onLookClickCapture(event: MouseEvent): void {
@@ -258,18 +315,10 @@ function openOut(url: string): void {
   })
 }
 
-/** Закрывает верхнее из открытого: сначала просмотр кадра — он ложится поверх
- * галереи, — потом окно трейлера и только затем саму галерею. */
+/** Просмотр закрывается отдельно от галереи. */
 function closeTop(): void {
-  if (look.value >= 0) {
-    look.value = -1
-    return
-  }
-  if (reel.value) {
-    reel.value = false
-    return
-  }
-  gal.value = false
+  if (look.value >= 0) look.value = -1
+  else reel.value = false
 }
 
 /** Ролик развёрнут во весь экран. Тогда экрану можно слушать датчик — фильм смотрят боком, —
@@ -329,29 +378,22 @@ watch([reel, reelFull], ([open]) => {
   }
 })
 
-/** Клавиши: Escape закрывает, стрелки ходят по кадрам. Прослушивание на окне, а не
- * на корне плитки: просмотр и трейлер в общем слое, и фокус бывает уже там. На приставке стрелки ходят не по кадрам, а по кнопкам окна — почему, ниже. */
+/** Обработать Escape до галереи под открытым кадром. */
 function onKey(event: KeyboardEvent): void {
-  if (gal.value || reel.value || look.value >= 0) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      closeTop()
-      return
-    }
+  if (!dialogOpen.value) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    closeTop()
+    return
   }
-
   if (look.value < 0) return
-
-  // На приставке стрелки заняты обходом фокуса: `app/dpad.ts` поднимается по тому же признаку, что и
-  // `.am-lite`, и ведёт по кнопкам окна просмотра. Шаг по кадрам остаётся кнопкам.
-  if (isWeakPlatform()) return
-
   if (event.key === 'ArrowRight') {
     event.preventDefault()
-    stepLook(1)
+    void stepLook(1)
   } else if (event.key === 'ArrowLeft') {
     event.preventDefault()
-    stepLook(-1)
+    void stepLook(-1)
   }
 }
 
@@ -364,7 +406,7 @@ async function load(): Promise<void> {
   look.value = -1
   reel.value = false
   gal.value = false
-  broken.value = false
+  broken.value.clear()
   reelBroken.value = false
 
   if (props.mediaId === 0) return
@@ -387,18 +429,19 @@ async function load(): Promise<void> {
 
 onMounted(() => {
   void load()
-  window.addEventListener('keydown', onKey)
+  window.addEventListener('keydown', onKey, true)
   document.addEventListener('fullscreenchange', onFsChange)
   document.addEventListener('webkitfullscreenchange', onFsChange)
   window.addEventListener('message', onReelMsg)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKey)
+  window.removeEventListener('keydown', onKey, true)
   document.removeEventListener('fullscreenchange', onFsChange)
   document.removeEventListener('webkitfullscreenchange', onFsChange)
   window.removeEventListener('message', onReelMsg)
-  window.clearTimeout(swipeTimer)
+  frameRequest++
+  resetTrack()
   // Уход с тайтла возвращает портрет, даже если фулскрин не закрылся сам.
   if (reelFull.value) {
     reelFull.value = false
@@ -436,6 +479,7 @@ watch(() => [props.mediaId, props.malId], load)
         v-if="reelTrailer"
         v-tip="`Смотреть: ${reelTrailer.title}`"
         class="am-shots__reel"
+        :aria-label="'Смотреть: ' + reelTrailer.title"
         :class="{
           'am-skeleton': pending(reelTrailer.thumb) && !reelBare,
           'am-shots__reel--bare': reelBare,
@@ -461,29 +505,32 @@ watch(() => [props.mediaId, props.malId], load)
         </span>
       </button>
 
-      <div v-if="shots.length > 0 && !broken" class="am-shots__grid">
+      <div v-if="shots.length > 0" class="am-shots__grid">
         <button
           v-for="(shot, at) in cells"
           :key="shot.preview"
+          :aria-label="'Кадр ' + (at + 1)"
           class="am-shots__cell"
           :class="{ 'am-skeleton': pending(shot.preview) }"
           type="button"
           @click="openLook(at)"
         >
+          <span v-if="broken.has(shot.preview)">{{ at + 1 }}</span>
           <img
+            v-else
             class="am-shots__art"
             :src="shot.preview"
             alt=""
             loading="lazy"
             decoding="async"
             @load="markReady(shot.preview)"
-            @error="broken = true"
+            @error="onThumbError(shot.preview)"
           />
         </button>
 
         <button
           v-if="rest > 0"
-          v-tip="'Открыть все кадры'"
+          aria-label="Открыть все кадры"
           class="am-shots__cell am-shots__more"
           type="button"
           @click="openGal"
@@ -491,67 +538,42 @@ watch(() => [props.mediaId, props.malId], load)
           +{{ rest }}
         </button>
       </div>
-
-      <p v-else-if="broken" class="am-meta">Не удалось загрузить кадры</p>
     </div>
   </div>
 
-  <!-- ГАЛЕРЕЯ. Все кадры сеткой в отдельном окне: плитка показывает шесть, а у тайтла их
-     бывает полсотни. Кадры уменьшенные и грузятся лениво — только то, что попало на экран. -->
-  <Teleport to="body">
-    <Transition name="am-sheet">
-      <div v-if="gal" class="am-sheet am-shots__gal">
-        <button class="am-sheet__veil" type="button" aria-label="Закрыть" @click="gal = false" />
-
-        <div
-          class="am-sheet__box"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Кадры тайтла"
-          tabindex="-1"
-        >
-          <header class="am-sheet__top">
-            <h3 class="am-h3">Кадры</h3>
-            <span class="am-shots__count">{{ shots.length }}</span>
-            <span class="am-bar__gap" />
-            <button class="am-btn am-btn--ghost" type="button" @click="gal = false">Закрыть</button>
-          </header>
-
-          <div class="am-sheet__body">
-            <div class="am-shots__wall">
-              <button
-                v-for="(shot, at) in shots"
-                :key="shot.preview"
-                class="am-shots__cell"
-                :class="{ 'am-skeleton': pending(shot.preview) }"
-                type="button"
-                @click="openLook(at)"
-              >
-                <img
-                  class="am-shots__art"
-                  :src="shot.preview"
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  @load="markReady(shot.preview)"
-                  @error="markReady(shot.preview)"
-                />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
+  <SettingsSheet :open="gal" :title="'Кадры · ' + shots.length" hide-footer @close="gal = false">
+    <div class="am-shots__wall">
+      <button
+        v-for="(shot, at) in shots"
+        :key="shot.preview"
+        :aria-label="'Кадр ' + (at + 1)"
+        class="am-shots__cell"
+        :class="{ 'am-skeleton': pending(shot.preview) }"
+        type="button"
+        @click="openLook(at)"
+      >
+        <span v-if="broken.has(shot.preview)">{{ at + 1 }}</span>
+        <img
+          v-else
+          class="am-shots__art"
+          :src="shot.preview"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          @load="markReady(shot.preview)"
+          @error="onThumbError(shot.preview)"
+        />
+      </button>
+    </div>
+  </SettingsSheet>
 
   <!-- ПРОСМОТР КАДРА. Один кадр во весь экран, шаг по стрелкам и счёт. Полный кадр грузится только здесь. -->
   <Teleport to="body">
-    <div v-if="look >= 0 && nowShot" class="am-look">
+    <div v-if="look >= 0" class="am-look">
       <button class="am-look__veil" type="button" aria-label="Закрыть" @click="look = -1" />
 
       <div
         class="am-look__box"
-        :class="{ 'am-look__box--drag': swiping, 'am-look__box--flying': flying }"
         role="dialog"
         aria-modal="true"
         aria-label="Кадр"
@@ -561,23 +583,27 @@ watch(() => [props.mediaId, props.malId], load)
         @pointercancel="onLookUp"
         @click.capture="onLookClickCapture"
       >
-        <!-- Обойма едет на свайпе, а не картинка: пока полный кадр не доехал, внутри заглушка
-             с трёхбером. Ключ по адресу пересоздаёт <img> — прошлый кадр негде остаться. -->
-        <div class="am-look__slide" :style="{ transform: `translateX(${swipeX}px)` }">
-          <span v-if="!lookReady" class="am-look__hold">
-            <span class="am-look__spin" aria-hidden="true" />
-          </span>
-
-          <img
-            v-show="lookReady"
-            :key="nowShot.original"
-            class="am-look__art"
-            :src="nowShot.original"
-            alt=""
-            decoding="async"
-            @load="markReady(nowShot.original)"
-            @error="markReady(nowShot.original)"
-          />
+        <div class="am-look__slide">
+          <div
+            class="am-look__track"
+            ref="track"
+            :style="{ transform: 'translateX(' + swipeX + 'px)' }"
+          >
+            <img
+              v-if="side && adjacent"
+              class="am-look__art"
+              aria-hidden="true"
+              :style="{ transform: frameOffset(side) }"
+              :src="adjacent"
+              alt=""
+              draggable="false"
+            />
+            <span v-if="!frame" class="am-look__hold" role="status" aria-label="Загрузка кадра">
+              <span class="am-look__spin" aria-hidden="true" />
+            </span>
+            <span v-else-if="!frame.url" class="am-look__hold">Кадр недоступен</span>
+            <img v-else class="am-look__art" :src="frame.url" alt="" draggable="false" />
+          </div>
         </div>
 
         <div class="am-look__row">
@@ -586,6 +612,7 @@ watch(() => [props.mediaId, props.malId], load)
             class="am-look__step"
             type="button"
             aria-label="Предыдущий кадр"
+            :disabled="shots.length < 2"
             @click="stepLook(-1)"
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -594,13 +621,14 @@ watch(() => [props.mediaId, props.malId], load)
             </svg>
           </button>
 
-          <span class="am-look__num">{{ lookText }}</span>
+          <span class="am-look__num" aria-live="polite">{{ lookText }}</span>
 
           <button
             v-tip="'Следующий кадр'"
             class="am-look__step"
             type="button"
             aria-label="Следующий кадр"
+            :disabled="shots.length < 2"
             @click="stepLook(1)"
           >
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -659,10 +687,10 @@ watch(() => [props.mediaId, props.malId], load)
   container-type: inline-size;
 }
 
-/* Сетка кадров: четыре в ряд. Пропорция задана клетке, а не картинке: кадры приходят разной ширины. */
+/* На телефоне четыре столбца оставляли миниатюры высотой меньше цели касания. */
 .am-shots__grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin-top: 10px;
 }
@@ -671,6 +699,9 @@ watch(() => [props.mediaId, props.malId], load)
   position: relative;
   display: block;
   overflow: hidden;
+  width: 100%;
+  min-width: 0;
+  color: var(--am-dim);
   aspect-ratio: 16 / 9;
   padding: 0;
   cursor: pointer;
@@ -707,7 +738,7 @@ watch(() => [props.mediaId, props.malId], load)
   place-items: center;
   font-size: 15px;
   font-weight: 650;
-  color: var(--am-accent);
+  color: var(--am-link-text);
   background: rgb(var(--am-accent-rgb) / 0.12);
   font-variant-numeric: tabular-nums;
 }
@@ -796,31 +827,19 @@ watch(() => [props.mediaId, props.malId], load)
   transform: translate(-50%, -50%) scale(1.08);
 }
 
-/* ШИРОКАЯ ПЛИТКА: ТРЕЙЛЕР И СЕТКА РЯДОМ. Высота трейлера привязана к ширине, и один он
-   плитку выводит вдвое выше франшизы. ПОРОГ 820: ниже клетка мельче 130 — значок, не превью. */
-@container (min-width: 820px) {
-  .am-shots__body:has(.am-shots__reel) {
+@container (min-width: 520px) {
+  .am-shots__body:has(.am-shots__reel):has(.am-shots__grid) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    /* Просвет тот же, что между клетками сетки: кадр и сетка читаются одним полотном. */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
     align-items: start;
-    margin-top: 10px;
   }
 
-  /* Поля, которые при столбике разводят кадр и сетку, здесь не нужны: их разводит просвет между колонками. */
-  .am-shots__body:has(.am-shots__reel) > .am-shots__reel,
-  .am-shots__body:has(.am-shots__reel) > .am-shots__grid {
-    margin-top: 0;
-  }
-
-  /* Строка «кадры не загрузились» — во всю плитку, а не в узкий столбец. */
-  .am-shots__body:has(.am-shots__reel) > .am-meta {
-    grid-column: 1 / -1;
+  .am-shots__body:not(:has(.am-shots__reel)) .am-shots__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-/* Счётчик кадров бледной пилюлей — как у музыки и персонажей. */
 .am-shots__count {
   padding: 2px 8px;
   font-size: 11px;
@@ -832,97 +851,9 @@ watch(() => [props.mediaId, props.malId], load)
   font-variant-numeric: tabular-nums;
 }
 
-/* ГАЛЕРЕЯ. Тот же приём, что у подбора и списка тем: затемнение, коробка по центру, ездит
-   только середина. Ширина 1080: в четыре столбца клетка выходит в две с половиной сотни. */
-.am-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Системные полосы прибавлены к полю: навбар в три кнопки в env() не приходит. */
-  padding: calc(clamp(12px, 3vw, 32px) + max(env(safe-area-inset-top), var(--am-sys-top)))
-    calc(clamp(12px, 3vw, 32px) + env(safe-area-inset-right))
-    calc(clamp(12px, 3vw, 32px) + max(env(safe-area-inset-bottom), var(--am-sys-bottom)))
-    calc(clamp(12px, 3vw, 32px) + env(safe-area-inset-left));
-}
-
-/* Занавес — кнопка: клик мимо коробки закрывает, и это доступно с клавиатуры. */
-.am-sheet__veil {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  cursor: default;
-  background: var(--am-veil);
-  border: 0;
-  backdrop-filter: blur(6px);
-  animation: am-shots-veil var(--am-mid) var(--am-ease) both;
-}
-
-.am-sheet__box {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(1080px, 100%);
-  max-height: min(86vh, 900px, 100%);
-  overflow: hidden;
-  background: var(--am-panel);
-  border: 1px solid var(--am-line);
-  border-radius: var(--am-r-drop);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
-  animation: am-shots-in var(--am-mid) var(--am-ease-soft) both;
-}
-
-@keyframes am-shots-veil {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes am-shots-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Шапка держится на месте: кадров полсотни, и уехавший заголовок с кнопкой заставлял бы искать их прокруткой. */
-.am-sheet__top {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 10px;
-  align-items: center;
-  padding: 14px clamp(14px, 1.8vw, 22px);
-  border-bottom: 1px solid var(--am-line-soft);
-}
-
-/* Заголовок в ряду не несёт своего нижнего отступа: в ряду с выравниванием по центру он сдвигал бы счётчик. */
-.am-sheet__top .am-h3 {
-  margin: 0;
-}
-
-.am-sheet__body {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 14px clamp(14px, 1.8vw, 22px) 16px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-}
-
-/* Стена кадров: четыре в ряд. Пропорция задана клетке, как и в плитке: кадры приходят разной ширины. */
 .am-shots__wall {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(126px, 45%), 1fr));
   gap: 8px;
 }
 
@@ -935,11 +866,9 @@ watch(() => [props.mediaId, props.malId], load)
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Системные полосы прибавлены к полю: навбар в три кнопки в env() не приходит. */
-  padding: calc(clamp(12px, 3vw, 32px) + max(env(safe-area-inset-top), var(--am-sys-top)))
-    calc(clamp(12px, 3vw, 32px) + env(safe-area-inset-right))
-    calc(clamp(12px, 3vw, 32px) + max(env(safe-area-inset-bottom), var(--am-sys-bottom)))
-    calc(clamp(12px, 3vw, 32px) + env(safe-area-inset-left));
+  padding: var(--am-sheet-insets);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .am-look__veil,
@@ -958,15 +887,20 @@ watch(() => [props.mediaId, props.malId], load)
   flex-direction: column;
   gap: 12px;
   align-items: center;
-  max-width: min(1400px, 100%);
+  width: min(
+    100%,
+    max(260px, calc((100dvh - var(--am-modal-top) - var(--am-modal-bottom) - 56px) * 16 / 9))
+  );
   max-height: 100%;
 }
 
 /* Полный кадр вписан, а не обрезан: смотреть пришли на кадр целиком. */
 .am-look__art {
+  position: absolute;
+  inset: 0;
   display: block;
-  max-width: 100%;
-  max-height: calc(100vh - 130px);
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   border-radius: var(--am-r-m);
   box-shadow: var(--am-sh-2);
@@ -976,16 +910,28 @@ watch(() => [props.mediaId, props.malId], load)
 .am-reel__row {
   position: relative;
   display: flex;
-  gap: 10px;
+  gap: 6px;
   align-items: center;
   width: 100%;
+  flex: none;
+}
+
+.am-look__row .am-btn,
+.am-reel__row .am-btn {
+  flex: none;
+  min-height: var(--am-touch);
+  padding-inline: 10px;
+  color: #eef3fb;
+  background: #ffffff19;
+  border-color: transparent;
 }
 
 .am-look__step {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  flex: none;
+  width: var(--am-touch);
+  height: var(--am-touch);
   padding: 0;
   color: #eef3fb;
   cursor: pointer;
@@ -1000,6 +946,11 @@ watch(() => [props.mediaId, props.malId], load)
   background: rgb(255 255 255 / 0.2);
 }
 
+.am-look__step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .am-look__step svg {
   width: 16px;
   height: 16px;
@@ -1007,7 +958,7 @@ watch(() => [props.mediaId, props.malId], load)
 }
 
 .am-look__num {
-  font-size: 12px;
+  font-size: 13px;
   color: #eef3fb;
   font-variant-numeric: tabular-nums;
 }
@@ -1022,11 +973,16 @@ watch(() => [props.mediaId, props.malId], load)
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(1100px, 100%);
+  width: min(
+    100%,
+    max(260px, calc((100dvh - var(--am-modal-top) - var(--am-modal-bottom) - 54px) * 16 / 9))
+  );
+  max-height: 100%;
 }
 
 .am-reel__frame {
   width: 100%;
+  min-height: 0;
   aspect-ratio: 16 / 9;
   background: #000;
   border: 0;
@@ -1042,14 +998,6 @@ watch(() => [props.mediaId, props.malId], load)
   white-space: nowrap;
 }
 
-/* Окно галереи в уменьшенном движении появляется без сдвига: появление не должно быть движением. */
-@media (prefers-reduced-motion: reduce) {
-  .am-sheet,
-  .am-sheet__box {
-    animation: none;
-  }
-}
-
 /* На AMOLED заливка подложек снимается, и клеткам кадров остаётся лишь рамка.
    Пустая клетка и заглушка держат прозрачную кромку на всех темах: без неё
    появление рамки между темами сдвигала бы соседние клетки. */
@@ -1059,31 +1007,30 @@ watch(() => [props.mediaId, props.malId], load)
   border-color: var(--am-line-soft);
 }
 
-/* Свайп по кадру: горизонтальное ведение слушаем сами, вертикальное отдаём системе.
-   Длительность уезда и въезда задана здесь же: таймер в скрипте сверяется с ней. */
+/* Горизонтальный свайп в галерее, вертикальный жест остаётся у системы. */
 .am-look__slide {
   position: relative;
-  display: flex;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 16 / 9;
   touch-action: pan-y;
-  transition: transform 0.18s var(--am-ease);
+  overflow: hidden;
+  border-radius: var(--am-r-m);
+  user-select: none;
 }
 
-.am-look__box--drag .am-look__slide,
-.am-look__box--flying .am-look__slide {
-  transition: none;
+.am-look__track {
+  position: absolute;
+  inset: 0;
 }
 
-/* Заглушка незагруженного кадра: та же коробка, что у картинки (пропорция кадра Шикимори),
-   с трёхбером по центру. Без неё свайп вёл бы на пустую темноту и читался бы зависанием. */
 .am-look__hold {
   display: grid;
   place-items: center;
-  width: min(100%, calc((100vh - 130px) * 16 / 9));
-  aspect-ratio: 16 / 9;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
+  height: 100%;
+  color: #eef3fb;
+  background: rgb(255 255 255 / 0.06);
   border-radius: var(--am-r-m);
-  box-shadow: var(--am-sh-2);
 }
 
 /* Трёхбер: тонкое кольцо с хвостом, цвет пары темы. */
@@ -1093,7 +1040,12 @@ watch(() => [props.mediaId, props.malId], load)
   border: 3px solid rgb(255 255 255 / 0.14);
   border-top-color: rgb(245 179 200 / 0.95);
   border-radius: 50%;
-  animation: am-look-turn 0.7s linear infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .am-look__spin {
+    animation: am-look-turn 0.7s linear infinite;
+  }
 }
 
 @keyframes am-look-turn {

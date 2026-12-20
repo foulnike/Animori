@@ -3,8 +3,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { pickKey, type CatalogPick } from '@/api/anilist-catalog'
-import { type MediaBrief, type MediaCard } from '@/api/anilist-media'
-import { peekBanner, warmBanner } from '@/core/banner-cache'
+import type { MediaBrief } from '@/api/anilist-media'
+import { HERO_STEP_MS, useHomeHero } from '../../../../../packages/discovery/use-home-hero'
 import { setupVideoSources } from '@/api/video-sources'
 import { genreAllowed, keepAllowed } from '@/core/adult'
 import { blankEntry, editEntry, getEntry, initCollection, type EntryLook } from '@/core/collection'
@@ -19,7 +19,7 @@ import {
   warmLooks,
   type MediaLook,
 } from '@/core/media-looks'
-import { peekRussianName, prefetchRussianNames, type RussianTitle } from '@/core/media-title'
+import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import {
   onPlayableChange,
   peekPlayable,
@@ -37,7 +37,6 @@ import {
   shelfFill,
   type ShelfName,
 } from '@/core/recs'
-import { descriptionPreviewText } from '@/core/rich-text'
 import type { SnapshotEntry } from '@/core/snapshot'
 import { getPlural } from '@/utils/dom'
 import { Logger } from '@/utils/logger'
@@ -159,18 +158,6 @@ const sheetOpen = ref(false)
 const feedRows = ref<TileRow[]>([])
 const feedBusy = ref(false)
 const feedDone = ref(false)
-const HERO_STEP_MS = 15_000
-const heroCards = ref<Record<number, MediaCard>>({})
-const heroTitles = ref<Record<number, RussianTitle>>({})
-const heroReady = ref<Record<number, boolean>>({})
-let heroTimer: ReturnType<typeof setTimeout> | null = null
-const heroImages = ref<Record<number, string>>({})
-const heroId = ref<number | null>(null)
-const heroCurrentReady = computed(() => heroBrief.value !== null)
-const heroDescription = computed(() =>
-  descriptionPreviewText(heroTitle.value?.description ?? heroCard.value?.description),
-)
-
 /** Виды правки, доступные с плитки. Удаление записи сюда не входит. */
 type EntryEdit = 'status' | 'score' | 'progress' | 'repeat' | 'startedAt' | 'completedAt' | 'notes'
 
@@ -281,6 +268,7 @@ let priming: Promise<void> = Promise.resolve()
 /** Стоит ли сейчас хоть одно условие отбора. */
 const pickCount = computed(() => countHomePick(homePick.value))
 const picked = computed(() => pickCount.value > 0)
+const { hero, heroSlides, changeHero, regulated } = useHomeHero(picked)
 const hiddenIds = computed(() => {
   void editStamp.value
   return busy.value ? new Set<number>() : hiddenListIds(homePick.value.hiddenStatuses)
@@ -299,87 +287,6 @@ const feedKey = computed(() =>
     [...hiddenIds.value].sort((a, b) => a - b),
   ]),
 )
-
-/** Кандидаты баннера берутся из уже опубликованной полки «Лучшее за всё время».
- * Это сохраняет дедупликацию франшиз и порядок после распределения полок. */
-const heroItems = computed(() => {
-  void recs.value
-  if (picked.value) return []
-
-  const topShelf = recs.value.find((shelf) => shelf.key === 'top')
-  const briefs = new Map((staged.get('top') ?? []).map((brief) => [brief.mediaId, brief]))
-  return keepAllowed(
-    topShelf?.rows.map((row) => briefs.get(row.mediaId)).filter((brief) => brief !== undefined) ??
-      [],
-    (brief) => brief.isAdult,
-    (brief) => brief.tags,
-  ).slice(0, SHELF_SIZE)
-})
-
-const heroBrief = computed(() => {
-  const item = heroItems.value.find((item) => item.mediaId === heroId.value)
-  return item && heroReady.value[item.mediaId] ? item : null
-})
-const heroCard = computed(() =>
-  heroBrief.value === null ? null : (heroCards.value[heroBrief.value.mediaId] ?? null),
-)
-const heroTitle = computed(() =>
-  heroBrief.value === null ? null : (heroTitles.value[heroBrief.value.mediaId] ?? null),
-)
-const heroRow = computed(() => (heroBrief.value === null ? null : toTileRow(heroBrief.value)))
-
-function heroTarget(direction: -1 | 1): number | null {
-  const items = heroItems.value
-  if (items.length < 2 || heroId.value === null) return null
-  const current = items.findIndex((item) => item.mediaId === heroId.value)
-  if (current < 0) return null
-  const index = (current + direction + items.length) % items.length
-  const candidate = items[index]
-  return candidate && heroReady.value[candidate.mediaId] ? index : null
-}
-
-function changeHero(direction: -1 | 1): void {
-  const index = heroTarget(direction)
-  const target = index === null ? undefined : heroItems.value[index]
-  if (target) heroId.value = target.mediaId
-}
-
-const heroNextReady = computed(() => heroTarget(1) !== null)
-
-watch(
-  () => heroItems.value.map((item) => item.mediaId).join(','),
-  () => {
-    if (!heroItems.value.some((item) => item.mediaId === heroId.value)) heroId.value = null
-    for (const item of heroItems.value) {
-      const apply = (banner: NonNullable<ReturnType<typeof peekBanner>>) => {
-        heroCards.value[item.mediaId] = banner.card
-        if (banner.title) heroTitles.value[item.mediaId] = banner.title
-        heroImages.value[item.mediaId] = banner.image
-        heroReady.value[item.mediaId] = true
-        if (
-          heroId.value === null &&
-          heroItems.value.some((candidate) => candidate.mediaId === item.mediaId)
-        )
-          heroId.value = item.mediaId
-      }
-      const cached = peekBanner(item.mediaId)
-      if (cached) apply(cached)
-      else
-        void warmBanner(item.mediaId)
-          .then(apply)
-          .catch(() => {
-            Logger('WARN', `Banner ${item.mediaId}: warm-up incomplete`)
-          })
-    }
-  },
-  { immediate: true },
-)
-
-// Таймер и заполнение индикатора начинаются, когда следующий кадр готов.
-watch([heroId, heroNextReady], ([, canAdvance]) => {
-  if (heroTimer !== null) clearTimeout(heroTimer)
-  heroTimer = canAdvance ? setTimeout(() => changeHero(1), HERO_STEP_MS) : null
-})
 
 /** Быстрые жанры под политикой показа взрослого: при выключенном 18+
     «Хентая» нет и в быстрой ленте, а не только в выдаче. */
@@ -1186,8 +1093,6 @@ onBeforeUnmount(() => {
   playRun++
   recsRun++
   feedRun++
-  if (heroTimer !== null) clearTimeout(heroTimer)
-  heroTimer = null
   dropSeen()
 
   // Очередь живёт дольше экрана: неснятая подписка держала бы всю витрину в памяти и пересобирала её на каждый ответ чужого экрана.
@@ -1207,68 +1112,59 @@ watch(feedKey, (key) => {
 
 <template>
   <section class="am-page am-home" :class="{ 'am-home--standard': visualTheme === 'standard' }">
-    <section v-if="!picked" class="am-hero" :style="{ '--am-hero-duration': `${HERO_STEP_MS}ms` }">
+    <section
+      v-if="!picked && hero"
+      class="am-hero"
+      :style="{ '--hero-tint': hero.tint, '--am-hero-duration': `${HERO_STEP_MS}ms` }"
+    >
       <Transition name="am-hero-image">
         <div
-          v-if="heroBrief"
-          :key="heroBrief.mediaId"
+          v-if="hero"
+          :key="hero.mediaId"
           class="am-hero__art"
-          :style="{ backgroundImage: `url(${heroImages[heroBrief.mediaId] ?? ''})` }"
+          :style="{ backgroundImage: 'url(' + hero.image + ')', backgroundPosition: hero.focus }"
           aria-hidden="true"
         />
       </Transition>
       <button
-        v-if="heroBrief"
+        v-if="hero"
         class="am-hero__hit"
         type="button"
-        :aria-labelledby="`am-home-hero-title-${heroBrief.mediaId}`"
-        @click="open(heroBrief.mediaId)"
+        :aria-labelledby="`am-home-hero-title-${hero.mediaId}`"
+        @click="open(hero.mediaId)"
       ></button>
-      <div v-if="!heroCurrentReady" class="am-hero__loading"><span class="am-hero__spinner" /></div>
       <Transition name="am-hero-copy">
-        <div v-if="heroBrief && heroRow" :key="heroBrief.mediaId" class="am-hero__body">
+        <div v-if="hero" :key="hero.mediaId" class="am-hero__body">
           <h1
-            :id="`am-home-hero-title-${heroBrief.mediaId}`"
+            :id="`am-home-hero-title-${hero.mediaId}`"
             class="am-hero__title"
             :class="{
-              'am-hero__title--long': (heroTitle?.russian ?? heroRow.title).length > 42,
-              'am-hero__title--xlong': (heroTitle?.russian ?? heroRow.title).length > 68,
+              'am-hero__title--long': hero.title.length > 42,
+              'am-hero__title--xlong': hero.title.length > 68,
             }"
           >
-            {{ heroTitle?.russian ?? peekRussianName(heroBrief.mediaId) ?? heroRow.title }}
+            {{ hero.title }}
           </h1>
           <div class="am-hero__facts">
-            <span v-if="heroBrief.averageScore !== null" class="am-hero__score">
-              ★ {{ (heroBrief.averageScore / 10).toFixed(1) }}
-            </span>
-            <span v-if="heroBrief.seasonYear" class="am-hero__fact">{{
-              heroBrief.seasonYear
-            }}</span>
-            <span v-if="heroBrief.format" class="am-hero__fact">{{
-              formatWord(heroBrief.format)
-            }}</span>
-            <span v-if="heroBrief.episodes" class="am-hero__fact">
-              {{ heroBrief.episodes }}
-              {{ getPlural(heroBrief.episodes, ['серия', 'серии', 'серий']) }}
-            </span>
+            <span class="am-hero__score"> ★ {{ hero.score.toFixed(1) }} </span>
+            <span class="am-hero__fact">{{ hero.year }}</span>
+            <span class="am-hero__fact">{{ formatWord(hero.format) }}</span>
+            <span class="am-hero__fact">{{ hero.length }}</span>
             <span
-              v-if="heroRow.adult || heroRow.regulated"
-              class="am-hero__adult"
-              :class="{ 'am-hero__adult--regulated': !heroRow.adult }"
+              v-if="regulated"
+              class="am-hero__adult am-hero__adult--regulated"
               role="img"
-              :aria-label="
-                heroRow.adult ? '18+. Сексуальный контент' : '18+. Потенциально неприемлемые теги'
-              "
+              aria-label="18+. Потенциально неприемлемые теги"
             >
-              <TileMark v-if="!heroRow.adult" name="tag" />
+              <TileMark name="tag" />
               18+
             </span>
           </div>
-          <p v-if="heroCard?.genres.length" class="am-hero__genres">
-            {{ heroCard.genres.map((genre) => genreWord(genre) ?? genre).join(' · ') }}
+          <p class="am-hero__genres">
+            {{ hero.genres.join(' · ') }}
           </p>
-          <p v-if="heroDescription" class="am-hero__description">
-            {{ heroDescription }}
+          <p class="am-hero__description">
+            {{ hero.description }}
           </p>
         </div>
       </Transition>
@@ -1283,18 +1179,18 @@ watch(feedKey, (key) => {
           class="am-hero__arrow"
           type="button"
           aria-label="Предыдущий слайд"
-          :disabled="heroTarget(-1) === null"
+          :disabled="heroSlides.length < 2"
           @click="changeHero(-1)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
         </button>
         <div class="am-hero__dots" aria-hidden="true">
           <span
-            v-for="item in heroItems"
+            v-for="item in heroSlides"
             :key="item.mediaId"
             :class="{
-              'am-hero__dot--on': item.mediaId === heroId,
-              'am-hero__dot--running': item.mediaId === heroId && heroNextReady,
+              'am-hero__dot--on': item.mediaId === hero.mediaId,
+              'am-hero__dot--running': item.mediaId === hero.mediaId && heroSlides.length > 1,
             }"
           />
         </div>
@@ -1302,7 +1198,7 @@ watch(feedKey, (key) => {
           class="am-hero__arrow"
           type="button"
           aria-label="Следующий слайд"
-          :disabled="heroTarget(1) === null"
+          :disabled="heroSlides.length < 2"
           @click="changeHero(1)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg>
@@ -1711,30 +1607,6 @@ watch(feedKey, (key) => {
   row-gap: 12px;
 }
 
-.am-hero__loading,
-.am-home-hero__loading {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  background: var(--am-panel);
-}
-.am-hero__spinner,
-.am-home-hero__spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid rgb(var(--am-accent-rgb) / 0.22);
-  border-top-color: var(--am-accent);
-  border-radius: 50%;
-  animation: am-hero-spin 0.8s linear infinite;
-}
-@keyframes am-hero-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 /* Приветствие: первое, что видно при запуске. Форма — лист, а не карточка:
    один угол срезан и полоса перестаёт быть прямоугольником среди прямоугольников.
    Половины две: слева приветствие, справа календарик активности. Высота сетки от ширины
@@ -2113,6 +1985,8 @@ watch(feedKey, (key) => {
 
 .am-hero__art {
   z-index: 0;
+  left: 26%;
+  mask-image: linear-gradient(90deg, transparent, black 24%);
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -2133,6 +2007,7 @@ watch(feedKey, (key) => {
   z-index: 0;
   content: '';
   background:
+    linear-gradient(115deg, color-mix(in srgb, var(--hero-tint) 16%, transparent), transparent 70%),
     linear-gradient(
       90deg,
       var(--am-panel) 0%,

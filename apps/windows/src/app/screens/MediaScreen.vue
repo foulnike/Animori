@@ -80,7 +80,6 @@ const {
   facts,
   ratings,
   franchiseRows,
-  franchiseHidden,
   franchisePending,
   load,
   studioLogo,
@@ -376,7 +375,7 @@ watch(
           <ShotBox :media-id="mediaId" :mal-id="card.malId" :trailer="card.trailer" />
 
           <div
-            v-if="franchisePending || franchiseRows.length > 0 || franchiseHidden > 0"
+            v-if="franchisePending || franchiseRows.length > 0"
             v-settle-layout
             class="am-panel am-fran"
             :aria-busy="franchisePending && franchiseRows.length === 0"
@@ -446,8 +445,7 @@ watch(
                     role="img"
                     :aria-label="playMarkLabel(franchisePlay(work))"
                   />
-                  <span v-if="work.mediaId === mediaId" class="am-part__here">Текущий</span>
-                  <span v-else-if="franchiseStatus(work)" class="am-part__status">
+                  <span v-if="franchiseStatus(work)" class="am-part__status">
                     {{ franchiseStatus(work) }}
                   </span>
                 </component>
@@ -458,9 +456,6 @@ watch(
               <span v-for="row in 3" :key="row" class="am-skeleton" />
             </div>
 
-            <p v-if="franchiseHidden > 0" class="am-fran__hidden">
-              Скрыто с меткой 18+: {{ franchiseHidden }}
-            </p>
           </div>
 
           <div v-settle-layout class="am-board__folk">

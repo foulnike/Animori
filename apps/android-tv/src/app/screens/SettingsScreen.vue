@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { Bridge } from '@/bridge'
 import {
@@ -11,6 +11,8 @@ import {
   type ShikiPullResult,
 } from '@/core/collection'
 import { datasetStatus, initDatasetNames } from '@/core/dataset-names'
+import DataCheck from '../../../../../packages/settings/DataCheck.vue'
+import { watchKodikStatus } from '@/core/kodik-index'
 import { clearCache, getDbStats } from '@/core/db'
 import { adultByBirth } from '@/core/adult'
 import { clearHidden } from '@/core/recs'
@@ -101,6 +103,11 @@ const datasetText = ref('')
 /** Датасет старше STALE_DAYS. Отдельный признак, а не слово внутри строки: число дней
  * человек прочитает и не заметит, а подсветку — заметит. */
 const datasetStale = ref(false)
+
+const kodikStatus = ref({ text: '', stale: false })
+onBeforeUnmount(watchKodikStatus((status) => {
+  kodikStatus.value = status
+}))
 
 /** Порог, после которого возраст датасета подсвечивается. Тридцать дней — это три
  * пропущенные недельные сборки: одна могла упасть случайно, три значат, что расписание уснуло. */
@@ -245,6 +252,10 @@ async function readState(): Promise<void> {
 
   // Датасет поднимается тем же общим обещанием, что и на старте: второй цены чтения здесь нет.
   await initDatasetNames()
+  showDatasetStatus()
+}
+
+function showDatasetStatus(): void {
   const ds = datasetStatus()
   if (ds.loaded && ds.builtAt !== null) {
     const date = new Date(ds.builtAt).toLocaleDateString('ru-RU')
@@ -694,7 +705,11 @@ onMounted(() => {
           </div>
           <div>
             <dt>База названий</dt>
-            <dd :class="{ 'am-fact__value--stale': datasetStale }">{{ datasetText }}</dd>
+            <dd :class="{ 'am-fact__value--stale': datasetStale }"><DataCheck source="names" @checked="showDatasetStatus">{{ datasetText }}</DataCheck></dd>
+          </div>
+          <div>
+            <dt>Индекс Kodik</dt>
+            <dd :class="{ 'am-fact__value--stale': kodikStatus.stale }"><DataCheck source="kodik">{{ kodikStatus.text }}</DataCheck></dd>
           </div>
         </dl>
         <div class="am-settings-actions">

@@ -1,115 +1,72 @@
-/* Стили экрана просмотра через <style scoped src>: всё здесь живёт только внутри PlayerScreen.vue.
-   ПРАВАЯ КОЛОНКА НАЧИНАЕТСЯ ОТ КАДРА — на странице обёртка кадра отдаёт свой ящик (display: contents). */
-
+/* Кадр занимает весь экран. Системные поля нужны только элементам управления. */
 .am-play {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  grid-template-areas:
-    'head .'
-    'stage side';
-  column-gap: var(--am-gap);
-  row-gap: 14px;
-  align-items: start;
+  --am-play-top: max(env(safe-area-inset-top), var(--am-sys-top));
+  --am-play-bottom: max(env(safe-area-inset-bottom), var(--am-sys-bottom));
+  --am-play-left: calc(12px + var(--am-safe-left, env(safe-area-inset-left)));
+  --am-play-right: calc(12px + var(--am-safe-right, env(safe-area-inset-right)));
+  --am-play-menu-top: calc(60px + var(--am-play-top));
+  --am-play-menu-bottom: calc(96px + var(--am-play-bottom));
+
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #000;
+  color: #fff;
 }
 
-@media (max-width: 1180px) {
-  .am-play {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'head'
-      'stage'
-      'side';
-  }
+.am-play__main,
+.am-play__stage {
+  position: relative;
+  height: 100%;
 }
-
-/* На странице обёртка своего ящика не держит: шапка и кадр встают в сетку экрана сами, и списки могут
-   встать ровно против кадра. Остальные свойства остаются для театра. */
-.am-play__main {
-  display: contents;
-  min-width: 0;
-  flex-direction: column;
-  gap: 14px;
-}
-
-/* Шапка */
 
 .am-play__head {
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 auto;
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 14px;
-  grid-area: head;
-}
-
-.am-play__back {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px 8px 10px;
-  border: 1px solid var(--am-edge);
-  border-radius: var(--am-r-cap);
-  background: var(--am-fill-1);
-  color: var(--am-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+  gap: 8px;
+  padding: calc(8px + var(--am-play-top)) var(--am-play-right) 28px var(--am-play-left);
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.72), transparent);
   transition:
-    background var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
+    opacity var(--am-mid) var(--am-ease),
+    transform var(--am-mid) var(--am-ease);
+  pointer-events: none;
 }
 
-.am-play__back:hover:where(:not(.am-lite *)) {
-  background: var(--am-fill-2);
-  border-color: var(--am-line-soft);
-}
-
-.am-play__back .am-play__ico {
-  width: 18px;
-  height: 18px;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-play__back:hover:where(:not(.am-lite *)) .am-play__ico {
-  transform: translateX(-2px);
+.am-play__back,
+.am-play__devices {
+  pointer-events: auto;
 }
 
 .am-play__title {
+  flex: 1;
   min-width: 0;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
+}
+
+.am-play__name,
+.am-play__sub {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
 }
 
 .am-play__name {
-  margin: 0;
-  overflow: hidden;
-  color: var(--am-text);
-  font-size: clamp(17px, 1.5vw, 21px);
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: clamp(17px, 2.4vw, 21px);
+  font-weight: 700;
 }
 
 .am-play__sub {
-  margin: 2px 0 0;
-  overflow: hidden;
-  color: var(--am-dim);
+  margin-top: 2px;
+  color: rgb(255 255 255 / 0.8);
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Кадр */
-
-.am-play__stage {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--am-r-l);
-  background: #000;
-  box-shadow: var(--am-sh-2);
-  grid-area: stage;
 }
 
 .am-play__frame {
@@ -118,28 +75,6 @@
   height: 100%;
   background: #000;
   object-fit: contain;
-}
-
-/** Кадр уехал из окна: заглушка <video> не перекрашивается — тег гасится, слово пишется своё. */
-.am-play__frame:picture-in-picture {
-  opacity: 0;
-}
-
-.am-play__stage:has(.am-play__frame:picture-in-picture)::after,
-.am-play__stage:not(:has(.am-play__frame))::after {
-  position: absolute;
-  z-index: 2;
-  display: grid;
-  padding: 24px;
-  color: rgb(255 255 255 / 0.68);
-  content: 'Кадр играет в отдельном окошке';
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  inset: 0;
-  place-items: center;
-  pointer-events: none;
-  text-align: center;
 }
 
 /* Весь кадр — одна большая кнопка пуска, как везде. */
@@ -171,13 +106,13 @@
   border: 1px solid rgb(255 255 255 / 0.16);
   border-radius: var(--am-r-cap);
   backdrop-filter: blur(10px);
-  transform: translateY(-50%);
+  translate: 0 -50%;
   animation: am-play-pop var(--am-fast) var(--am-ease) both;
   pointer-events: none;
 }
 
 /* Слово поверх полосы наполнения: та рисуется собственным слоем. */
-.am-play__word {
+.am-play__dbl .am-play__word {
   position: relative;
   z-index: 1;
 }
@@ -195,14 +130,14 @@
 }
 
 .am-play__dbl--back {
-  left: 44px;
+  left: var(--am-play-left);
 }
 
 .am-play__dbl--ahead {
-  right: 44px;
+  right: var(--am-play-right);
 }
 
-.am-play--wide.am-play--calm .am-play__tap {
+.am-play--calm .am-play__tap {
   cursor: none;
 }
 
@@ -255,7 +190,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--am-play-menu-top) var(--am-play-right) calc(66px + var(--am-play-bottom))
+    var(--am-play-left);
   background: rgb(6 8 12 / 0.74);
   gap: 14px;
   inset: 0;
@@ -268,13 +204,12 @@
   visibility: hidden;
 }
 
-/** Заслонка: сакура вместо колеса, тот же знак, что в рельсе и на ярлыке. Размер 96px — больше
- *  колеса, но меньше строки подписей. Вращение три секунды: на быстром лепестки сливаются в пятно. */
 .am-play__spin {
-  --am-sakura-size: 96px;
+  --am-sakura-size: clamp(40px, 22dvh, 96px);
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: var(--am-sakura-size);
+  height: var(--am-sakura-size);
+  flex-shrink: 0;
   color: #fff;
   filter: drop-shadow(0 0 14px rgb(var(--am-sakura-rgb) / 0.55));
   animation: am-play-turn 3s linear infinite;
@@ -289,8 +224,16 @@
   line-height: 1.5;
 }
 
+.am-play__veil .am-play__word {
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  max-width: min(460px, 100%);
+}
+
 .am-play__act {
   position: relative;
+  flex-shrink: 0;
+  min-height: 44px;
   padding: 10px 18px;
   border: 0;
   border-radius: var(--am-r-cap);
@@ -311,8 +254,9 @@
  *  кнопка прибита к углу, и кадр с центральным сдвигом оставлял её смещённой навсегда. */
 .am-play__skip {
   position: absolute;
-  right: 18px;
-  bottom: 92px;
+  right: var(--am-play-right);
+  bottom: calc(104px + var(--am-play-bottom));
+  min-height: 44px;
   z-index: 4;
   padding: 10px 16px;
   border: 1px solid rgb(255 255 255 / 0.2);
@@ -335,12 +279,12 @@
  *  друг на друга на первых секундах заставки. */
 .am-play__resume {
   position: absolute;
-  bottom: 92px;
-  left: 18px;
+  bottom: calc(104px + var(--am-play-bottom));
+  left: var(--am-play-left);
   z-index: 4;
   display: flex;
   align-items: center;
-  padding: 7px 7px 7px 14px;
+  padding: 2px 2px 2px 14px;
   border: 1px solid rgb(255 255 255 / 0.2);
   border-radius: var(--am-r-cap);
   background: rgb(10 12 17 / 0.82);
@@ -352,6 +296,7 @@
 }
 
 .am-play__resume-key {
+  min-height: 44px;
   padding: 6px 12px;
   border: 0;
   border-radius: var(--am-r-cap);
@@ -380,11 +325,7 @@
   z-index: 4;
   display: flex;
   flex-direction: column;
-  /* Боковые поля держат системные вырезы: в альбомной стороне фронталка врезана в край,
-     и кнопка под ней недоступна. Низ держит навбар, когда погружение снято. */
-  padding: 40px calc(12px + env(safe-area-inset-right))
-    calc(10px + max(env(safe-area-inset-bottom), var(--am-sys-bottom)))
-    calc(12px + env(safe-area-inset-left));
+  padding: 18px var(--am-play-right) calc(8px + var(--am-play-bottom)) var(--am-play-left);
   background: linear-gradient(
     to top,
     rgb(0 0 0 / 0.86) 0%,
@@ -393,16 +334,31 @@
   );
   gap: 4px;
   inset: auto 0 0;
+  pointer-events: none;
   transition:
     opacity var(--am-mid) var(--am-ease),
     transform var(--am-mid) var(--am-ease);
 }
 
 .am-play--calm .am-play__deck,
-.am-play--wide.am-play--calm .am-play__head {
+.am-play--calm .am-play__head {
   opacity: 0;
   pointer-events: none;
-  transform: translateY(10px);
+  transform: translateY(18px);
+}
+
+.am-play--calm .am-play__head {
+  transform: translateY(-18px);
+}
+
+.am-play:not(.am-play--calm) .am-play__seek,
+.am-play:not(.am-play--calm) .am-play__row {
+  pointer-events: auto;
+}
+
+.am-play--calm .am-play__back,
+.am-play--calm .am-play__devices {
+  pointer-events: none;
 }
 
 /* Кадр в маленьком окне. Система берёт кадр прямоугольником кадра, но панель, шапка, знаки и заслонка
@@ -415,8 +371,7 @@
 .am-play--pip .am-play__dbl,
 .am-play--pip .am-play__veil,
 .am-play--pip .am-play__resume,
-.am-play--pip .am-play__skip,
-.am-play--pip .am-play__side {
+.am-play--pip .am-play__skip {
   display: none !important;
 }
 
@@ -425,26 +380,19 @@
 .am-play__seek {
   position: relative;
   display: flex;
-  height: 18px;
+  height: 28px;
+  gap: 10px;
   align-items: center;
 }
 
 .am-play__line {
+  --am-play-track: 4px;
   position: relative;
-  height: 4px;
+  height: 100%;
   flex: 1 1 auto;
   border-radius: var(--am-r-cap);
-  background: rgb(255 255 255 / 0.24);
   cursor: pointer;
   touch-action: none;
-  transition:
-    height var(--am-fast) var(--am-ease),
-    background var(--am-fast) var(--am-ease);
-}
-
-.am-play__seek:hover:where(:not(.am-lite *)) .am-play__line,
-.am-play__line:focus-visible {
-  height: 6px;
 }
 
 .am-play__line:focus-visible {
@@ -455,10 +403,7 @@
 .am-play__buf,
 .am-play__fill {
   position: absolute;
-  top: 0;
-  bottom: 0;
   left: 0;
-  border-radius: inherit;
 }
 
 .am-play__buf {
@@ -507,39 +452,45 @@
 /* Ряд кнопок */
 
 .am-play__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 4px;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 
 .am-play__clip {
   display: flex;
-  min-width: 0;
   align-items: center;
-  gap: 2px;
+  grid-area: 1 / 2;
+  gap: 4px;
 }
 
-.am-play__clip--end {
-  margin-left: auto;
+.am-play__devices {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-/** Кнопка — квадрат со сеткой внутри: знак стоит ровно в центре всегда, у него нет базовой линии.
- *  По наведению поднимается знак, а не кнопка. */
-.am-play__key {
-  position: relative;
+.am-play__key,
+.am-play__back {
   display: grid;
-  width: var(--am-ctl);
-  height: var(--am-ctl);
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
   border: 0;
-  border-radius: var(--am-r-m);
+  border-radius: 50%;
   background: transparent;
   color: #fff;
   cursor: pointer;
-  place-items: center;
-  transition:
-    background var(--am-fast) var(--am-ease),
-    opacity var(--am-fast) var(--am-ease);
+  transition: background var(--am-fast) var(--am-ease);
+}
+
+.am-play__back,
+.am-play__devices .am-play__key,
+.am-play__pick .am-play__key {
+  background: rgb(255 255 255 / 0.12);
 }
 
 .am-play__key:hover:where(:not(.am-lite *)):not(:disabled) {
@@ -551,19 +502,14 @@
   opacity: 0.34;
 }
 
-.am-play__key:focus-visible {
-  outline: 2px solid rgb(var(--am-accent-rgb) / 0.9);
-  outline-offset: 2px;
-}
-
-.am-play__key--on {
+.am-play__pick .am-play__key--on {
   background: rgb(var(--am-accent-rgb) / 0.28);
 }
 
 .am-play__ico {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   transition: transform var(--am-fast) var(--am-ease);
 }
 
@@ -572,282 +518,165 @@
 }
 
 .am-play__key--main {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
+  background: rgb(255 255 255 / 0.92);
+  color: #12151b;
 }
 
 .am-play__key--main .am-play__ico {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
 }
 
-/* Громкость: полоса раскрывается по наведению и по фокусу с пульта. */
-
-.am-play__sound {
-  display: flex;
-  align-items: center;
+.am-play :is(.am-play__key, .am-play__opt, .am-play__back):focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.65);
+  outline-offset: -2px;
 }
 
-.am-play__vol {
-  position: relative;
-  width: 0;
-  height: 16px;
-  cursor: pointer;
-  opacity: 0;
-  touch-action: none;
-  transition:
-    width var(--am-mid) var(--am-ease),
-    opacity var(--am-fast) var(--am-ease),
-    margin var(--am-mid) var(--am-ease);
-}
-
-.am-play__sound:hover:where(:not(.am-lite *)) .am-play__vol,
-.am-play__sound:focus-within .am-play__vol {
-  width: 74px;
-  margin: 0 8px 0 4px;
-  opacity: 1;
-}
-
-.am-play__vol::before {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: 4px;
-  border-radius: var(--am-r-cap);
-  background: rgb(255 255 255 / 0.26);
-  content: '';
-  transform: translateY(-50%);
-}
-
-.am-play__vol-fill {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  height: 4px;
-  border-radius: var(--am-r-cap);
-  background: #fff;
-  transform: translateY(-50%);
-}
-
-.am-play__vol-knob {
-  position: absolute;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #fff;
-  transform: translate(-50%, -50%);
-}
-
-.am-play__vol:focus-visible {
-  outline: 2px solid rgb(var(--am-accent-rgb) / 0.9);
-  outline-offset: 3px;
-}
-
-/** Отклик на фокусе в плеере — тише общего: общая подсветка заливает площадь акцентом и на чёрном
- *  кадре читается пятном. В плеере фокус даёт тонкое светлое кольцо, как наведение. */
-.am-lite .am-play :focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55);
-}
-
-/* Полосам кольцо ни к чему: у них свой отклик (см. ниже). Обводку гасим вместе с тенью: коробка
-   у полосы — прямоугольник вокруг узкой дорожки, а не сама дорожка. */
-.am-lite .am-play__line:focus-visible,
-.am-lite .am-play__vol:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-/** Полоса времени под фокусом: кнопку выдаёт кольцо, полосу — толщина и бегунок, тот же язык, что
- *  на компьютере, только крупнее. Порядок «дорожка — буфер — просмотренное» держим. */
-.am-lite .am-play__line:focus-visible {
-  height: 8px;
-  background: rgb(255 255 255 / 0.32);
-}
-
-.am-lite .am-play__line:focus-visible .am-play__buf {
-  background: rgb(255 255 255 / 0.5);
-}
-
-.am-lite .am-play__line:focus-visible .am-play__knob {
-  width: 16px;
-  height: 16px;
-  box-shadow:
-    0 0 0 3px rgb(255 255 255 / 0.22),
-    0 1px 4px rgb(0 0 0 / 0.5);
-}
-
-/* Кнопке кольца мало: она крошечная рядом с кадром. Добавляем ту же
-   подсветку, что по наведению, — как в плеере на компьютере. */
-.am-lite .am-play__key:focus-visible,
-.am-lite .am-play__opt:focus-visible,
-.am-lite .am-play__jump-key:focus-visible,
-.am-lite .am-play__back:focus-visible {
-  background: rgb(255 255 255 / 0.16);
-}
-
-.am-play__clock {
-  margin-left: 8px;
-  color: #fff;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.am-play__clock-all {
-  color: rgb(255 255 255 / 0.6);
-}
-
-/* Меню панели: качество и скорость в одной разметке. */
-
+/* Оба меню привязаны к панели, а не к кнопкам по краям кадра. */
 .am-play__pick {
-  position: relative;
   display: flex;
 }
 
-/** Меню раскрывается ВЫШЕ ПОЛОСЫ ВРЕМЕНИ, а не над своей кнопкой: прижатое к кнопке, оно накрывало
- *  полосу ровно тогда, когда человек смотрит, сколько осталось. Отступ 38px. */
-.am-play__menu {
+.am-play__pick--lists {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+
+.am-play__pick--tune {
+  grid-area: 1 / 3;
+  justify-self: end;
+}
+
+.am-play__pop {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 38px);
+  inset-inline: var(--am-play-left) var(--am-play-right);
+  bottom: var(--am-play-menu-bottom);
   z-index: 6;
-  max-height: 40vh;
-  min-width: 136px;
-  margin: 0;
-  padding: 6px;
-  overflow-y: auto;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: var(--am-r-m);
-  background: rgb(10 12 17 / 0.96);
-  box-shadow: var(--am-sh-2);
+  display: flex;
+  gap: 6px;
+  margin-inline: auto;
+  max-width: 640px;
+  max-height: calc(100dvh - var(--am-play-menu-top) - var(--am-play-menu-bottom));
   animation: am-play-pop var(--am-fast) var(--am-ease) both;
-  list-style: none;
-  overscroll-behavior: contain;
-  scrollbar-color: rgb(255 255 255 / 0.28) transparent;
-  scrollbar-width: thin;
+}
+
+.am-play__pop--tune {
+  max-width: 390px;
+}
+
+.am-play__menu {
+  display: flex;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 16px;
+  background: rgb(16 19 27 / 94%);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 28%);
+}
+
+.am-play__menu {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  gap: 4px;
 }
 
 .am-play__opt {
   display: flex;
   width: 100%;
   align-items: center;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--am-r-s);
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+  min-height: 44px;
+  padding: 6px 9px;
   gap: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #eef2fa;
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   text-align: left;
+  transition:
+    background var(--am-fast),
+    box-shadow var(--am-fast);
 }
 
-.am-play__opt:hover:where(:not(.am-lite *)) {
-  background: rgb(255 255 255 / 0.12);
+.am-play__opt:active {
+  background: rgb(255 255 255 / 12%);
 }
 
 .am-play__opt--on {
-  color: rgb(var(--am-accent-rgb) / 1);
-  font-weight: 600;
+  background: rgb(var(--am-accent-rgb) / 18%);
+  box-shadow: inset 0 0 0 1px rgb(var(--am-accent-rgb) / 40%);
+  font-weight: 650;
 }
 
-/* Заголовок раздела в шестерёнке: скорость и качество в одном меню, и без подписи
-   второй список читался бы продолжением первого. */
-.am-play__group {
-  padding: 8px 10px 4px;
-  color: rgb(255 255 255 / 0.5);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  pointer-events: none;
-}
-
-/* Сросшийся ящик озвучки и серий: два столбца рядом, каждый крутится сам — параллельно,
-   а не один под другим. Высота и ширина заданы у блока-обёртки, см. .am-play__pop. */
-.am-play__menu--pair {
-  display: flex;
-  gap: 4px;
-  padding: 8px;
-  overflow: hidden;
-}
-
-/** Всплывающий блок меню: держит список и кнопки краёв вместе, ограничивается и по высоте,
- *  и по ширине — чтобы не дотянуться до шапки и не уехать за левый край на узком кадре. */
-.am-play__pop {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 38px);
-  z-index: 6;
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-  /* Справа от списка стоят правые кнопки панели (~74px), поэтому резерв под левый край шире. */
-  width: min(574px, calc(100vw - 100px));
-  /* Между шапкой и панелью: сверху остаётся шапка (поля + заголовок), снизу — панель с отступом 38px.
-     Долю высоты брать нельзя: в альбомной ориентации вьюпорт низкий, и 62vh уезжало под шапку. */
-  max-height: calc(100vh - 240px - max(env(safe-area-inset-top), var(--am-sys-top)));
-  animation: am-play-pop var(--am-fast) var(--am-ease) both;
-}
-
-.am-play__pop .am-play__menu {
-  position: static;
-  flex: 1 1 auto;
-  min-width: 0;
-  max-height: none;
-  animation: none;
-}
-
-/* Шестерёнка стоит левее списков — дальше от правого края, — поэтому её предел уже и с большим
-   резервом слева: иначе она уезжала за край экрана. Скорость и качество короткие, 360px хватает. */
-.am-play__pop--tune {
-  width: min(360px, calc(100vw - 360px));
-}
-
-/* Столбец: шапка липкая сверху, список крутится под ней. */
 .am-play__col {
   display: flex;
   min-width: 0;
+  min-height: 0;
   flex: 1 1 0;
   flex-direction: column;
   overflow-y: auto;
+  gap: 2px;
+  padding-inline: 2px;
+  scroll-padding-top: 36px;
   overscroll-behavior: contain;
-  scrollbar-color: rgb(255 255 255 / 0.28) transparent;
+  scrollbar-color: rgb(var(--am-accent-rgb) / 52%) transparent;
   scrollbar-width: thin;
 }
 
-/* Первая колонка (озвучка) уже: имён студий меньше, чем серий у длинного тайтла. */
-.am-play__col:first-child {
-  flex: 1 1 38%;
+.am-play__col::-webkit-scrollbar {
+  width: 4px;
+}
+.am-play__col::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: rgb(var(--am-accent-rgb) / 52%);
+}
+
+.am-play__col:not(:last-child) {
   border-right: 1px solid rgb(255 255 255 / 0.08);
   padding-right: 4px;
 }
 
+.am-play__col[data-part='voices'] {
+  flex: 0 0 42%;
+}
+
 .am-play__col-h {
   position: sticky;
-  top: -8px;
+  flex: none;
+  top: 0;
   z-index: 1;
   margin: 0 0 4px;
-  padding: 6px 8px;
-  background: rgb(10 12 17 / 0.96);
-  color: rgb(255 255 255 / 0.56);
-  font-size: 11px;
+  padding: 7px 10px;
+  background: #141721;
+  color: #ecf1fa;
+  border-bottom: 1px solid rgb(255 255 255 / 10%);
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+}
+
+.am-play__col-h small {
+  margin-left: 5px;
+  color: #b0bed3;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 /* Ячейка списка: обёртка, чтобы длинный текст усекался внутри, а не растягивал столбец. */
 .am-play__cell {
-  display: block;
+  flex: none;
 }
 
 .am-play__opt-tick {
+  order: 1;
+  margin-left: auto;
   display: grid;
+  color: var(--am-accent);
+  flex: none;
   width: 16px;
   height: 16px;
   place-items: center;
@@ -858,125 +687,17 @@
   height: 16px;
 }
 
-/** Края списка серий. У длинных тайтлов больше тысячи серий, и дойти стрелками до конца нельзя: две
- *  кнопки ведут сразу на первую и на последнюю. Столбик тянется на всю высоту блока — поэтому первая
- *  кнопка вверху, последняя внизу, а не скопом в середине. */
-
-.am-play__jump {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 6px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: var(--am-r-m);
-  background: rgb(10 12 17 / 0.96);
-  box-shadow: var(--am-sh-2);
-  gap: 6px;
-}
-
-.am-play__jump-key {
+.am-play__choice {
   display: grid;
-  width: var(--am-ctl);
-  height: var(--am-ctl);
-  border: 0;
-  border-radius: var(--am-r-s);
-  background: transparent;
-  color: #fff;
-  cursor: pointer;
-  place-items: center;
-}
-
-.am-play__jump-key:hover:where(:not(.am-lite *)) {
-  background: rgb(255 255 255 / 0.12);
-}
-
-.am-play__jump-key .am-play__ico {
-  width: 22px;
-  height: 22px;
-}
-
-/* Списки */
-
-.am-play__side {
-  display: flex;
   min-width: 0;
-  flex-direction: column;
-  gap: 12px;
-  grid-area: side;
-}
-
-.am-play__box {
-  padding: 12px;
-  border: 1px solid var(--am-edge);
-  border-radius: var(--am-r-l);
-  background: var(--am-glass);
-  backdrop-filter: blur(var(--am-blur));
-}
-
-.am-play__h {
-  margin: 0 0 8px;
-  color: var(--am-dim);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.am-play__list {
-  display: flex;
-  max-height: 320px;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
   gap: 2px;
-  list-style: none;
-  scrollbar-color: var(--am-scroll) transparent;
-  scrollbar-width: thin;
+  line-height: 1.25;
 }
 
-.am-play__item {
-  position: relative;
-  display: flex;
-  width: 100%;
-  align-items: center;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--am-r-m);
-  background: transparent;
-  color: var(--am-text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  gap: 8px;
-  text-align: left;
-  transition: background var(--am-fast) var(--am-ease);
-}
-
-.am-play__item:hover:where(:not(.am-lite *)) {
-  background: var(--am-fill-1);
-}
-
-.am-play__item:focus-visible {
-  outline: 2px solid rgb(var(--am-accent-rgb) / 0.9);
-  outline-offset: -2px;
-}
-
-.am-play__item--on {
-  background: rgb(var(--am-accent-rgb) / 0.16);
-  color: var(--am-text);
-  font-weight: 600;
-}
-
-.am-play__num {
-  min-width: 26px;
-  color: var(--am-dim);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.am-play__item--on .am-play__num {
-  color: rgb(var(--am-accent-rgb) / 1);
+.am-play__choice small {
+  color: rgb(255 255 255 / 0.75);
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .am-play__word-cut {
@@ -987,271 +708,35 @@
   white-space: nowrap;
 }
 
-.am-play__src,
-.am-play__time {
-  flex: 0 0 auto;
-  color: var(--am-faint);
-  font-size: 11px;
-  white-space: nowrap;
+.am-play__episode-art {
+  position: relative;
+  flex: none;
+  width: clamp(44px, 10vw, 72px);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.1);
 }
 
-/** Полоска просмотра внизу строки. Тонкая намеренно: подсказка на краю глаза, а не вторая полоса. */
 .am-play__seen {
   position: absolute;
-  right: 10px;
-  bottom: 3px;
-  left: 10px;
-  height: 2px;
-  border-radius: var(--am-r-cap);
-  background: var(--am-fill-2);
+  inset: auto 0 0;
+  height: 3px;
+  background: rgb(0 0 0 / 0.56);
   pointer-events: none;
 }
 
-.am-play__seen-fill {
+.am-play__seen > span {
   display: block;
   height: 100%;
-  border-radius: inherit;
-  background: rgb(var(--am-accent-rgb) / 0.85);
+  background: var(--am-accent);
 }
 
 .am-play__none {
   margin: 0;
   padding: 6px 2px;
-  color: var(--am-faint);
-  font-size: 13px;
-}
-
-/** Театр. Узел лежит прямо в body, поэтому его не зажимает ни один чужой контекст наложения. Окно
- *  разворачивает оболочка, а не браузер. */
-.am-play--wide {
-  position: fixed;
-  z-index: 90;
-  display: block;
-  background: #000;
-  gap: 0;
-  inset: 0;
-}
-
-/* В театре обёртка снова колонка: шапка ложится накладкой поверх кадра,
-   а кадр тянется на всю высоту окна. */
-.am-play--wide .am-play__main {
-  display: flex;
-  height: 100%;
-  gap: 0;
-}
-
-.am-play--wide .am-play__stage {
-  height: 100%;
-  border-radius: 0;
-  aspect-ratio: auto;
-  box-shadow: none;
-}
-
-.am-play--wide .am-play__head {
-  position: absolute;
-  z-index: 5;
-  /* Боковые поля держат системные вырезы, как у панели: в альбомной стороне фронталка в краю. */
-  padding: calc(18px + max(env(safe-area-inset-top), var(--am-sys-top)))
-    calc(24px + env(safe-area-inset-right)) 40px calc(24px + env(safe-area-inset-left));
-  background: linear-gradient(to bottom, rgb(0 0 0 / 0.7) 0%, rgb(0 0 0 / 0) 100%);
-  inset: 0 0 auto;
-  transition:
-    opacity var(--am-mid) var(--am-ease),
-    transform var(--am-mid) var(--am-ease);
-}
-
-.am-play--wide .am-play__back {
-  border-color: rgb(255 255 255 / 0.18);
-  background: rgb(255 255 255 / 0.12);
-  color: #fff;
-}
-
-.am-play--wide .am-play__back:hover:where(:not(.am-lite *)) {
-  background: rgb(255 255 255 / 0.2);
-}
-
-.am-play--wide .am-play__name {
-  color: #fff;
-  text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
-}
-
-.am-play--wide .am-play__sub {
   color: rgb(255 255 255 / 0.72);
-  text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
-}
-
-.am-play--wide .am-play__deck {
-  padding: 64px 28px 22px;
-  gap: 6px;
-}
-
-.am-play--wide .am-play__seek {
-  height: 22px;
-}
-
-.am-play--wide .am-play__line {
-  height: 5px;
-}
-
-.am-play--wide .am-play__seek:hover:where(:not(.am-lite *)) .am-play__line {
-  height: 8px;
-}
-
-.am-play--wide .am-play__key {
-  width: 46px;
-  height: 46px;
-}
-
-.am-play--wide .am-play__ico {
-  width: 24px;
-  height: 24px;
-}
-
-.am-play--wide .am-play__key--main {
-  width: 56px;
-  height: 56px;
-}
-
-.am-play--wide .am-play__key--main .am-play__ico {
-  width: 30px;
-  height: 30px;
-}
-
-.am-play--wide .am-play__clock {
-  font-size: 14px;
-}
-
-/* В театре панель выше, и плашки садятся на ряд кнопок. */
-.am-play--wide .am-play__skip {
-  right: 30px;
-  bottom: 148px;
-}
-
-.am-play--wide .am-play__resume {
-  bottom: 148px;
-  left: 30px;
-}
-
-/** Ящик со списками — парящая чёлка со всеми четырьмя углами: прибитый к краям, он обрывался о
- *  панель ровной линией. Снизу заканчивается выше панели, иначе накрыл бы кнопку, его открывшую. */
-.am-play--wide .am-play__side {
-  position: absolute;
-  z-index: 3;
-  width: min(390px, 84vw);
-  padding: 10px 12px 14px;
-  overflow-y: auto;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: var(--am-r-xl);
-  background: rgb(8 10 14 / 0.88);
-  box-shadow: var(--am-sh-2);
-  animation: am-play-slide var(--am-mid) var(--am-ease) both;
-  backdrop-filter: blur(var(--am-blur-strong)) saturate(1.2);
-  gap: 0;
-  inset: 84px 18px 128px auto;
-  overscroll-behavior: contain;
-  scrollbar-color: rgb(255 255 255 / 0.28) transparent;
-  scrollbar-width: thin;
-}
-
-/* Внутри чёлки коробки теряют рамки: двойное стекло читается грязью. */
-.am-play--wide .am-play__box {
-  flex: 0 0 auto;
-  padding: 4px 2px 10px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  backdrop-filter: none;
-}
-
-.am-play--wide .am-play__box + .am-play__box {
-  margin-top: 10px;
-  padding-top: 12px;
-  border-top: 1px solid rgb(255 255 255 / 0.08);
-}
-
-.am-play--wide .am-play__list {
-  max-height: none;
-  overflow: visible;
-}
-
-/* Заголовки липкие: в длинном списке иначе непонятно, что перебираешь. */
-.am-play--wide .am-play__h {
-  position: sticky;
-  top: -10px;
-  z-index: 1;
-  margin: 0 0 8px;
-  padding: 8px;
-  border-radius: var(--am-r-s);
-  background: rgb(8 10 14 / 0.92);
-  color: rgb(255 255 255 / 0.56);
-}
-
-.am-play--wide .am-play__item {
-  color: rgb(255 255 255 / 0.9);
-}
-
-.am-play--wide .am-play__item:hover:where(:not(.am-lite *)) {
-  background: rgb(255 255 255 / 0.1);
-}
-
-.am-play--wide .am-play__seen {
-  background: rgb(255 255 255 / 0.18);
-}
-
-.am-play--lite {
-  --am-play-top: max(env(safe-area-inset-top), var(--am-sys-top));
-  --am-play-bottom: max(env(safe-area-inset-bottom), var(--am-sys-bottom));
-  --am-play-left: calc(12px + env(safe-area-inset-left));
-  --am-play-right: calc(12px + env(safe-area-inset-right));
-}
-
-.am-play--lite .am-play__head {
-  gap: 8px;
-  padding: calc(8px + var(--am-play-top)) var(--am-play-right) 28px var(--am-play-left);
-}
-
-.am-play--lite .am-play__back,
-.am-play--lite .am-play__key {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 auto;
-  padding: 0;
-  border-radius: 50%;
-  place-items: center;
-}
-
-.am-play--lite .am-play__back-word {
-  display: none;
-}
-
-.am-play--lite .am-play__title {
-  flex: 1;
-}
-
-.am-play__devices {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.am-play--lite .am-play__devices .am-play__key,
-.am-play--lite .am-play__pick .am-play__key {
-  background: rgb(255 255 255 / 0.1);
-}
-
-.am-play--lite .am-play__pick .am-play__key--on {
-  background: rgb(var(--am-accent-rgb) / 0.28);
-}
-
-.am-play--lite .am-play__deck {
-  padding: 18px var(--am-play-right) calc(8px + var(--am-play-bottom)) var(--am-play-left);
-  gap: 4px;
-}
-
-.am-play--lite .am-play__seek {
-  height: 28px;
-  gap: 10px;
+  font-size: 13px;
 }
 
 .am-play__seek-time {
@@ -1266,16 +751,9 @@
 }
 
 /* Видимая дорожка тоньше сенсорной зоны перемотки. */
-.am-play--lite .am-play__line {
-  --am-play-track: 4px;
-
-  height: 100%;
-  background: transparent;
-}
-
-.am-play--lite .am-play__line::before,
-.am-play--lite .am-play__buf,
-.am-play--lite .am-play__fill {
+.am-play__line::before,
+.am-play__buf,
+.am-play__fill {
   position: absolute;
   top: 50%;
   bottom: auto;
@@ -1284,114 +762,45 @@
   transform: translateY(-50%);
 }
 
-.am-play--lite .am-play__line::before {
+.am-play__line::before {
   right: 0;
   left: 0;
   background: rgb(255 255 255 / 0.26);
   content: '';
 }
 
-.am-play--lite .am-play__line:is(:active, :focus-visible) {
+.am-play__line:is(:active, :focus-visible) {
   --am-play-track: 6px;
 
   height: 100%;
   background: transparent;
 }
 
-.am-play--lite .am-play__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 4px;
-}
-
-.am-play--lite .am-play__clip--end {
-  display: contents;
-}
-
-.am-play--lite .am-play__clip:not(.am-play__clip--end) {
-  grid-area: 1 / 2;
-  gap: 4px;
-}
-
-.am-play--lite .am-play__key--main {
-  width: 52px;
-  height: 52px;
-  background: rgb(255 255 255 / 0.92);
-  color: #12151b;
-}
-
-.am-play--lite .am-play__pick {
-  position: static;
-}
-
-.am-play--lite .am-play__pick--lists {
-  grid-area: 1 / 1;
-  justify-self: start;
-}
-
-.am-play--lite .am-play__pick--tune {
-  grid-area: 1 / 3;
-  justify-self: end;
-}
-
-.am-play--lite .am-play__pop {
-  bottom: calc(100% - 14px);
-  width: auto;
-  max-width: 480px;
-  max-height: calc(100dvh - var(--am-play-top) - var(--am-play-bottom) - 154px);
-  margin-inline: auto;
-  inset-inline: var(--am-play-left) var(--am-play-right);
-}
-
-.am-play--lite .am-play__pop--tune {
-  max-width: 360px;
-}
-
-.am-play--lite .am-play__col-h {
-  top: 0;
-}
-
-.am-play--lite .am-play__opt {
-  min-height: 44px;
-}
-
-.am-play--lite .am-play__jump-key {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-}
-
-.am-play--lite .am-play__skip,
-.am-play--lite .am-play__resume {
-  bottom: calc(104px + var(--am-play-bottom));
-}
-
-.am-play--lite .am-play__skip {
-  right: var(--am-play-right);
-  min-height: 44px;
-}
-
-.am-play--lite .am-play__resume {
-  left: var(--am-play-left);
-}
-
-@media (max-width: 480px) {
-  .am-play--lite .am-play__resume + .am-play__skip {
+@media (max-width: 520px) {
+  .am-play__resume + .am-play__skip {
     bottom: calc(158px + var(--am-play-bottom));
   }
-}
 
-@media (max-width: 620px) {
-  .am-play__back-word {
+  .am-play__opt {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+
+  .am-play__opt-tick {
     display: none;
   }
+}
 
-  .am-play__back {
-    padding: 8px 10px;
+/* В низком окне даём спискам высоту заголовка и шкалы. Кнопки остаются на своих местах. */
+@media (max-height: 320px) {
+  .am-play--menu {
+    --am-play-menu-top: calc(8px + var(--am-play-top));
+    --am-play-menu-bottom: calc(64px + var(--am-play-bottom));
   }
 
-  .am-play__clock {
-    font-size: 12px;
+  .am-play--menu .am-play__head,
+  .am-play--menu .am-play__seek {
+    visibility: hidden;
   }
 }
 
@@ -1445,34 +854,21 @@
   }
 }
 
-@keyframes am-play-slide {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
+  .am-play__head,
+  .am-play__opt,
   .am-play__deck,
   .am-play__key,
   .am-play__ico,
   .am-play__line,
   .am-play__knob,
-  .am-play__vol,
-  .am-play__item,
   .am-play__back {
     transition: none;
   }
 
   .am-play__hold,
-  .am-play__menu,
-  .am-play__jump,
-  .am-play__side,
+  .am-play__pop,
+  .am-play-menu-leave-active,
   .am-play__resume,
   .am-play__skip {
     animation: none;

@@ -16,10 +16,11 @@ import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import {
   onPlayableChange,
   peekPlayable,
+  peekPlayableMark,
   primePlayable,
   requestPlayable,
   type PlayAsk,
-  type PlayState,
+  type PlayMark,
 } from '@/core/playable'
 import type { SnapshotEntry } from '@/core/snapshot'
 import { Logger } from '@/utils/logger'
@@ -40,14 +41,15 @@ export interface Row {
   mediaId: number
   title: string
   facts: string
-  mark: string | null
+  listStatus: string | null
+  ownScore: string | null
   repeat: number
   note: string | null
   ongoing: boolean
   /** Ни одной части ещё не вышло: на постере вместо сезона стоит анонс. */
   soon: boolean
   /** Есть ли аниме у источников видео. null — ещё не спрашивали. */
-  play: PlayState | null
+  play: PlayMark | null
   /** Чем спрашивать источники про это аниме. Лежит в строке, потому что позже собирать вопрос не из чего:
    *  добор видит только строки, а номер MAL и латинские названия в записи снимка. */
   ask: PlayAsk
@@ -164,13 +166,14 @@ export function toRow(entry: SnapshotEntry): Row {
     mediaId: entry.mediaId,
     title: titleOf(entry),
     facts: factsText(look),
-    mark: entry.score10 > 0 ? `★ ${entry.score10.toFixed(1)}` : null,
+    listStatus: entry.status,
+    ownScore: entry.score10 > 0 ? `★ ${entry.score10.toFixed(1)}` : null,
     repeat: entry.repeat,
     note: entry.notes,
     ongoing: (look?.airingEpisode ?? null) !== null,
     soon: notOutYet(look),
     // Спрашивается только память: сеть здесь задержала бы отрисовку списка целиком.
-    play: peekPlayable(entry.mediaId),
+    play: peekPlayableMark(entry.mediaId),
     ask: playAskOf(entry, look),
     own: ownText(entry, parts),
     done: donePart(entry, parts),

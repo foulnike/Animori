@@ -4,31 +4,35 @@ import { computed } from 'vue'
 import ArtworkImage from '../components/ArtworkImage.vue'
 import HomeRail from '../components/HomeRail.vue'
 import { genreWord } from '../labels'
-import { FALLBACK_GENRE, GENRE_DESIGNS } from './genre-design'
+import { FALLBACK_GENRE, GENRE_DESIGNS } from '../../../../../packages/discovery/genre-design'
 
 const props = defineProps<{ genres: readonly string[]; selected: readonly string[] }>()
 const emit = defineEmits<{ toggle: [genre: string] }>()
 
-const artwork = import.meta.glob<string>('./genre-art/*.jpg', {
+const artwork = import.meta.glob<string>('../../../../../packages/discovery/genre-art/*.jpg', {
   eager: true,
   import: 'default',
   query: '?url',
 })
 
-const lettering = import.meta.glob<string>('./genre-lettering/*.png', {
-  eager: true,
-  import: 'default',
-  query: '?url',
-})
+const lettering = import.meta.glob<string>(
+  '../../../../../packages/discovery/genre-lettering/*.png',
+  {
+    eager: true,
+    import: 'default',
+    query: '?url',
+  },
+)
 
 const cards = computed(() =>
   props.genres.map((genre) => {
     const design = GENRE_DESIGNS[genre] ?? FALLBACK_GENRE
-    const wordmark = lettering[`./genre-lettering/${design.art}.png`]
+    const wordmark =
+      lettering[`../../../../../packages/discovery/genre-lettering/${design.art}.png`]
     return {
       genre,
       name: genreWord(genre) ?? genre,
-      art: artwork[`./genre-art/${design.art}.jpg`],
+      art: artwork[`../../../../../packages/discovery/genre-art/${design.art}.jpg`],
       wordmark,
       style: {
         '--am-genre-wordmark': wordmark ? `url("${wordmark}")` : undefined,

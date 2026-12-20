@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { MediaBrief } from '@/api/anilist-media'
 
@@ -76,6 +76,38 @@ function response(page: number, ids: number[], hasNext: boolean, total: number) 
 describe('studio works', () => {
   beforeEach(() => {
     resetMockBridge()
+  })
+
+  it('повторно открывает полку из кэша и заново исключает известные тайтлы', async () => {
+    const mock = installMockBridge()
+    const db = await import('@/core/db')
+    const cache = new Map<string, unknown>()
+    const read = vi.spyOn(db, 'dbGet').mockImplementation(async (_, key) => cache.get(String(key)))
+    const write = vi.spyOn(db, 'dbSet').mockImplementation(async (_, entry) => {
+      if ('key' in entry) cache.set(String(entry.key), entry)
+    })
+    try {
+      const query = vi.fn(async (body: string) => {
+        const reply = response(1, [1, 2], false, 2)
+        if (body.includes('FAVOURITES_DESC')) {
+          const studios = [{ id: 7, name: 'Studio', isAnimationStudio: true }]
+          reply.text = JSON.stringify({ data: { Page: { studios } } })
+        }
+        return reply
+      })
+      mock.bridge.anilist.query = query
+      const { fetchFeaturedStudios, fetchStudioWorks } = await import('@/api/anilist-media')
+      const studios = await fetchFeaturedStudios()
+      expect(studios[0]?.studioId).toBe(7)
+      expect((await fetchStudioWorks(7, 1, [], 'SCORE_DESC'))?.items).toHaveLength(2)
+      expect(await fetchFeaturedStudios()).toEqual(studios)
+      const next = await fetchStudioWorks(7, 1, [briefOf(1)], 'SCORE_DESC')
+      expect(next?.items.map((item) => item.mediaId)).toEqual([2])
+      expect(query).toHaveBeenCalledTimes(2)
+    } finally {
+      read.mockRestore()
+      write.mockRestore()
+    }
   })
 
   it('дедуплицирует повторный тайтл внутри одной страницы', async () => {

@@ -3,3 +3,5 @@
 import { ref } from 'vue'
 
 export const searchWord = ref('')
+
+export const historyWord = ref('')

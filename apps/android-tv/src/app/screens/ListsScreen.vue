@@ -88,10 +88,6 @@ const limit = ref(PAGE_LIMIT)
 /** Сколько строк отобралось до обрезки потолком. */
 const picked = ref(0)
 
-/** Сколько строк спрятал тумблер показа взрослого. Нужно подписи под списком: закладка
- * на сорок три записи, где видно сорок, читалась бы потерей своих же данных. */
-const hidden = ref(0)
-
 /** Метка конца списка: по её появлению в окне заказывается добор. */
 const tailMark = ref<HTMLElement | null>(null)
 
@@ -141,9 +137,6 @@ const editOngoing = computed<boolean>(() => (editLook.value?.airingEpisode ?? nu
  * перерисовываются плитки, когда добрались обложки и названия. */
 let foundEntries: SnapshotEntry[] = []
 
-/** Сколько находок последнего поиска спрятал тумблер. Тоже не реактивное. */
-let foundHidden = 0
-
 /** Номер идущего поиска: старый видит, что его ответ больше не нужен. */
 let searchRun = 0
 
@@ -171,7 +164,6 @@ function redraw(): void {
   counts.value = countByStatus({ hideAdult: true })
   total.value = countEntries({ hideAdult: true })
   // Поиск считает спрятанное сам: он отсеивает находки ещё до выдачи.
-  hidden.value = searching.value ? foundHidden : raw.length - list.length
 
   picked.value = list.length
   rows.value = sortEntries(list, sortKey.value).slice(0, limit.value).map(toRow)
@@ -214,7 +206,6 @@ async function runSearch(): Promise<void> {
 
   if (asked === '') {
     foundEntries = []
-    foundHidden = 0
     refill()
     return
   }
@@ -226,7 +217,6 @@ async function runSearch(): Promise<void> {
     if (mine !== searchRun) return
 
     foundEntries = found.entries
-    foundHidden = found.hidden
     refill()
   } catch (e) {
     Logger('WARN', 'Списки: поиск по своему списку не удался', e)
@@ -478,23 +468,10 @@ onBeforeUnmount(() => {
       </li>
     </ul>
 
-    <!-- Пустой список и список, целиком скрытый меткой 18+, — разные вещи: первое правда, второе ложь. -->
-    <div v-else-if="total === 0 && hidden === 0" class="am-empty">
+    <div v-else-if="total === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
       <span>Записей пока нет.</span>
       <span>Аниме можно добавить из каталога или импортировать список.</span>
-    </div>
-
-    <div v-else-if="total === 0" class="am-empty">
-      <span class="am-empty__mark"><EmptyMark name="tray" /></span>
-      <span>Записи скрыты фильтром 18+</span>
-      <button
-        class="am-btn am-btn--soft"
-        type="button"
-        @click="navigate('settings', { id: 'adult' })"
-      >
-        Настройки 18+
-      </button>
     </div>
 
     <div v-else-if="searchBusy && rows.length === 0" class="am-empty">
@@ -503,39 +480,15 @@ onBeforeUnmount(() => {
 
     <div v-else-if="searching && rows.length === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-      <template v-if="hidden > 0">
-        <span>Результаты скрыты фильтром 18+</span>
-        <button
-          class="am-btn am-btn--soft"
-          type="button"
-          @click="navigate('settings', { id: 'adult' })"
-        >
-          Настройки 18+
-        </button>
-      </template>
-      <template v-else>
-        <span>В своём списке ничего не нашлось.</span>
-        <span>Продолжить поиск можно в каталоге.</span>
-      </template>
+      <span>В своём списке ничего не нашлось.</span>
+      <span>Продолжить поиск можно в каталоге.</span>
     </div>
 
     <!-- Пустая закладка — не пустой список: записи у человека есть, они просто в других закладках.
      Прежде здесь стояла одна строка «записей нет», и она читалась как потеря списка целиком. -->
     <div v-else-if="rows.length === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
-      <template v-if="hidden > 0">
-        <span>Записи скрыты фильтром 18+</span>
-        <button
-          class="am-btn am-btn--soft"
-          type="button"
-          @click="navigate('settings', { id: 'adult' })"
-        >
-          Настройки 18+
-        </button>
-      </template>
-      <template v-else>
-        <span>В этой закладке записей нет.</span>
-      </template>
+      <span>В этой закладке записей нет.</span>
     </div>
 
     <!-- Метки показа на строках нет нарочно: её вешали на плитки, потому что доступность источника
@@ -572,7 +525,6 @@ onBeforeUnmount(() => {
 
     <p class="am-lists__foot">
       {{ rows.length }} из {{ shown }} · всего {{ total }}
-      <template v-if="hidden > 0"> · скрыто 18+: {{ hidden }}</template>
       <template v-if="looksBusy"> · обложки…</template>
       <template v-if="titlesBusy"> · названия…</template>
       <template v-if="playBusy"> · доступность…</template>

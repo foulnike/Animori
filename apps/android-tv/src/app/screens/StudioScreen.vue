@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { fetchStudioWorks, STUDIO_PAGE_SIZE, type MediaBrief } from '@/api/anilist-media'
 import { gridCols, wholeRowsDown } from '../grid-fit'
 import { setupVideoSources } from '@/api/video-sources'
-import { hiddenCount, keepAllowed } from '@/core/adult'
+import { keepAllowed } from '@/core/adult'
 import { initCollection } from '@/core/collection'
 import { rememberBrief } from '@/core/media-looks'
 import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
@@ -48,14 +48,10 @@ const busy = ref(false)
 const trouble = ref('')
 const hasNext = ref(false)
 
-/** Скрытое отбором 18+ число говорится вслух, а не тихо теряется. */
-const hidden = ref(0)
-
 /** Литография студии или `null`. Промах штатен: шапка останется текстом. */
 const logo = ref<string | null>(null)
 
-/** Всё добытое и принятое в показ, до отбора 18+. По нему считается скрытое и
- * дедупликация: иначе взрослая работа приедет второй раз следующей страницей. */
+/** Всё добытое и принятое в показ, до отбора 18+. По нему исключаем повторы: иначе взрослая работа приедет второй раз следующей страницей. */
 let raw: MediaBrief[] = []
 
 /** Выписки, которые видно: по ним и рисуются плитки. */
@@ -252,7 +248,6 @@ async function load(add = false): Promise<void> {
     rows.value = []
     name.value = ''
     logo.value = null
-    hidden.value = 0
     hasNext.value = false
 
     // Показанное относилось к прошлой сетке: спрашивать о нём больше некого.
@@ -307,11 +302,6 @@ async function load(add = false): Promise<void> {
     spare = rest
     raw = [...raw, ...take]
 
-    hidden.value = hiddenCount(
-      raw,
-      (brief) => brief.isAdult,
-      (brief) => brief.tags,
-    )
     briefs = keepAllowed(
       raw,
       (brief) => brief.isAdult,
@@ -396,11 +386,8 @@ watch(studioId, () => {
 
         <div class="am-studio__text">
           <h2 class="am-studio__name">{{ name }}</h2>
-          <p v-if="hidden > 0" class="am-meta">Скрыто с меткой 18+: {{ hidden }}</p>
         </div>
       </header>
-
-      <p v-else-if="hidden > 0" class="am-meta">Скрыто с меткой 18+: {{ hidden }}</p>
 
       <p v-if="trouble" class="am-error">{{ trouble }}</p>
 

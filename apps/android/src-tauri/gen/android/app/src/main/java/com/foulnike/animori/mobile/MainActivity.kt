@@ -40,6 +40,10 @@ class MainActivity : TauriActivity() {
      в три кнопки до CSS не доходит, и содержимое уезжает под него. */
   @Volatile private var sysTop = 0
 
+  @Volatile private var sysLeft = 0
+
+  @Volatile private var sysRight = 0
+
   @Volatile private var sysBottom = 0
 
   /** Хранилище WebView для ответов моста файлов: onActivityResult живёт в активности,
@@ -69,19 +73,28 @@ class MainActivity : TauriActivity() {
 
     window.decorView.setOnApplyWindowInsetsListener { _, insets ->
       val previousTop = sysTop
+      val previousLeft = sysLeft
+      val previousRight = sysRight
       val previousBottom = sysBottom
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         val bars =
           insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         sysTop = bars.top
+        sysLeft = bars.left
+        sysRight = bars.right
         sysBottom = bars.bottom
       } else {
         @Suppress("DEPRECATION")
         sysTop = insets.systemWindowInsetTop
         @Suppress("DEPRECATION")
+        sysLeft = insets.systemWindowInsetLeft
+        @Suppress("DEPRECATION")
+        sysRight = insets.systemWindowInsetRight
+        @Suppress("DEPRECATION")
         sysBottom = insets.systemWindowInsetBottom
       }
-      if (sysTop != previousTop || sysBottom != previousBottom) {
+      if (sysTop != previousTop || sysBottom != previousBottom ||
+        sysLeft != previousLeft || sysRight != previousRight) {
         fileWebView?.evaluateJavascript("window.dispatchEvent(new Event('animori:insets'))", null)
       }
       insets
@@ -199,6 +212,12 @@ class MainActivity : TauriActivity() {
          *  делятся на плотность — в CSS живут dp, и сырое число давало тройное поле. */
         @JavascriptInterface
         fun insetTop(): Int = Math.round(sysTop / resources.displayMetrics.density)
+
+        @JavascriptInterface
+        fun insetLeft(): Int = Math.round(sysLeft / resources.displayMetrics.density)
+
+        @JavascriptInterface
+        fun insetRight(): Int = Math.round(sysRight / resources.displayMetrics.density)
 
         @JavascriptInterface
         fun insetBottom(): Int = Math.round(sysBottom / resources.displayMetrics.density)

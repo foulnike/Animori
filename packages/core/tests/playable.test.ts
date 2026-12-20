@@ -1,3 +1,5 @@
+import seed from '@/core/kodik-v1.json'
+import { parseKodikIndex, watchKodikStatus } from '@/core/kodik-index'
 import { expect, it, vi } from 'vitest'
 
 import {
@@ -34,13 +36,20 @@ it('показывает очередь отдельно от ответа и с
     markFirstPaint()
 
     expect(ids.map(peekPlayableMark)).toEqual([null, null, null])
-    requestPlayable(ids.map((mediaId) => ({ mediaId, malId: mediaId, titles: ['Тайтл'] })))
+    requestPlayable(
+      ids.map((mediaId) => ({ mediaId, malId: mediaId + 1000000, titles: ['Тайтл'] })),
+    )
     expect(results.at(-1)).toEqual(['checking', 'checking', 'checking'])
     expect(ids.map(peekPlayable)).toEqual([null, null, null])
 
     await vi.advanceTimersByTimeAsync(1000)
     expect(askPresence).toHaveBeenCalledOnce()
-    answer.resolve(new Map([[101, true], [102, false]]))
+    answer.resolve(
+      new Map([
+        [101, true],
+        [102, false],
+      ]),
+    )
     await vi.advanceTimersByTimeAsync(300)
 
     expect(ids.map(peekPlayableMark)).toEqual(['yes', 'no', null])
@@ -50,6 +59,49 @@ it('показывает очередь отдельно от ответа и с
     forgetVideoSources()
     forgetPlayable()
     vi.clearAllTimers()
+    vi.useRealTimers()
+  }
+})
+
+it('свежий индекс отвечает без очереди, спустя сутки нужна проверка', () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(seed.builtAt + 1000)
+    const ask = { mediaId: 900000, malId: seed.ids[0]!, titles: ['A'] }
+    expect(requestPlayable([ask])).toBe(0)
+    expect(peekPlayableMark(ask.mediaId)).toBe('yes')
+    vi.setSystemTime(seed.builtAt + 86400001)
+    expect(requestPlayable([ask])).toBe(1)
+    expect(peekPlayableMark(ask.mediaId)).toBe('checking')
+  } finally {
+    forgetPlayable()
+    vi.clearAllTimers()
+    vi.useRealTimers()
+  }
+})
+
+it('не принимает обрезанный индекс, дубли и метку из будущего', () => {
+  const valid = { ...seed, builtAt: Date.now() }
+  expect(parseKodikIndex(JSON.stringify(valid))?.ids).toEqual(seed.ids)
+  expect(parseKodikIndex(JSON.stringify({ ...valid, ids: [1] }))).toBeNull()
+  expect(parseKodikIndex(JSON.stringify({ ...valid, ids: [...seed.ids, 1] }))).toBeNull()
+  expect(parseKodikIndex(JSON.stringify({ ...valid, builtAt: Date.now() + 86400000 }))).toBeNull()
+})
+
+it('показывает размер активного индекса и меняет статус через сутки без переоткрытия', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(seed.builtAt + 86400000 - 1000)
+  const show = vi.fn()
+  const stop = watchKodikStatus(show)
+  try {
+    expect(show).toHaveBeenLastCalledWith({
+      text: expect.stringContaining(seed.ids.length.toLocaleString('ru-RU') + ' ID · актуален'),
+      stale: false,
+    })
+    vi.advanceTimersByTime(1000)
+    expect(show).toHaveBeenLastCalledWith({ text: expect.stringContaining('устарел'), stale: true })
+  } finally {
+    stop()
     vi.useRealTimers()
   }
 })

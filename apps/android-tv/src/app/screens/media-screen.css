@@ -498,12 +498,6 @@
     drop-shadow(0 0 7px rgb(var(--am-accent-rgb) / 0.8));
 }
 
-.am-fran__hidden {
-  margin: 0;
-  font-size: 12px;
-  color: var(--am-faint);
-}
-
 @media (max-width: 1180px) {
   .am-hero__cover {
     width: clamp(132px, 30vw, 168px);

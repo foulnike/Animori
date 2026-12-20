@@ -28,10 +28,11 @@ import {
 import {
   onPlayableChange,
   peekPlayable,
+  peekPlayableMark,
   primePlayable,
   requestPlayable,
   type PlayAsk,
-  type PlayState,
+  type PlayMark,
 } from '@/core/playable'
 import { getTitleRatings, type TitleRatings } from '@/core/ratings'
 import { studioLogos } from '@/core/studio-logos'
@@ -113,6 +114,7 @@ export interface MediaCardView {
   facts: ComputedRef<string[]>
   ratings: ComputedRef<Rating[]>
   mineFacts: ComputedRef<MineFact[]>
+  franchisePending: Ref<boolean>
   franchiseRows: ComputedRef<readonly FranchiseWork[]>
   franchiseHidden: ComputedRef<number>
   load: () => Promise<void>
@@ -120,7 +122,7 @@ export interface MediaCardView {
   franchiseName: (work: FranchiseWork) => string
   franchiseStatus: (work: FranchiseWork) => string | null
   franchiseHint: (work: FranchiseWork) => string
-  franchisePlay: (work: FranchiseWork) => PlayState | null
+  franchisePlay: (work: FranchiseWork) => PlayMark | null
   onPartSeen: (work: FranchiseWork) => void
   openFranchiseWork: (work: FranchiseWork) => void
   openStudio: (studioId: number) => void
@@ -175,6 +177,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
   const platformRatings = ref<TitleRatings | null>(null)
 
   /** Хронология франшизы: null — дерева нет или оно не приехало. */
+  const franchisePending = ref(false)
   const franchise = ref<FranchiseWork[] | null>(null)
 
   /** Счётчик добора русских имён франшизы: заставляет пересчитать строки. */
@@ -442,7 +445,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
   function scrollToHere(): void {
     void nextTick(() => {
       const box = franList.value
-      const hit = box?.querySelector<HTMLElement>('.am-face__hit--here')
+      const hit = box?.querySelector<HTMLElement>('[aria-current="true"]')
       if (!box || !hit) return
 
       const place = hit.getBoundingClientRect()
@@ -595,6 +598,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
   /** Забирает подробности и русскую карточку. Фоновые доборы её не ждут. */
   async function load(): Promise<void> {
     const mine = ++run
+    franchisePending.value = false
     const id = mediaId.value
 
     // Уходящее аниме остаётся в памяти захода: возврат назад покажет его сразу.
@@ -677,9 +681,14 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
         })
 
       // Дерево франшизы — фоном: полка его не ждёт.
-      void beginFranchise(mine, id, found).catch((e) => {
-        Logger('WARN', `Карточка ${id}: франшиза не загрузилась`, e)
-      })
+      franchisePending.value = true
+      void beginFranchise(mine, id, found)
+        .catch((e) => {
+          Logger('WARN', `Карточка ${id}: франшиза не загрузилась`, e)
+        })
+        .finally(() => {
+          if (mine === run) franchisePending.value = false
+        })
     } catch (e) {
       if (mine !== run) return
       trouble.value = describe(e)
@@ -734,7 +743,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
 
   function franchiseStatus(work: FranchiseWork): string | null {
     if (work.mediaId === null) return null
-    return statusWord(getEntry(work.mediaId)?.status ?? null)
+    return getEntry(work.mediaId)?.status ?? null
   }
 
   /** Подсказка части франшизы: полное имя записи и вид. У раздробленной части в строке стоит один хвост,
@@ -746,9 +755,9 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
 
   /** Есть ли часть у источников видео. Счётчик в зависимостях не случаен: память ответов вне
    *  реактивности Vue. */
-  function franchisePlay(work: FranchiseWork): PlayState | null {
+  function franchisePlay(work: FranchiseWork): PlayMark | null {
     void playStamp.value
-    return work.mediaId === null ? null : peekPlayable(work.mediaId)
+    return work.mediaId === null ? null : peekPlayableMark(work.mediaId)
   }
 
   /** Переход на карточку части франшизы: нынешняя и несопоставленная не ведут. */
@@ -831,6 +840,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     facts,
     ratings,
     mineFacts,
+    franchisePending,
     franchiseRows,
     franchiseHidden,
     load,

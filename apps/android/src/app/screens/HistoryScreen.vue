@@ -1,85 +1,33 @@
 <script setup lang="ts">
-// Экран истории: всё, что смотрели, свежее вперёд и по дням. Снимок, а не запрос: заголовок и обложка
-// едут в записи, русские имена догоняют фоном, доля просмотренного берётся из записи.
+// Записи истории берутся из player-keep, превью нужных серий подгружаются при показе.
+// Дни — по местным суткам, доля пройденного — из метки записи, а не из счёта серий AniList.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-
-import { adultAllowed } from '@/core/adult'
-import { peekLook, peekRestricted, warmLooks } from '@/core/media-looks'
+import { peekLook, warmLooks } from '@/core/media-looks'
+import { tidyWord } from '@/core/media-search'
 import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
-import { getEntry } from '@/core/collection'
 import { Logger } from '@/utils/logger'
 
+import SettingsSheet from '../components/SettingsSheet.vue'
 import EmptyMark from '../components/EmptyMark.vue'
-import { navigate } from '../router'
-
+import EpisodeArtwork from '../components/EpisodeArtwork.vue'
+import ListSearch from '../components/ListSearch.vue'
+import TileMark from '../components/TileMark.vue'
+import { historyWord } from '../search-keep'
 import {
   forgetWatch,
   peekHistory,
-  resumeWatch,
+  spotKey,
   whenWatchReady,
   wipeWatch,
   type WatchRow,
 } from './player-keep'
+import { useWatchArtwork } from './watch-artwork'
+import { openWatch, watchAllowed, watchClockText, watchProgress, watchTitle } from './watch-history'
 
-/** Рельс крестика удаления на пульте: крестик сидит поверх строки, и вертикальный обход
- * ловил его на каждом шаге. Слушатель на окне в фазе перехвата: spatial nav стартует после bubble-фазы keydown. */
-function railKey(event: KeyboardEvent): void {
-  if (event.altKey || event.ctrlKey || event.metaKey) return
-  if (
-    event.key !== 'ArrowLeft' &&
-    event.key !== 'ArrowRight' &&
-    event.key !== 'ArrowUp' &&
-    event.key !== 'ArrowDown'
-  ) {
-    return
-  }
+const { requestArtwork, previewFor, voiceFor, markBroken } = useWatchArtwork()
 
-  const active = document.activeElement
-  if (!(active instanceof HTMLElement)) return
-
-  const row = active.closest<HTMLLIElement>('.am-hist__row')
-  if (row === null) return
-
-  const drop = row.querySelector<HTMLButtonElement>('.am-hist__drop')
-  if (drop === null) return
-
-  const hit = row.querySelector<HTMLButtonElement>('.am-hist__hit')
-  if (hit === null) return
-
-  // Фокус переводим сами, синхронно и в фазе перехвата, и глушим событие: spatial nav WebView
-  // работает по геометрии и от крестика уводит не туда. С setTimeout мелькала кнопка «Очистить».
-  const move = (to: HTMLElement | null): void => {
-    if (to === null || to === active) return
-    event.preventDefault()
-    event.stopPropagation()
-    to.focus()
-  }
-
-  // Вправо со строки — на крестик этой же строки; влево с крестика — обратно на строку.
-  // Крестик спрятан из обхода значением tabindex, и сама nav к нему не приходит: ставим его мы.
-  if (active === hit && event.key === 'ArrowRight') {
-    move(drop)
-    return
-  }
-
-  if (active === drop && event.key === 'ArrowLeft') {
-    move(hit)
-    return
-  }
-
-  // Вверх и вниз — всегда на соседнюю строку, и со строки, и с крестика: листание не должно
-  // зависеть от того, доехал ты до крестика или нет. Считаем по разметке, а не по геометрии.
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    const rows = [...document.querySelectorAll<HTMLLIElement>('.am-hist__row')]
-    const at = rows.indexOf(row)
-    const near = rows[at + (event.key === 'ArrowDown' ? 1 : -1)]
-    move(near === undefined ? null : near.querySelector<HTMLButtonElement>('.am-hist__hit'))
-  }
-}
-
-/** Сколько строк рисуется за раз. История копится сотнями, а каждая строка просит обложку:
- * сразу всё — это сотни картинок в разметке и сотни запросов за названиями. */
+/** Сколько строк рисуется за раз: сразу всё — это сотни обложек и запросов за названиями. */
 const PAGE_LIMIT = 80
 
 /** Сколько заглушек показать, пока читается склад. */
@@ -87,9 +35,6 @@ const HOLD_LINES = 8
 
 /** По скольку имён просить за заход: источники отвечают по одному. */
 const TITLE_CHUNK = 10
-
-/** Сколько держится взведённая кнопка очистки, прежде чем разоружится. */
-const WIPE_ARM_MS = 5000
 
 /** Месяцы в родительном падеже: «12 сентября», а не «12 сентябрь». */
 const MONTHS = [
@@ -112,13 +57,14 @@ interface Line {
   key: string
   watch: WatchRow
   title: string
-  cover: string | null
-  /** Подпись под названием: серия, озвучка, время в серии. */
+  image: string | null
+  /** Подпись под названием: серия и озвучка. */
   facts: string
+  /** Час просмотра: «14:20». */
   when: string
-  /** Доля пройденного для полосы; 0 — длины серии не знаем. */
-  done: number
-  hint: string
+  /** Позиция в серии и необязательная длительность. */
+  timing: string
+  percent: number | null
 }
 
 /** День истории: подпись и строки одного числа. */
@@ -128,18 +74,7 @@ interface Day {
   lines: Line[]
 }
 
-/** Время в серии: 7:05 и 1:07:05. Часы появляются, только когда они есть. */
-function lenText(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds))
-  const hours = Math.floor(whole / 3600)
-  const minutes = String(Math.floor((whole % 3600) / 60))
-  const rest = String(whole % 60).padStart(2, '0')
-
-  return hours > 0 ? `${hours}:${minutes.padStart(2, '0')}:${rest}` : `${minutes}:${rest}`
-}
-
-/** Час просмотра по местным часам. Не через toLocaleTimeString: тот отдаёт двенадцатичасовой
- * вид и точку вместо двоеточия на чужих настройках, а рядом с «12:40 / 24:00» это был бы разнобой. */
+/** Час просмотра по местным часам; не через toLocaleTimeString — он даёт разнобой с «12:40 / 24:00». */
 function whenText(stamp: number): string {
   const date = new Date(stamp)
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
@@ -151,8 +86,7 @@ function dayStart(stamp: number): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
 }
 
-/** Подпись дня. Сегодня и вчера называются словами: «12 сентября» рядом с ними читалось бы
- * календарём, а не памятью. Год появляется только у чужого года. */
+/** Подпись дня: сегодня/вчера словами, год — только у чужого года. */
 function dayTitle(start: number): string {
   const now = new Date()
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -168,32 +102,28 @@ function dayTitle(start: number): string {
   return `${date.getDate()} ${word}${year}`
 }
 
-/** Запись истории в строку показа. Обложка и имя добираются со склада. */
+/** Запись истории в строку с кадром выбранного эпизода. */
 function toLine(row: WatchRow): Line {
-  const look = peekLook(row.mediaId)
   const parts = [`Серия ${row.episode}`]
 
-  if (row.voiceLabel !== '') parts.push(row.voiceLabel)
-  if (row.full > 0) parts.push(`${lenText(row.at)} / ${lenText(row.full)}`)
-
-  const done = row.full > 0 ? Math.min(1, Math.max(0, row.at / row.full)) : 0
+  const voice = voiceFor(row)
+  if (voice) parts.push(voice)
+  const progress = watchProgress(row)
+  const elapsed = watchClockText(row.at)
 
   return {
-    key: `${row.mediaId}|${row.episode}`,
+    key: spotKey(row.mediaId, row.voiceKey, row.episode),
     watch: row,
-    title:
-      peekRussianName(row.mediaId) ??
-      (row.title !== '' ? row.title : (look?.romaji ?? `Аниме #${row.mediaId}`)),
-    cover: row.cover ?? look?.cover ?? null,
+    title: watchTitle(row),
+    image: previewFor(row),
     facts: parts.join(' · '),
     when: whenText(row.when),
-    done,
-    hint: `Просмотрено ${Math.round(done * 100)}%`,
+    timing: row.full > 0 ? `${elapsed} / ${watchClockText(row.full)}` : elapsed,
+    percent: progress === null ? null : Math.round(progress * 100),
   }
 }
 
-/** Раскладывает записи по дням. Список уже отсортирован свежим вперёд, поэтому день у строки
- * либо тот же, что у прошлой, либо следующий: искать по всем дням незачем, хватит последнего. */
+/** Раскладывает записи по дням; список уже свежим вперёд, поэтому хватит сравнения с последним днём. */
 function group(list: WatchRow[]): Day[] {
   const out: Day[] = []
 
@@ -212,59 +142,49 @@ function group(list: WatchRow[]): Day[] {
   return out
 }
 
-function barWidth(part: number): string {
-  return `${Math.round(Math.min(1, Math.max(0, part)) * 100)}%`
-}
-
 function describe(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
 const rows = ref<WatchRow[]>([])
 
+/** Идёт ли чтение склада. */
 const busy = ref(true)
 
 const trouble = ref('')
 
-/** Догоняют ли русские имена: флажок в подвале. */
-const titlesBusy = ref(false)
-
+/** Сколько строк показываем сейчас. */
 const limit = ref(PAGE_LIMIT)
 
-/** Очистка взведена: второе нажатие сотрёт, первое только спрашивает. */
-const wipeArmed = ref(false)
-
-/** Таймер разоружения кнопки очистки. */
-let armTimer = 0
+const wipeConfirm = ref(false)
 
 /** Номер добора имён: старый видит, что его ответ больше не нужен. */
 let titleRun = 0
 
-/** Прятать ли запись при выключенном 18+: метка из своего списка или из облика (красная и синяя). */
-function restricted(row: WatchRow): boolean {
-  const entry = getEntry(row.mediaId)
-  return !adultAllowed(
-    entry?.isAdult === true,
-    peekRestricted(row.mediaId) && entry?.isAdult !== true,
-  )
-}
-
 /** История подчиняется тумблеру, как своя полка и каталог; отбор до среза — иначе «ещё N» врёт. */
-const allowed = computed<WatchRow[]>(() => rows.value.filter((row) => !restricted(row)))
-const shown = computed<WatchRow[]>(() => allowed.value.slice(0, limit.value))
+const allowed = computed<WatchRow[]>(() => rows.value.filter(watchAllowed))
+const query = computed(() => tidyWord(historyWord.value).toLowerCase())
+const matching = computed(() => {
+  const needle = query.value
+  if (!needle) return allowed.value
+
+  return allowed.value.filter((row) =>
+    [peekRussianName(row.mediaId), row.title, peekLook(row.mediaId)?.romaji, voiceFor(row)].some(
+      (name) => name && tidyWord(name).toLowerCase().includes(needle),
+    ),
+  )
+})
+const shown = computed<WatchRow[]>(() => matching.value.slice(0, limit.value))
 const days = computed<Day[]>(() => group(shown.value))
-const hasMore = computed<boolean>(() => allowed.value.length > limit.value)
+const hasMore = computed<boolean>(() => matching.value.length > limit.value)
+
+watch(query, () => {
+  limit.value = PAGE_LIMIT
+})
 
 /** Сборка показа из памяти. Сети не требует вовсе. */
 function redraw(): void {
   rows.value = peekHistory()
-}
-
-/** Продолжить с того места, где остановились. Перед переходом запись становится нынешним
- * выбором тайтла: плеер открывается по последнему выбору, и без этого он открыл бы другую серию. */
-function resume(item: Line): void {
-  resumeWatch(item.watch)
-  navigate('player', { id: String(item.watch.mediaId) })
 }
 
 /** Убрать одну запись. Метка продолжения остаётся: она не история. */
@@ -273,36 +193,20 @@ function drop(item: Line): void {
   redraw()
 }
 
-/** Очистка в два нажатия. Отменить её будет нечем, а кнопка стоит в одном клике от
- * «Продолжить»: случайное нажатие не должно стирать полгода просмотров. */
-function askWipe(): void {
-  if (!wipeArmed.value) {
-    wipeArmed.value = true
-
-    if (armTimer !== 0) window.clearTimeout(armTimer)
-    armTimer = window.setTimeout(() => {
-      armTimer = 0
-      wipeArmed.value = false
-    }, WIPE_ARM_MS)
-
-    return
-  }
-
-  if (armTimer !== 0) window.clearTimeout(armTimer)
-  armTimer = 0
-  wipeArmed.value = false
-
+function clearHistory(): void {
+  wipeConfirm.value = false
+  historyWord.value = ''
   wipeWatch()
   redraw()
 }
 
+/** Добор следующей сотни строк. */
 function showMore(): void {
   if (!hasMore.value) return
   limit.value += PAGE_LIMIT
 }
 
-/** Русские имена для тех записей, где снимок остался латиницей. Пачками, как в списках:
- * имя — не то, ради чего стоит держать экран пустым, поэтому добор идёт фоном. */
+/** Русские имена для записей-латиницы; добор пачками, фоном, с перерисовкой по мере готовности. */
 async function warmTitles(): Promise<void> {
   const mine = ++titleRun
   const wanted = [
@@ -313,8 +217,6 @@ async function warmTitles(): Promise<void> {
 
   if (wanted.length === 0) return
 
-  titlesBusy.value = true
-
   try {
     for (let from = 0; from < wanted.length; from += TITLE_CHUNK) {
       if (mine !== titleRun) return
@@ -322,13 +224,12 @@ async function warmTitles(): Promise<void> {
       await prefetchRussianNames(wanted.slice(from, from + TITLE_CHUNK))
       if (mine !== titleRun) return
 
-      // Снимок в записи не трогаем: имя живёт на складе, и показ берёт его оттуда.
+      // Снимок в записи не трогаем: имя живёт на складе, и показ берёт его
+      // оттуда — записанное остаётся тем, что человек видел в плеере.
       redraw()
     }
   } catch (e) {
     Logger('WARN', 'История: русские названия добрать не вышло', e)
-  } finally {
-    if (mine === titleRun) titlesBusy.value = false
   }
 }
 
@@ -347,9 +248,6 @@ async function warmRestricted(): Promise<void> {
 }
 
 onMounted(() => {
-  // capture: true — запускаемся раньше остальных слушателей keydown, чтобы spatial nav не успела увести фокус.
-  window.addEventListener('keydown', railKey, true)
-
   void (async () => {
     try {
       await whenWatchReady()
@@ -366,68 +264,69 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', railKey, true)
   titleRun += 1
-
-  if (armTimer !== 0) window.clearTimeout(armTimer)
-  armTimer = 0
 })
 </script>
 
 <template>
-  <section class="am-page">
-    <div class="am-hist__top">
-      <h2 class="am-h2">Просмотрено</h2>
-      <span v-if="rows.length > 0" class="am-hist__num">{{ rows.length }}</span>
-      <span class="am-bar__gap" />
-
+  <section class="am-page am-hist" aria-label="История просмотра">
+    <header v-if="rows.length > 0" class="am-hist__toolbar">
+      <ListSearch
+        v-model="historyWord"
+        class="am-hist__search"
+        label="Поиск по истории"
+        :count="matching.length"
+        :count-hint="query ? 'Найдено в истории' : 'Всего в истории'"
+      />
       <button
-        v-if="rows.length > 0"
-        v-tip="'Сотрёт и метки продолжения'"
-        class="am-btn am-btn--ghost"
-        :class="{ 'am-hist__danger': wipeArmed }"
+        class="am-btn am-hist__button"
         type="button"
-        @click="askWipe"
+        aria-label="Очистить историю"
+        aria-haspopup="dialog"
+        @click="wipeConfirm = true"
       >
-        {{ wipeArmed ? 'Удалить историю' : 'Очистить историю' }}
+        <TileMark name="trash" />
       </button>
-    </div>
+    </header>
 
     <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
-    <ul v-if="busy" class="am-hist__list">
+    <ul v-else-if="busy" class="am-hist__list" aria-label="Загрузка истории">
       <li v-for="n in HOLD_LINES" :key="n" class="am-hist__hold">
         <span class="am-skeleton" />
       </li>
     </ul>
 
-    <div v-else-if="rows.length === 0" class="am-empty">
+    <div v-else-if="rows.length === 0" class="am-empty am-hist__empty">
       <span class="am-empty__mark"><EmptyMark name="clock" /></span>
-      <span>История просмотра пуста</span>
+      <h2>История просмотра пуста</h2>
+    </div>
+
+    <div v-else-if="matching.length === 0" class="am-empty am-hist__empty">
+      <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
+      <h2>В истории ничего не найдено</h2>
     </div>
 
     <template v-else>
       <section v-for="day in days" :key="day.key" class="am-hist__day">
-        <h3 class="am-h3">{{ day.title }}</h3>
+        <h2 class="am-hist__date">{{ day.title }}</h2>
 
         <ul class="am-hist__list">
           <li
             v-for="item in day.lines"
             :key="item.key"
+            v-seen="() => requestArtwork(item.watch)"
             class="am-hist__row"
-            :class="{ 'am-hist__row--bar': item.done > 0 }"
           >
-            <button v-tip="item.title" class="am-hist__hit" type="button" @click="resume(item)">
-              <img
-                v-if="item.cover"
-                class="am-hist__art"
-                :src="item.cover"
-                :alt="item.title"
-                loading="lazy"
-                decoding="async"
-              />
-              <span v-else class="am-hist__art am-hist__art--empty" aria-hidden="true">
-                {{ item.title.slice(0, 1) }}
+            <button
+              v-tip="item.title"
+              class="am-hist__hit"
+              type="button"
+              :aria-label="'Продолжить: ' + item.title + ', ' + item.facts + ', ' + item.timing"
+              @click="openWatch(item.watch)"
+            >
+              <span class="am-hist__art" aria-hidden="true">
+                <EpisodeArtwork :src="item.image" @failed="markBroken" />
               </span>
 
               <span class="am-hist__text">
@@ -435,289 +334,306 @@ onBeforeUnmount(() => {
                 <span class="am-hist__facts">{{ item.facts }}</span>
               </span>
 
-              <!-- Знак при кнопке-строке, а не вторая кнопка: вложить кнопку в кнопку разметка не даёт. -->
-              <span class="am-hist__tail">
-                <span class="am-hist__when">{{ item.when }}</span>
-                <span class="am-hist__go">Продолжить</span>
+              <span class="am-hist__progress">
+                <span
+                  v-if="item.percent !== null"
+                  class="am-line am-hist__line"
+                  v-tip="'Просмотрено ' + item.percent + '%'"
+                  aria-hidden="true"
+                >
+                  <span class="am-line__fill" :style="{ width: item.percent + '%' }" />
+                </span>
+                <span class="am-hist__timing">{{ item.timing }}</span>
               </span>
 
-              <!-- Полоса лежит по нижней кромке строки: шкала во всю ширину сама показывает, где у пройденного конец. -->
-              <span v-if="item.done > 0" v-tip="item.hint" class="am-line am-hist__line">
-                <span class="am-line__fill" :style="{ width: barWidth(item.done) }" />
-              </span>
+              <time class="am-hist__when" :datetime="item.when">{{ item.when }}</time>
             </button>
 
             <button
               v-tip="'Убрать из истории'"
-              tabindex="-1"
-              class="am-hist__drop"
+              class="am-btn am-hist__drop"
               type="button"
-              aria-label="Убрать из истории"
+              :aria-label="'Убрать из истории: ' + item.title + ', серия ' + item.watch.episode"
               @click="drop(item)"
             >
-              ×
+              <TileMark name="trash" />
             </button>
           </li>
         </ul>
       </section>
 
-      <div class="am-hist__more">
-        <button v-if="hasMore" class="am-btn am-btn--soft" type="button" @click="showMore">
+      <div v-if="hasMore" class="am-hist__more">
+        <button class="am-btn am-btn--soft am-hist__button" type="button" @click="showMore">
           Показать ещё
         </button>
+        <span class="am-hist__count">{{ shown.length }} из {{ matching.length }}</span>
       </div>
-
-      <p class="am-hist__foot">
-        {{ shown.length }} из {{ rows.length }}
-        <template v-if="titlesBusy"> · названия…</template>
-      </p>
     </template>
+
+    <SettingsSheet
+      :open="wipeConfirm"
+      hide-footer
+      initial-focus=".am-hist__cancel"
+      title="Очистить историю?"
+      @close="wipeConfirm = false"
+    >
+      <p class="am-hist__confirm-copy">Будут удалены записи истории и позиции воспроизведения.</p>
+      <div class="am-hist__confirm-actions">
+        <button
+          class="am-btn am-hist__button am-hist__cancel"
+          type="button"
+          data-initial-focus
+          @click="wipeConfirm = false"
+        >
+          Отмена
+        </button>
+        <button class="am-btn am-hist__button am-hist__danger" type="button" @click="clearHistory">
+          <TileMark name="trash" />
+          Очистить
+        </button>
+      </div>
+    </SettingsSheet>
   </section>
 </template>
 
 <style scoped>
-/* Полоса над списком — то же стекло, что у отбора в списках: история стоит в меню рядом с «Моё». */
-.am-hist__top {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 14px;
-  background: var(--am-glass);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-xl);
-  box-shadow: inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur)) saturate(1.4);
-}
-
-.am-hist__num {
-  font-size: 12px;
-  color: var(--am-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Взведённая очистка краснеет: второе нажатие необратимо, и это должно быть видно до него. */
-.am-hist__danger {
-  color: var(--am-bad);
-  border-color: color-mix(in srgb, var(--am-bad) 45%, transparent);
-}
-
-.am-hist__day {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.am-hist__list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Заглушка повторяет высоту строки с постером: иначе экран подпрыгивал бы при смене заглушек живыми строками. */
-.am-hist__hold .am-skeleton {
-  display: block;
-  height: 74px;
-  border-radius: var(--am-r-m);
-}
-
-/* Якорь для крестика: без него он уехал бы к краю экрана. */
-.am-hist__row {
-  position: relative;
-  list-style: none;
-}
-
-/* Цель нажатия — вся строка: целиться в название с «Продолжить» на другом конце строки невозможно. */
-.am-hist__hit {
-  position: relative;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  min-height: 74px;
-  padding: 8px 52px 8px 10px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-m);
-  transition:
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
-}
-
-/* Отступ под крестик держится всегда, а не только под курсором: иначе «Продолжить» дёргалось бы при каждом наведении. */
-.am-hist__row--bar .am-hist__hit {
-  padding-bottom: 14px;
-}
-
-.am-hist__hit:hover:where(:not(.am-lite *)),
-.am-hist__hit:focus-visible {
-  background: var(--am-hover);
-  border-color: rgb(var(--am-accent-rgb) / 0.45);
-}
-
-.am-hist__hit:hover:where(:not(.am-lite *)) .am-hist__name,
-.am-hist__hit:focus-visible .am-hist__name {
-  color: var(--am-accent);
-}
-
-.am-hist__hit:hover:where(:not(.am-lite *)) .am-hist__go,
-.am-hist__hit:focus-visible .am-hist__go {
-  color: var(--am-accent);
-  background: var(--am-fill-2);
-  border-color: rgb(var(--am-accent-rgb) / 0.55);
-}
-
-.am-hist__art {
-  flex: none;
-  width: 40px;
-  height: 58px;
-  object-fit: cover;
-  background: var(--am-fill-2);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-s);
-}
-
-.am-hist__art--empty {
-  display: grid;
-  place-items: center;
-  font-size: 18px;
-  color: var(--am-faint);
-}
-
-.am-hist__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
+.am-hist {
+  gap: 14px;
   min-width: 0;
 }
 
-/* Название в одну строку с отсечкой: ровный шаг строк важнее полного имени у трёх самых длинных названий. */
-.am-hist__name {
+.am-hist__toolbar {
+  display: flex;
+  gap: 8px;
+}
+
+.am-hist__count,
+.am-hist__when,
+.am-hist__timing {
+  color: var(--am-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.am-hist__toolbar .am-hist__button {
+  flex: 0 0 var(--am-touch);
+  padding: 0;
+  background: var(--am-fill-1);
+}
+
+.am-hist__button {
+  min-height: var(--am-touch);
+  border-radius: 6px;
+  box-shadow: none;
+  transform: none;
+}
+
+.am-hist__confirm-copy {
+  margin: 0;
+  color: var(--am-dim);
+  line-height: 1.5;
+}
+
+.am-hist__button.am-hist__danger {
+  color: var(--am-bad);
+  border-color: color-mix(in srgb, var(--am-bad) 40%, transparent);
+  background: color-mix(in srgb, var(--am-bad) 14%, var(--am-panel));
+}
+
+.am-hist__button.am-hist__danger:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--am-bad) 22%, var(--am-panel));
+}
+
+.am-hist__day {
+  container: am-history-rows / inline-size;
+  min-width: 0;
+}
+
+.am-hist__date {
+  margin: 0 0 8px;
+  color: var(--am-text);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.am-hist__list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--am-line-soft);
+  list-style: none;
+}
+
+.am-hist__row,
+.am-hist__hold {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-bottom: 1px solid var(--am-line-soft);
+}
+
+.am-hist__row {
+  gap: 4px;
+  transition: background-color var(--am-fast) var(--am-ease);
+}
+
+.am-hist__row:active {
+  background: var(--am-fill-1);
+}
+
+.am-hist__hold {
+  min-height: 90px;
+  padding-inline: 8px;
+}
+
+.am-hist__hold .am-skeleton {
+  width: min(58%, 360px);
+  height: 13px;
+  border-radius: 4px;
+}
+
+.am-hist__hit {
+  display: grid;
+  flex: 1;
+  grid-template-areas:
+    'poster entry'
+    'when progress';
+  grid-template-columns: clamp(80px, 26cqi, 126px) minmax(0, 1fr);
+  gap: 5px 10px;
+  min-width: 0;
+  padding: 10px 0;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.am-hist__art {
+  position: relative;
+  display: grid;
+  grid-area: poster;
+  align-self: center;
+  place-items: center;
   overflow: hidden;
-  font-size: 13.5px;
-  font-weight: 600;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--am-poster-radius);
+  background: var(--am-fill-2);
+  color: var(--am-dim);
+}
+
+.am-hist__text {
+  grid-area: entry;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  gap: 4px;
+}
+
+.am-hist__name,
+.am-hist__facts,
+.am-hist__timing {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.am-hist__name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-family: var(--am-heading-font);
+  font-size: 15px;
+  line-height: 1.24;
+  font-weight: 700;
   transition: color var(--am-fast) var(--am-ease);
 }
 
 .am-hist__facts {
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--am-faint);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  color: var(--am-dim);
+  font-size: 12.5px;
 }
 
-.am-hist__tail {
+.am-hist__progress {
+  grid-area: progress;
+  min-width: 0;
   display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 5px;
-  align-items: flex-end;
+  flex-direction: column-reverse;
+  align-self: center;
+  gap: 4px;
+}
+
+.am-hist__line {
+  height: 3px;
+  margin: 0;
 }
 
 .am-hist__when {
-  font-size: 11.5px;
-  color: var(--am-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-.am-hist__go {
-  padding: 3px 9px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--am-dim);
-  background: transparent;
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
-}
-
-/* Полоса пройденного тянется до правого края строки, и width: auto тут обязателен: у абсолютной коробки
-   заданная ширина сильнее правого отступа. Слева полоса начинается от текста — постер её перекрывает. */
-.am-hist__line {
-  position: absolute;
-  right: 52px;
-  bottom: 7px;
-  left: 62px;
-  width: auto;
-  height: 4px;
-  border-radius: var(--am-r-cap);
-}
-
-/* Крестик лежит поверх правого края строки и просыпается под курсором. Полностью прятать
-   нельзя: с клавиатуры до него надо доезжать, поэтому гаснет он прозрачностью, а не display: none. */
-.am-hist__drop {
-  position: absolute;
-  top: calc(50% - 4px);
-  right: 9px;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  font-size: 17px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: var(--am-fill-2);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  opacity: 0;
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease),
-    opacity var(--am-fast) var(--am-ease);
-  transform: translateY(-50%);
-}
-
-.am-hist__row:hover:where(:not(.am-lite *)) .am-hist__drop,
-.am-hist__row:focus-within .am-hist__drop {
-  opacity: 1;
-}
-
-.am-hist__drop:hover:where(:not(.am-lite *)),
-.am-hist__drop:focus-visible {
-  color: var(--am-bad);
-  background: var(--am-hover);
-  border-color: color-mix(in srgb, var(--am-bad) 45%, transparent);
-  opacity: 1;
-}
-
-/* Где курсора нет вовсе — крестик виден сразу: навести пальцем нельзя. */
-@media (hover: none) {
-  .am-hist__drop {
-    opacity: 1;
-  }
-}
-
-/* Конец списка: место под кнопку добора. */
-.am-hist__more {
-  display: flex;
-  justify-content: center;
-  min-height: 8px;
-}
-
-/* Счёт внизу — служебная строка, а не часть показа. */
-.am-hist__foot {
-  margin: 0;
-  font-size: 12px;
-  color: var(--am-faint);
+  grid-area: when;
   text-align: center;
-  font-variant-numeric: tabular-nums;
+}
+
+.am-hist__when,
+.am-hist__timing {
+  font-size: 12px;
+}
+
+.am-hist__row .am-hist__drop {
+  flex: none;
+  width: var(--am-touch);
+  min-height: var(--am-touch);
+  padding: 0;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--am-dim);
+  box-shadow: none;
+  transform: none;
+}
+
+.am-hist__row .am-hist__drop:is(:active, :focus-visible) {
+  color: var(--am-bad);
+  background: color-mix(in srgb, var(--am-bad) 12%, transparent);
+}
+
+.am-hist__empty {
+  gap: 10px;
+  min-height: 190px;
+  text-align: center;
+}
+
+.am-hist__empty h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--am-text);
+}
+
+.am-hist__more {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.am-hist__confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.am-hist__confirm-actions .am-btn {
+  padding-inline: 4px;
+}
+
+@container am-history-rows (min-width: 530px) {
+  .am-hist__hit {
+    grid-template-areas: 'poster entry progress when';
+    grid-template-columns: clamp(94px, 19cqi, 128px) minmax(0, 1fr) clamp(120px, 25cqi, 190px) 48px;
+    align-items: center;
+  }
 }
 </style>

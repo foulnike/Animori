@@ -73,6 +73,21 @@ beforeEach(async () => {
 })
 
 describe('запрос расписания', () => {
+  it('показывает обложку до загрузки последней страницы', async () => {
+    const partial = vi.fn()
+    const first = { ...airing(21, 1, FROM + 50), media: { coverImage: { large: 'poster' }, averageScore: 80 } }
+    let count = 0
+    bridge.bridge.anilist.query = async () => {
+      if (++count === 1) return page([first], true)
+      expect(partial).toHaveBeenCalledOnce()
+      return page([airing(22, 2, FROM + 80)])
+    }
+    const { fetchAiringSchedules } = await import('@/api/anilist-schedule')
+    expect(await fetchAiringSchedules(IDS, FROM, TO, 2, partial)).toHaveLength(2)
+    expect(partial.mock.calls[0]?.[0]).toHaveLength(1)
+    expect(partial.mock.calls[0]?.[0][0].poster).toMatchObject({ cover: 'poster', averageScore: 80 })
+  })
+
   it('не ходит в сеть на пустом списке тайтлов', async () => {
     const query = vi.fn()
     bridge.bridge.anilist.query = query

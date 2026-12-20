@@ -9,12 +9,19 @@ const BOTTOM = '--am-sys-bottom'
 export function syncInsets(): void {
   const bridge = (
     window as unknown as {
-      AnimoriOrient?: { insetTop?: () => number; insetBottom?: () => number }
+      AnimoriOrient?: {
+        insetTop?: () => number
+        insetBottom?: () => number
+        insetLeft?: () => number
+        insetRight?: () => number
+      }
     }
   ).AnimoriOrient
   if (bridge?.insetTop === undefined || bridge.insetBottom === undefined) return
 
   const style = document.documentElement.style
+  style.setProperty('--am-sys-left', (bridge.insetLeft?.() ?? 0) + 'px')
+  style.setProperty('--am-sys-right', (bridge.insetRight?.() ?? 0) + 'px')
   style.setProperty(TOP, `${bridge.insetTop()}px`)
   style.setProperty(BOTTOM, `${bridge.insetBottom()}px`)
 }

@@ -95,9 +95,6 @@ const limit = ref(PAGE_LIMIT)
 /** Сколько строк отобралось до обрезки потолком. */
 const picked = ref(0)
 
-/** Сколько строк спрятал тумблер 18+: нужно подписи под списком, иначе счёт читался бы потерей данных. */
-const hidden = ref(0)
-
 /** Метка конца списка: по её появлению в окне заказывается добор. */
 const tailMark = ref<HTMLElement | null>(null)
 
@@ -143,9 +140,6 @@ const editOngoing = computed<boolean>(() => (editLook.value?.airingEpisode ?? nu
 /** Найденные записи последнего поиска; не реактивные сознательно: перерисовку заказывают доборы. */
 let foundEntries: SnapshotEntry[] = []
 
-/** Сколько находок последнего поиска спрятал тумблер. Тоже не реактивное. */
-let foundHidden = 0
-
 /** Номер идущего поиска: старый видит, что его ответ больше не нужен. */
 let searchRun = 0
 
@@ -175,7 +169,6 @@ function redraw(): void {
   total.value = [...counts.value.values()].reduce((sum, count) => sum + count, 0)
   collectionTotal.value = countEntries()
   // Поиск считает спрятанное сам: он отсеивает находки ещё до выдачи.
-  hidden.value = searching.value ? foundHidden : raw.length - list.length
 
   picked.value = list.length
   rows.value = sortEntries(list, sortKey.value).slice(0, limit.value).map(toRow)
@@ -214,7 +207,6 @@ async function runSearch(): Promise<void> {
 
   if (asked === '') {
     foundEntries = []
-    foundHidden = 0
     refill()
     return
   }
@@ -226,7 +218,6 @@ async function runSearch(): Promise<void> {
     if (mine !== searchRun) return
 
     foundEntries = found.entries
-    foundHidden = found.hidden
     refill()
   } catch (e) {
     if (mine === searchRun) searchFailed.value = true
@@ -262,7 +253,6 @@ function onClear(): void {
 
   word.value = ''
   foundEntries = []
-  foundHidden = 0
   searchRun++
   searchBusy.value = false
   searchFailed.value = false
@@ -495,8 +485,6 @@ onBeforeUnmount(() => {
       </ul>
     </template>
 
-    <!-- Пустой список и список, целиком скрытый меткой 18+, — разные вещи,
-         и говорить о них одними словами нельзя: первое правда, второе ложь. -->
     <div v-else-if="collectionTotal === 0" class="am-empty am-lists__empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
       <h2>Список пока пуст</h2>
@@ -510,18 +498,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-else-if="collectionTotal > 0 && total === 0" class="am-empty am-lists__empty">
-      <span class="am-empty__mark"><EmptyMark name="tray" /></span>
-      <span>Записи скрыты фильтром 18+</span>
-      <button
-        class="am-btn am-btn--soft"
-        type="button"
-        @click="navigate('settings', { id: 'adult' })"
-      >
-        Настройки 18+
-      </button>
-    </div>
-
     <div v-else-if="searchBusy" class="am-empty am-lists__empty" role="status">Ищем…</div>
 
     <div v-else-if="searchFailed" class="am-empty am-lists__empty">
@@ -531,39 +507,15 @@ onBeforeUnmount(() => {
 
     <div v-else-if="searching && rows.length === 0" class="am-empty am-lists__empty">
       <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-      <template v-if="hidden > 0">
-        <span>Результаты скрыты фильтром 18+</span>
-        <button
-          class="am-btn am-btn--soft"
-          type="button"
-          @click="navigate('settings', { id: 'adult' })"
-        >
-          Настройки 18+
-        </button>
-      </template>
-      <template v-else>
-        <h2>В списке ничего не найдено</h2>
-        <button class="am-btn" type="button" @click="searchInCatalog">Искать в каталоге</button>
-      </template>
+      <h2>В списке ничего не найдено</h2>
+      <button class="am-btn" type="button" @click="searchInCatalog">Искать в каталоге</button>
     </div>
 
     <!-- Пустая закладка — не пустой список: записи есть в соседних закладках, «записей нет» было бы
          ложью. Тот же случай — закладка, где всё скрыто меткой 18+. -->
     <div v-else-if="rows.length === 0" class="am-empty am-lists__empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
-      <template v-if="hidden > 0">
-        <span>Записи скрыты фильтром 18+</span>
-        <button
-          class="am-btn am-btn--soft"
-          type="button"
-          @click="navigate('settings', { id: 'adult' })"
-        >
-          Настройки 18+
-        </button>
-      </template>
-      <template v-else>
-        <h2>В этой закладке пока пусто</h2>
-      </template>
+      <h2>В этой закладке пока пусто</h2>
     </div>
 
     <!-- Отметка показа висит только на плитках: только они показывают метку
@@ -631,12 +583,10 @@ onBeforeUnmount(() => {
     </div>
 
     <p
-      v-if="!searchBusy && !searchFailed && rows.length > 0 && (hasMore || hidden > 0)"
+      v-if="!searchBusy && !searchFailed && rows.length > 0 && hasMore"
       class="am-lists__foot"
     >
       <template v-if="hasMore">{{ rows.length }} из {{ picked }}</template>
-      <template v-if="hasMore && hidden > 0"> · </template>
-      <template v-if="hidden > 0">Скрыто 18+: {{ hidden }}</template>
     </p>
 
     <!-- То же окно, что на карточке; потолок счёта из склада обликов: без облика потолка нет — это

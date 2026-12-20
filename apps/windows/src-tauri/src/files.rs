@@ -5,7 +5,7 @@ use std::fs;
 use tauri::{AppHandle, Manager};
 
 /// Разрешённые имена. Список, а не проверка символов: так команда не станет способом положить в каталог приложения что угодно и под любым именем.
-const ALLOWED: &[&str] = &["animori-snapshot.json", "animori-dataset.json"];
+const ALLOWED: &[&str] = &["animori-snapshot.json", "animori-dataset.json", "animori-kodik.json"];
 
 /// Потолок записи в байтах. Снимок на десять тысяч записей весит около мегабайта, распакованный датасет названий — около четырёх.
 const MAX_BYTES: usize = 8 * 1024 * 1024;

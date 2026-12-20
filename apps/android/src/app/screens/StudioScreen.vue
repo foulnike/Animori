@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { fetchStudioWorks, STUDIO_PAGE_SIZE, type MediaBrief } from '@/api/anilist-media'
 import { gridCols, wholeRowsDown } from '../grid-fit'
 import { setupVideoSources } from '@/api/video-sources'
-import { hiddenCount, keepAllowed } from '@/core/adult'
+import { keepAllowed } from '@/core/adult'
 import { initCollection } from '@/core/collection'
 import { rememberBrief } from '@/core/media-looks'
 import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
@@ -24,8 +24,8 @@ import MediaTile from '../components/MediaTile.vue'
 import { currentRoute, navigate } from '../router'
 import { toPlayAsk, toTileRow, type TileRow } from '../tile-row'
 
-/** Сколько плиток-заглушек показать, пока идёт первый ответ: два ряда широкого окна. */
-const HOLD_COUNT = 18
+/** Сколько плиток-заглушек показать, пока идёт первый ответ: хватит на первые ряды. */
+const HOLD_COUNT = 8
 
 /** По скольку тайтлов просить русские названия за заход. */
 const TITLE_CHUNK = 20
@@ -48,14 +48,10 @@ const busy = ref(false)
 const trouble = ref('')
 const hasNext = ref(false)
 
-/** Скрытое отбором 18+ число говорится вслух, а не тихо теряется. */
-const hidden = ref(0)
-
 /** Литография студии или `null`. Промах штатен: шапка останется текстом. */
 const logo = ref<string | null>(null)
 
-/** Всё добытое и принятое в показ, до отбора 18+. По нему считается скрытое и
- * дедупликация: иначе взрослая работа приедет второй раз следующей страницей. */
+/** Всё добытое и принятое в показ, до отбора 18+. По нему исключаем повторы: иначе взрослая работа приедет второй раз следующей страницей. */
 let raw: MediaBrief[] = []
 
 /** Выписки, которые видно: по ним и рисуются плитки. */
@@ -252,7 +248,6 @@ async function load(add = false): Promise<void> {
     rows.value = []
     name.value = ''
     logo.value = null
-    hidden.value = 0
     hasNext.value = false
 
     // Показанное относилось к прошлой сетке: спрашивать о нём больше некого.
@@ -307,11 +302,6 @@ async function load(add = false): Promise<void> {
     spare = rest
     raw = [...raw, ...take]
 
-    hidden.value = hiddenCount(
-      raw,
-      (brief) => brief.isAdult,
-      (brief) => brief.tags,
-    )
     briefs = keepAllowed(
       raw,
       (brief) => brief.isAdult,
@@ -396,11 +386,8 @@ watch(studioId, () => {
 
         <div class="am-studio__text">
           <h2 class="am-studio__name">{{ name }}</h2>
-          <p v-if="hidden > 0" class="am-meta">Скрыто с меткой 18+: {{ hidden }}</p>
         </div>
       </header>
-
-      <p v-else-if="hidden > 0" class="am-meta">Скрыто с меткой 18+: {{ hidden }}</p>
 
       <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
@@ -429,20 +416,24 @@ watch(studioId, () => {
           :cover="row.cover"
           :color="row.color"
           :score="row.score"
-          :mark="row.mark"
+          :list-status="row.listStatus"
           :own="row.own"
           :done="row.done"
           :soon="row.soon"
           :play="row.play"
           :adult="row.adult"
           :regulated="row.regulated"
-          stack-tags
           @open="open(row.mediaId)"
         />
       </ul>
 
       <div v-if="hasNext" class="am-more">
-        <button class="am-btn am-btn--soft" type="button" :disabled="busy" @click="onMore">
+        <button
+          class="am-btn am-btn--soft am-btn--wide"
+          type="button"
+          :disabled="busy"
+          @click="onMore"
+        >
           {{ busy ? 'Загрузка…' : 'Показать ещё' }}
         </button>
       </div>
@@ -454,28 +445,27 @@ watch(studioId, () => {
 /* Шапка студии: имя и литография, если она есть у источника. */
 .am-studio {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   align-items: center;
-  padding: 14px 18px;
-  background: var(--am-glass);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-leaf);
-  box-shadow: inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur)) saturate(1.4);
-}
-
-/* Литография вписывается целиком: знаки студий бывают и квадратными, и вытянутыми, а обрезка
-   съедала бы слово. Подложка светлая во всех трёх темах: у источника знаки лежат тёмной заливкой. */
-.am-studio__logo {
-  flex: 0 0 auto;
-  box-sizing: border-box;
-  width: 84px;
-  height: 54px;
-  padding: 6px 8px;
-  object-fit: contain;
-  background: color-mix(in srgb, #fff 90%, transparent);
+  padding: 12px;
+  background: var(--am-panel);
+  isolation: isolate;
   border: 1px solid var(--am-line-soft);
   border-radius: var(--am-r-m);
+  box-shadow: inset 0 1px 0 var(--am-edge);
+}
+
+.am-studio__logo {
+  flex: none;
+  width: clamp(72px, 22vw, 110px);
+  height: 54px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+html:is([data-am-skin='dark'], [data-am-skin='amoled']) .am-studio__logo {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
 }
 
 .am-studio__text {
@@ -487,13 +477,10 @@ watch(studioId, () => {
 
 .am-studio__name {
   margin: 0;
-  font-size: clamp(18px, 1.9vw, 25px);
+  font-size: clamp(20px, 5vw, 25px);
+  overflow-wrap: anywhere;
   font-weight: 700;
   letter-spacing: -0.02em;
-}
-
-.am-studio-grid {
-  grid-template-columns: repeat(auto-fit, minmax(var(--am-tile), 1fr));
 }
 
 /* Заглушка — элемент сетки, а общий .am-hold в слое тем сам сетка. */

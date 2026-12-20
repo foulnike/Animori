@@ -2,30 +2,29 @@
    вспыхнет белым. --am-accent-rgb держит триплет «r,g,b», а --am-accent — готовый hex. */
 
 :root {
+  --am-poster-radius: 4px;
+  --am-home-poster: clamp(106px, 30vw, 154px);
+  --am-home-poster-gap: 9px;
+  --am-display-serif: Georgia, 'Times New Roman', serif;
+  --am-heading-font: var(--am-display-serif);
   --am-on-accent: #07111f;
   /* Формы. Кроме обычных радиусов есть три несимметричные: сетка из
      одинаковых скруглённых прямоугольников читается шаблоном. */
-  --am-r-s: 10px;
-  --am-r-m: 14px;
-  --am-r-l: 20px;
-  --am-r-xl: 28px;
+  --am-r-s: 6px;
+  --am-r-m: 8px;
+  --am-r-l: 12px;
+  --am-r-xl: 16px;
   --am-r-cap: 999px;
   --am-r-leaf: var(--am-r-xl) var(--am-r-xl) var(--am-r-xl) var(--am-r-s);
   --am-r-drop: var(--am-r-xl) var(--am-r-s) var(--am-r-xl) var(--am-r-s);
   --am-r-blob: 46% 54% 40% 60% / 52% 44% 56% 48%;
 
-  /* Размеры окна. Потолок ширины поднят с 1720: на 4K по триста пикселей
-     с каждого края просто пустовало. */
-  --am-page-max: 2280px;
-  --am-side: 248px;
-  --am-side-slim: 84px;
-  --am-tile: clamp(148px, 11.5vw, 216px);
-  /* Портрет в полке: персонажи и части франшизы — карточки одного вида, и размер у них один.
-     Раньше размер жил в scoped-стиле PeopleBox, и вторая полка брала свой — из-за этого карточки
-     на одном экране были разной величины и читались сломанными. */
-  --am-face: clamp(128px, 9.2vw, 176px);
-  --am-ctl: 40px;
+  --am-page-max: 1180px;
+  --am-tile: var(--am-home-poster);
+  --am-face: clamp(94px, 28vw, 128px);
+  --am-ctl: var(--am-touch);
   --am-touch: 44px;
+  --am-link-text: color-mix(in srgb, var(--am-dim) 82%, var(--am-accent));
   --am-gap: 18px;
   --am-blur: 18px;
   --am-blur-strong: 34px;
@@ -43,10 +42,14 @@
   --am-sys-top: 0px;
   --am-sys-bottom: 0px;
 
-  /* Границы оверлеев — тот же срез, что у шапки основных экранов: ориентир верха,
-     кнопка открытия шторки вкладок. Восемь пикселей — поле шапки над системой. */
-  --am-modal-top: calc(max(env(safe-area-inset-top), var(--am-sys-top)) + 8px);
-  --am-modal-bottom: calc(max(env(safe-area-inset-bottom), var(--am-sys-bottom)) + 8px);
+  --am-sys-left: 0px;
+  --am-sys-right: 0px;
+  --am-safe-left: max(env(safe-area-inset-left, 0px), var(--am-sys-left));
+  --am-safe-right: max(env(safe-area-inset-right, 0px), var(--am-sys-right));
+  --am-modal-top: calc(max(env(safe-area-inset-top, 0px), var(--am-sys-top)) + 8px);
+  --am-modal-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--am-sys-bottom)) + 8px);
+  --am-sheet-insets: var(--am-modal-top) calc(var(--am-safe-right) + 8px) var(--am-modal-bottom)
+    calc(var(--am-safe-left) + 8px);
 }
 
 /* Тёмная: основная тема приложения. */
@@ -67,8 +70,7 @@
   --am-fill-3: rgb(255 255 255 / 0.11);
   --am-glass: rgb(19 26 37 / 0.62);
   --am-glass-2: rgb(255 255 255 / 0.07);
-  /* Плотное стекло — для полосы музыки: полоса едет поверх содержимого, и сквозь обычное
-     стекло читались строки карточки. */
+  /* Плотный фон поверх содержимого. */
   --am-glass-deep: rgb(17 23 33 / 0.9);
   --am-edge: rgb(255 255 255 / 0.08);
   --am-veil: rgb(6 9 15 / 0.78);
@@ -235,52 +237,14 @@ body {
 /* Кнопки и ссылки показывают отклик касания в цветах темы. */
 html {
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--am-modal-top) + 54px);
+  scroll-padding-bottom: calc(var(--am-modal-bottom) + 76px);
 }
 
 @media (any-pointer: coarse) {
-  button:active:not(:disabled, [aria-disabled='true'], [data-tap-feedback='off']):not(
-      :has(
-        > :is(
-          .am-tile__art,
-          .am-face__frame,
-          .am-row__art,
-          .am-hist__art,
-          .am-ps-work__art,
-          .am-mate__art,
-          .am-ps-va__art
-        )
-      )
-    ) {
-    box-shadow: inset 0 0 0 2px rgb(var(--am-accent-rgb) / 0.7);
-  }
-
-  button:active:not(:disabled, [aria-disabled='true'], [data-tap-feedback='off'])
-    > :is(
-      .am-tile__art,
-      .am-face__frame,
-      .am-row__art,
-      .am-hist__art,
-      .am-ps-work__art,
-      .am-mate__art,
-      .am-ps-va__art
-    ) {
-    outline: 2px solid rgb(var(--am-accent-rgb) / 0.7);
-    outline-offset: -2px;
-  }
-
-  a[href]:active {
-    color: var(--am-accent);
-  }
-}
-
-/* Тач-устройство: кольцо фокуса — свойство пульта и клавиатуры. На телефоне оно
-   остаётся после тапа и после программных фокусов («Смотреть» на карточке, первая
-   кнопка в модалке) и читается как застрявший ховер. Важно: правила компонентов
-   стоят в каскаде позже темы и имеют атрибут области — без важности не перебить. */
-@media (pointer: coarse) {
-  *:focus-visible {
-    outline: none !important;
-    box-shadow: none !important;
+  :where(button, a[href], [role='button']) {
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -372,6 +336,12 @@ html {
   background: rgb(var(--am-accent-rgb) / 0.32);
 }
 
+/* Тап и программное открытие шторки не должны подсвечивать её прямоугольником. */
+:where(button, a[href], [role='button']):focus:not(:focus-visible),
+.am-sheet__body:focus {
+  outline: none;
+}
+
 /* Фокус виден всегда и одинаково: без этого клавиатурный обход окна
    превращается в угадывание. Гасится только там, где есть своя рамка. */
 :focus-visible {
@@ -402,15 +372,21 @@ html {
   flex: 1 1 auto;
 }
 
+:where(.am-shell, .am-play, [role='dialog']) :where(h1, h2, h3) {
+  font-family: var(--am-heading-font);
+}
+
 .am-h2 {
   margin: 0;
-  font-size: 19px;
-  font-weight: 680;
+  font-family: var(--am-heading-font);
+  font-size: clamp(20px, 2vw, 29px);
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 
 .am-h3 {
   margin: 0 0 10px;
+  font-family: var(--am-heading-font);
   font-size: 14.5px;
   font-weight: 650;
   letter-spacing: -0.005em;
@@ -504,7 +480,7 @@ html {
   cursor: pointer;
   background: var(--am-fill-2);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  border-radius: var(--am-r-s);
   transition:
     color var(--am-fast) var(--am-ease),
     background-color var(--am-fast) var(--am-ease),
@@ -512,16 +488,16 @@ html {
     transform var(--am-fast) var(--am-ease);
 }
 
-/* Ховер — не для приставки. Указатель пульта остаётся там, где его оставили: браузер
-   не пересчитывает наведённое без настоящего движения, и подсветка остаётся на элементе,
-   над которого курсора уже нет — человек видит ложный курсор рядом с настоящим фокусом.
-   Страж `:hover:where(:not(.am-lite *))` гасит ховерные правила под `am-lite` целиком;
-   вес его нулевой, на ПК ничего не меняется. На приставке «здесь ты» говорит только
-   кромка фокуса.
-.am-btn:hover:where(:not(.am-lite *)) {
+@media (hover: hover) {
+  .am-btn:hover {
+    background: var(--am-fill-3);
+    border-color: rgb(var(--am-accent-rgb) / 0.45);
+  }
+}
+
+.am-btn:focus-visible {
   background: var(--am-fill-3);
   border-color: rgb(var(--am-accent-rgb) / 0.45);
-  transform: translateY(-1px);
 }
 
 .am-btn:active {
@@ -542,6 +518,13 @@ html {
 .am-btn--ghost:hover:where(:not(.am-lite *)) {
   color: var(--am-text);
   background: var(--am-fill-1);
+}
+
+.am-btn--text {
+  padding-inline: 8px;
+  color: var(--am-dim);
+  background: transparent;
+  border-color: transparent;
 }
 
 /* Главное действие экрана: акцентный градиент и кромка. */
@@ -567,15 +550,16 @@ html {
 }
 
 .am-input {
+  min-width: 0;
   width: 100%;
   min-height: var(--am-ctl);
-  padding: 0 14px;
+  padding: 0 12px;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--am-text);
   background: var(--am-fill-1);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  border-radius: var(--am-r-s);
   transition:
     background-color var(--am-fast) var(--am-ease),
     border-color var(--am-fast) var(--am-ease);
@@ -585,8 +569,7 @@ html {
   color: var(--am-faint);
 }
 
-/* У поля ввода своя рамка при фокусе: обводка поверх капсулы давала
-   два кольца одно в другом. */
+/* Поле рисует рамку фокуса на собственной границе. */
 .am-input:focus {
   background: var(--am-fill-2);
   border-color: var(--am-accent);
@@ -627,7 +610,7 @@ html {
   cursor: pointer;
   background: var(--am-fill-1);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  border-radius: var(--am-r-s);
   transition:
     color var(--am-fast) var(--am-ease),
     background-color var(--am-fast) var(--am-ease),
@@ -672,8 +655,8 @@ html {
 }
 
 .am-seg__btn {
-  min-height: 30px;
-  padding: 0 14px;
+  min-height: 40px;
+  padding: 0 12px;
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -729,19 +712,19 @@ html {
   background: var(--am-panel);
 }
 
-/* Сетка плиток: ширина плитки тянется за окном, а не заколочена в 168px:
-   на фуллскрине крошки постеров терялись. */
-/* Лента подбора — те же плитки, что на полке, и потому той же ширины. Раньше колонки были
-   `minmax(var(--am-tile), 1fr)`, а `1fr` растягивал их на всю свободную ширину: постеры выходили
-   крупнее полочных (245 px против 216 px на 1920), и блок без бокового поля был шире остальных.
-   Фиксированная колонка и те же отступы, что у `.am-rail`, делают ленту неотличимой от полки. */
 .am-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, var(--am-tile));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(126px, 42%), 1fr));
+  gap: 12px 9px;
   margin: 0;
-  padding: 0 6px;
+  padding: 0;
   list-style: none;
+}
+
+.am-home-poster-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--am-home-poster)), 1fr));
+  gap: var(--am-home-poster-gap);
+  padding-inline: 2px;
 }
 
 /* Полка в один ряд с горизонтальной прокруткой. Отступы сверху и по
@@ -799,18 +782,16 @@ html {
   display: block;
   overflow: hidden;
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-leaf);
+  border-radius: var(--am-poster-radius);
   transition:
     transform var(--am-mid) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease),
-    border-radius var(--am-mid) var(--am-ease);
+    border-color var(--am-fast) var(--am-ease);
 }
 
 .am-face__hit:hover:where(:not(.am-lite *)) .am-face__frame,
 .am-face__hit:focus-visible .am-face__frame {
   transform: translateY(-3px);
   border-color: rgb(var(--am-accent-rgb) / 0.55);
-  border-radius: var(--am-r-drop);
 }
 
 .am-face__art {
@@ -862,7 +843,6 @@ html {
 .am-face__hit--still:focus-visible .am-face__frame {
   transform: none;
   border-color: var(--am-line-soft);
-  border-radius: var(--am-r-leaf);
 }
 
 /* Две строки и ни пикселем больше. anywhere рвёт слитное имя без пробелов: без этого такое слово
@@ -943,7 +923,6 @@ html {
 .am-hold__art {
   display: block;
   aspect-ratio: 2 / 3;
-  border-radius: var(--am-r-leaf);
 }
 
 .am-hold__line {
@@ -968,191 +947,21 @@ html {
   }
 }
 
-/* Слабая платформа: телевизор, приставка, телефон (класс ставит app/platform.ts).
-   Дорого backdrop-filter (38 мест) и ездящая аврора: каждый кадр браузер заново снимает
-   подложку под стеклом, и медиана кадра на телевизоре — 105 мс при свободном видеочипе. */
-/* Стекло без размытия обязано стать плотным: `--am-glass` — это 62 % под размытую
-   подложку, а без размытия подписи сливаются с фоном. Меняем переменные, а не фон. */
+/* На WebView отключаем дорогое размытие, не меняя размеры интерфейса. */
 html.am-lite {
   --am-glass: var(--am-panel);
   --am-glass-2: var(--am-panel-2);
   --am-glass-deep: var(--am-panel);
-
-  /* Переходы короче. На телевизоре каждая анимация — это кадры, а кадр
-     здесь дорог: полсекунды плавности оборачиваются тридцатью
-     перерисовками. Восьми сотых хватает, чтобы движение читалось. */
   --am-fast: 0.12s;
   --am-mid: 0.26s;
   --am-slow: 0.5s;
-
-  /* Тени выключены. `--am-sh-2` это размытие на сорок пикселей, и оно
-     висит на каждом постере, а постеров на главной десятки:Skia считает
-     его заново при всякой перерисовке. С трёх метров эта тень всё равно
-     не читается, а стоит дороже всего остального в кадре. */
-  --am-sh-1: none;
-  --am-sh-2: none;
-
-  /* Пульт листает страницу рывками, если прокрутка мгновенная: за один
-     раз уезжает пол-экрана, и непонятно, куда попал. */
-  scroll-behavior: smooth;
+  --am-sh-1: 0 0 transparent;
+  --am-sh-2: 0 0 transparent;
 }
 
-/* Дальний слой россыпи на плашке (screens/home-spray.ts) идёт с `filter: blur(2px)`. На приставке это
-   самая дорогая часть россыпи: размытие каждого цветка пересчитывается на кадр, а их там десятки.
-   Слой и так самый бледный (opacity 0.1) — без размытия он читается теми же пятнами, кадр выигрывает. */
-.am-lite .am-hey__grain--far {
-  filter: none !important;
-}
-
-/* Отклик на фокусе — обводка, а не тень по коробке: тень ложится ПОД содержимое, и у
-   кадра с картинкой во всю площадь кольца не видно вовсе. Обводка повторяет текущее
-   скругление и идёт внутрь: наружу она наезжает на соседей, а в галерее просвет пять
-   пикселей. Где форму рисует потомок, кромку рисует он — см. ниже. */
-.am-lite :focus-visible {
-  outline: 2px solid rgb(var(--am-accent-rgb) / 0.9);
-  outline-offset: -2px;
-
-  /* Засветка остаётся тенью: `inset` с огромным распором заливает площадь поверх
-     собственного фона, в отличие от подмены `background-image`. */
-  box-shadow: inset 0 0 0 999px rgb(var(--am-accent-rgb) / 0.18);
-}
-
-/* Постеру кромка не нужна: у него свой отклик — форма перетекает в каплю,
-   постер приподнимается, подпись уходит в акцент. Кромка поверх этого
-   только портила вид. */
-.am-lite .am-tile__hit:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-/* Плитке человека — тоже не по коробке. Коробка у неё — портрет вместе с
-   подписью под ним, а форма одна: обойма портрета. Кромка переезжает на
-   обойму, она и скругляется, и меняет скругление под фокусом. */
-.am-lite .am-face__hit:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-.am-lite .am-face__hit:focus-visible .am-face__frame {
-  outline: 2px solid rgb(var(--am-accent-rgb) / 0.9);
-  outline-offset: -2px;
-}
-
-/* Кадру кромка снаружи: внутри она шла бы по живописи и терялась. Просвет пять
-   пикселей, кромке нужно два. */
-.am-lite .am-shots__cell:focus-visible,
-.am-lite .am-shots__reel:focus-visible {
-  outline-offset: 2px;
-}
-
-/* Кнопке под цветком сакуры — тем более: форму рисует цветок, и кромка
-   приходит от него (см. SakuraBloom.vue). Заливка площади тут тоже лишняя:
-   она легла бы прямоугольником за лепестками. */
-.am-lite :has(> .am-bloom):focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-/* Полю внутри капсулы рисовать нечего: кромка по его коробке режет капсулу
-   прямоугольником. Отклик даёт капсула по `:focus-within`. */
-.am-lite .am-find__field:focus-visible,
-.am-lite .am-hunt__field:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-/* Пульту эти две кнопки только мешают. Крестик «Не интересует» стоит в
-   переходах между полками: подъём наверх натыкается на него вместо
-   постера. Переключатель тем есть в настройках — в шапке он лишний,
-   и до него ещё надо дойти. */
 .am-lite .am-tile__hide,
 .am-lite .am-skin {
-  display: none !important;
-}
-
-/* Постер, потерявший фокус, обязан вернуться на место: на телевизоре
-   `:focus-visible` снимается не вовремя, и полка выглядит взъерошенной.
-   Метку `am-tile--key` ставит dpad. */
-.am-lite .am-tile:not(.am-tile--key) .am-tile__art {
-  transform: none !important;
-  border-color: var(--am-line-soft) !important;
-  border-radius: var(--am-r-leaf) !important;
-  box-shadow: none !important;
-}
-
-/* Имя ходит за той же меткой: `:focus-visible` на телевизоре снимается с опозданием —
-   как у постера выше. Ховер, который тут же светил бы под чужим курсором, закрыт стражем
-   от приставки (см. «Ховер» у .am-btn). Метку `am-tile--key` ставит dpad. */
-.am-lite .am-tile:not(.am-tile--key) .am-tile__name {
-  color: var(--am-text) !important;
-}
-
-.am-lite .am-tile--key .am-tile__name {
-  color: var(--am-accent) !important;
-}
-
-/* Чипу заливка площади не идёт: он мелкий, и акцент поверх серого читается пятном.
-   Кромка лишняя: у чипа своя рамка, и вторая рядом читается двойной рамкой. */
-.am-lite .am-chip:focus-visible {
-  color: var(--am-text);
-  background: var(--am-fill-3);
-  border-color: var(--am-accent);
-  outline: none;
-  box-shadow: none;
-}
-
-/* Рельс держим раскрытым сами. Он раскрывался по `:focus-within`, но на
-   телевизоре тот снимается с опозданием, и рельс оставался разложенным
-   поверх содержимого. Метку ставит dpad. */
-.am-lite .am-side:not(.am-side--open) {
-  width: calc(var(--am-side-slim) - 14px) !important;
-}
-
-/* Служебные пункты рельса переехали сюда с шапки: над содержимым они отбирали
-   фокус. Это действия над экраном, не новый раздел навигации, и отдельная
-   «зона действий» их только отрывает от списка. */
-
-.am-lite .am-side:not(.am-side--open) .am-side__name,
-.am-lite .am-side:not(.am-side--open) .am-side__text,
-.am-lite .am-side:not(.am-side--open) .am-side__foot {
-  transform: translateX(-6px) !important;
-  opacity: 0 !important;
-}
-
-/* Рельс — единственное место на телевизоре, где размытие стоит своих денег. Погашено оно
-   ради сорока мест, снимающих подложку каждый кадр (`.am-lite *` ниже), а тут место одно и
-   подложка под ним почти всегда статична: под свёрнутый рельс содержимое не заезжает вовсе
-   (отступ `--am-side-slim`), а под раскрытым стоит постер, а не видео. Без размытия
-   раскрытый рельс показывал содержимое как есть — второй картинкой, а не пятнами. Плотность
-   держим панельную, но не в ноль: остаток затемнения и превращает постер в пятна.
-   Отсчёт от `html` — чтобы перебить `!important` общего правила: между двумя важными
-   объявлениями решает вес, а не порядок в файле. */
-html.am-lite .am-side {
-  background-color: color-mix(in srgb, var(--am-glass) 95%, transparent);
-}
-
-/* Плотность под размытие. Сборка без `backdrop-filter` остаётся на плотной подложке:
-   размытия там нет, и всё, что просвечивает, читается резким. */
-@supports (backdrop-filter: blur(1px)) {
-  html.am-lite .am-side {
-    background-color: color-mix(in srgb, var(--am-glass) 80%, transparent);
-    backdrop-filter: blur(var(--am-blur-strong)) saturate(1.3) !important;
-    -webkit-backdrop-filter: blur(var(--am-blur-strong)) saturate(1.3) !important;
-  }
-}
-
-/* Обводка с отступом занимает шесть пикселей, а у карусели сбоку ровно
-   шесть и было — край срезал бы рамку у крайних плиток. */
-.am-lite .am-rail {
-  padding-right: 12px;
-  padding-left: 12px;
-}
-
-/* Полка — сама себе крепость: `contain` запирает раскладку, отрисовку и область
-   видимости. Числа замеров с приставки годятся только чередующиеся. Обрезка
-   (`paint`) безопасна: постер под фокусом держится в 31 px внутри полки. */
-.am-lite .am-shelf {
-  contain: layout paint style;
+  display: none;
 }
 
 .am-lite *,
@@ -1172,278 +981,35 @@ html.am-lite .am-side {
   display: none !important;
 }
 
-/* Карточка аниме на ТВ. Сводка правил здесь, а не в файле экрана: `am-lite` стоит на
-   `<html>`, а scoped-блок до любого потомка не достаёт. Мерка окна — 960x540, и один
-   CSS-пиксель это четыре физических: уменьшают геометрию, а не кегли. */
-
-/* Шапка: постер и поля. */
-.am-lite .am-hero {
-  --am-hero-pad-y: 10px !important;
-  --am-hero-pad-x: 12px !important;
-  --am-hero-gap: 10px !important;
-  box-shadow: none !important;
+.am-reference {
+  display: grid;
+  gap: 12px;
+  line-height: 1.55;
+  color: var(--am-dim);
 }
 
-/* Постер шириной в ряд ярлычков оценок: от края первого до края третьего. Ширину задаёт
-   колонка, а не картинка, — ярлычки раскладываются по её краям. 150 даёт 225 по высоте:
-   постер — главное в шапке, а не четверть кадра. Просвет колонки — четыре пикселя: ряд
-   стоит вплотную под постером, но не касается его — иначе грань постера и верх ярлычков
-   сливались в одну линию (см. `__marks`). */
-.am-lite .am-hero__stack {
-  width: 150px !important;
-  gap: 4px !important;
+.am-reference :is(h4, p, ol, ul) {
+  margin: 0;
 }
 
-.am-lite .am-hero__cover {
-  box-shadow: none !important;
+.am-reference :is(h4, b) {
+  color: var(--am-text);
 }
 
-.am-lite .am-hero__cover--empty {
-  font-size: 30px !important;
+.am-reference :is(ol, ul) {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 20px;
 }
 
-/* Кегли почти не тронуты: см. мерку выше. Подзаголовки (ромадзи и
-   оригинал) урезаны сильнее — это вторая и третья строка названия. */
-.am-lite .am-hero__title {
-  font-size: 17px !important;
-  line-height: 1.15 !important;
-  text-shadow: none !important;
-}
-
-.am-lite .am-hero__sub {
-  font-size: 10.5px !important;
-  line-height: 1.25 !important;
-}
-
-/* Пилюли: та же высота, что у букв вокруг, без лишней обкладки. */
-.am-lite .am-pill {
-  padding: 1px 6px !important;
-  font-size: 10.5px !important;
-  font-weight: 500 !important;
-}
-
-.am-lite .am-pills {
-  gap: 4px !important;
-  margin: 2px 0 0 !important;
-}
-
-.am-lite .am-pill--studio:focus-visible {
-  transform: none !important;
-}
-
-.am-lite .am-pill__logo {
-  height: 10px !important;
-  max-width: 18px !important;
-}
-
-/* Ярлычки оценок площадок: ряд во всю ширину постера, крайние — по его краям. Ряд начинается
-   ровно на нижней грани постера: заходить на обложку ему не даём — подъём на треть ярлычка
-   прятал под стеклом нижнюю кромку постера, и тот читался обрезанным. Переносов нет — три
-   знака укладываются в ряд, а перенос сбил бы расчёт краёв. */
-.am-lite .am-hero__marks {
-  flex-wrap: nowrap !important;
-  justify-content: space-between !important;
-  gap: 3px !important;
-}
-
-.am-lite .am-hero__mark {
-  padding: 1px 5px !important;
-  gap: 3px !important;
-}
-
-.am-lite .am-hero__markicon {
-  width: 12px !important;
-  height: 12px !important;
-}
-
-.am-lite .am-hero__markval {
-  font-size: 11.5px !important;
-}
-
-/* Кнопки действий: 44 пикселя при кадре в 540 — это восьмая часть экрана
-   на одну кнопку. */
-.am-lite .am-acts {
-  gap: 6px !important;
-  margin-top: 6px !important;
-}
-
-.am-lite .am-acts__play,
-.am-lite .am-acts__save {
-  min-height: 32px !important;
-  padding: 0 11px !important;
-  font-size: 11.5px !important;
-}
-
-.am-lite .am-acts__play {
-  box-shadow: none !important;
-}
-
-.am-lite .am-acts__play:focus-visible {
-  transform: none !important;
-  box-shadow: none !important;
-}
-
-/* Описание в правой части шапки на широком окне. */
-.am-lite .am-hero__note {
-  padding: 10px 12px !important;
-}
-
-.am-lite .am-about--art {
-  font-size: 11.5px !important;
-  line-height: 1.45 !important;
-}
-
-.am-lite .am-hero__noteh {
-  font-size: 11.5px !important;
-}
-
-.am-lite .am-about__tail--art {
-  padding-top: 5px !important;
-  font-size: 10.5px !important;
-}
-
-/* Описание в шапке не должно вытягивать баннер: болтливый источник иначе
-   раздвигал бы его на весь кадр, а описание — не главное на карточке.
-   Дальше своего потолка текст идёт прокруткой внутри полосы. */
-.am-lite .am-hero__scroll {
-  max-height: 148px !important;
-}
-
-/* Доска: одна колонка и плотнее. Две колонки хороши для мыши; пультом
-   по плиткам разной высоты ходить неудобно. */
-.am-lite .am-board {
-  grid-template-columns: minmax(0, 1fr) !important;
-  gap: 8px !important;
-  margin-top: 8px !important;
-  font-size: 11.5px !important;
-}
-
-.am-lite .am-h3 {
-  font-size: 12.5px !important;
-  margin: 0 0 4px !important;
-}
-
-/* Заголовкам плиток доски тесно у левого края: отступ плитки 8 пикселей, а скругление 20 —
-   буква встаёт почти на дугу угла и читается надкушенной. Сдвиг мал, но возвращает ей поле. */
-.am-lite .am-board .am-h3 {
-  padding-left: 4px !important;
-}
-
-/* В ряду заголовку нечего отбивать. Правило выше весит `!important`, поэтому его 4 px снизу
-   доживают и здесь: ряд ровняет по внешней коробке, заголовок уходит на 2 px вверх,
-   и счётчик рядом стоит ниже его строки. */
-.am-lite .am-bar > .am-h3 {
-  margin-bottom: 0 !important;
-}
-
-.am-lite .am-panel,
-.am-lite .am-about-box {
-  padding: 8px !important;
-}
-
-.am-lite .am-about {
-  font-size: 11.5px !important;
-  line-height: 1.45 !important;
-}
-
-.am-lite .am-about__tail {
-  font-size: 10.5px !important;
-  margin-top: 8px !important;
-}
-
-/* Описание крупным планом: то же, что в плитке, но крупнее в полтора раза — окно открывают
-   ради чтения с трёх метров, и плиточный кегль в нём был бы насмешкой над затеей. */
-.am-lite .am-about--zoom {
-  font-size: 16px !important;
-  line-height: 1.55 !important;
-}
-
-/* Просвет внутри панели франшизы на телевизоре: заголовок и полка встают плотнее. */
-.am-lite .am-fran {
-  gap: 8px !important;
-}
-
-/* Плитки в полке на телевизоре: 104 пикселя — постер и подпись под ним читаются с трёх метров,
-   а в ряд на всю ширину доски влезает около пятнадцати. Тот же размер идёт и на полку франшизы,
-   поэтому правило вешаем на саму платформу, а не на блок людей, и берём его с `html`: класс стоит
-   на documentElement, то есть на том же узле, что и `:root`, и при равной специфичности побеждал бы
-   только порядок в файле. `html.am-lite` сильнее `:root` и ни от чего не зависит. */
-html.am-lite {
-  --am-face: 104px;
-}
-
-/* Подписи под карточкой — размер задан ниже, в общем блоке `.am-lite .am-face*`:
-   там же сжатие скруглений и прочие поправки телевизора, и второй набор кеглей только спорил бы. */
-.am-lite .am-fran__hidden {
-  font-size: 10.5px !important;
-}
-
-.am-lite .am-face__name {
-  font-size: 12px !important;
-  line-height: 1.3 !important;
-}
-
-.am-lite .am-face__voice {
-  font-size: 9.5px !important;
-}
-
-.am-lite .am-face__role {
-  font-size: 9px !important;
-  padding: 0 5px !important;
-  bottom: 3px !important;
-  left: 3px !important;
-}
-
-.am-lite .am-face__hit:focus-visible .am-face__frame {
-  transform: none !important;
-}
-
-.am-lite .am-face__frame {
-  border-radius: var(--am-r-s) !important;
-}
-
-/* Кадры: четыре в ряд, как на десктопе — при 960 это 203x114, разумный
-   размер превью. Пропорцию оставляю 16:9: ниже 16:10 она не читается. */
-.am-lite .am-shots__grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 5px !important;
-}
-
-.am-lite .am-shots__cell {
-  aspect-ratio: 16 / 9 !important;
-}
-
-.am-lite .am-shots__cell:focus-visible {
-  transform: none !important;
-}
-
-.am-lite .am-shots__more {
-  font-size: 12px !important;
-}
-
-/* Закрытие окон: обратный ход открытия. Классы вешает <Transition>; длительность
-   на корне читает Vue — по ней узел держится до конца движения. */
-.am-sheet.am-sheet-leave-active,
-.am-modal.am-modal-leave-active {
+/* Класс ставит Transition. Пока лист закрывается, он уже не перехватывает нажатия. */
+.am-sheet.am-sheet-leave-active {
   pointer-events: none;
-  animation-duration: var(--am-mid);
-}
-
-/* Лист, который затемняет сам (правка записи, персонаж, день активности). */
-.am-sheet--veil.am-sheet.am-sheet-leave-active {
   animation: am-veil-out var(--am-mid) var(--am-ease-soft) both;
-}
-
-.am-sheet.am-sheet-leave-active .am-sheet__veil {
-  animation: am-veil-out var(--am-mid) var(--am-ease) both;
 }
 
 .am-sheet.am-sheet-leave-active .am-sheet__box {
   animation: am-sheet-out var(--am-mid) var(--am-ease-soft) both;
-}
-
-.am-modal.am-modal-leave-active .am-modal__box {
-  animation: am-modal-out var(--am-mid) var(--am-ease) both;
 }
 
 @keyframes am-veil-out {
@@ -1456,13 +1022,6 @@ html.am-lite {
   to {
     opacity: 0;
     transform: translateY(14px) scale(0.985);
-  }
-}
-
-@keyframes am-modal-out {
-  to {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
   }
 }
 
@@ -1483,11 +1042,59 @@ html.am-lite {
   }
 }
 
-/* Телефон: общий кегль поднят одним числом. Стили приложения набраны пикселями —
-   поднять текст отдельно от мелочи вокруг нельзя, а zoom двигает всё разом, включая
-   шторки и оверлеи, ушедшие в body. Больше0 — крупнее; правка здесь меняет всё приложение. */
-@media (max-width: 640px) {
-  html {
-    zoom: 1.08;
+:is(.am-poster, .am-hold__art) {
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--am-poster-radius);
+}
+
+img.am-poster,
+.am-poster > img {
+  object-fit: cover;
+}
+
+.am-poster > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.am-play-checking::before {
+  width: 11px;
+  height: 11px;
+  content: '';
+  border: 1.5px solid color-mix(in srgb, currentcolor 30%, transparent);
+  border-top-color: currentcolor;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .am-play-checking::before {
+    animation: am-play-check 800ms linear infinite;
   }
+}
+
+@keyframes am-play-check {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.am-status-glyph[data-list-status='CURRENT'] {
+  color: var(--am-accent);
+}
+.am-status-glyph[data-list-status='REPEATING'] {
+  color: var(--am-accent-2);
+}
+.am-status-glyph[data-list-status='PLANNING'] {
+  color: var(--am-warn);
+}
+.am-status-glyph[data-list-status='COMPLETED'] {
+  color: var(--am-good);
+}
+.am-status-glyph[data-list-status='PAUSED'] {
+  color: var(--am-dim);
+}
+.am-status-glyph[data-list-status='DROPPED'] {
+  color: var(--am-bad);
 }

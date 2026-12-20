@@ -8,7 +8,7 @@ const stops: Stop[] = []
 
 /// Окна ставятся по `v-if`, поэтому наличие узла и есть «окно открыто».
 function opened(): Element | null {
-  return document.querySelector('[role="dialog"]')
+  return document.querySelector('[role="dialog"]:not(.am-sheet-leave-active *, [inert] *)')
 }
 
 /// Говорит оболочке, есть ли кому принять шаг «Назад». На компьютере моста нет, и вызов молча уходит в никуда.
@@ -42,7 +42,8 @@ export function runBackStop(): boolean {
   const step = stops[stops.length - 1]
   if (step !== undefined) return step()
 
-  if (opened() === null) return false
+  const dialog = opened()
+  if (dialog === null) return false
 
   // Событие уходит владельцу фокуса, а не на `window`: отправленное на окно до слушателей `document`
   // не доходит вовсе. Отправка на владельца фокуса повторяет настоящее нажатие — видят оба вида слушателей.
@@ -51,7 +52,7 @@ export function runBackStop(): boolean {
   holder.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   window.setTimeout(sync, 60)
   window.setTimeout(function () {
-    if (opened() !== null) window.history.back()
+    if (!stops.length && opened() === dialog) window.history.back()
   }, 60)
 
   return true

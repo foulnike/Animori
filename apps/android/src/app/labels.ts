@@ -1,6 +1,18 @@
 // Подписи видов, закладок и строк с AniList по-русски: один источник для экранов.
 // Незнакомый ключ показывается как есть: молчаливая пустота хуже латиницы.
 
+import type { PlayMark } from '@/core/playable'
+
+const PLAY_MARK_LABELS: Record<PlayMark, string> = {
+  yes: 'Можно посмотреть',
+  no: 'Нет в каталоге',
+  checking: 'Проверяем доступность',
+}
+
+export function playMarkLabel(mark: PlayMark | null): string {
+  return mark === null ? '' : PLAY_MARK_LABELS[mark]
+}
+
 /** Виды аниме: список закрыт перечислением сервера. */
 const FORMAT_WORDS: Readonly<Record<string, string>> = {
   TV: 'ТВ',
@@ -103,16 +115,17 @@ const LINK_STUB_WORDS: Readonly<Record<string, string>> = {
 export interface StatusItem {
   key: string
   title: string
+  glyph: 'eye' | 'reload' | 'bookmark' | 'check' | 'pause' | 'close'
 }
 
 /** Закладки своего списка. Порядок как в привычном списке на сайте. */
 const STATUS_ITEMS: ReadonlyArray<StatusItem> = [
-  { key: 'CURRENT', title: 'Смотрю' },
-  { key: 'REPEATING', title: 'Пересматриваю' },
-  { key: 'PLANNING', title: 'В планах' },
-  { key: 'COMPLETED', title: 'Просмотрено' },
-  { key: 'PAUSED', title: 'Отложено' },
-  { key: 'DROPPED', title: 'Брошено' },
+  { key: 'CURRENT', title: 'Смотрю', glyph: 'eye' },
+  { key: 'REPEATING', title: 'Пересматриваю', glyph: 'reload' },
+  { key: 'PLANNING', title: 'В планах', glyph: 'bookmark' },
+  { key: 'COMPLETED', title: 'Просмотрено', glyph: 'check' },
+  { key: 'PAUSED', title: 'Отложено', glyph: 'pause' },
+  { key: 'DROPPED', title: 'Брошено', glyph: 'close' },
 ]
 
 /** Слово из словаря или как пришло: незнакомое прятать хуже латиницы. */
@@ -183,4 +196,25 @@ export function partsWord(): string {
 /** Короткое слово для плитки: на постере места мало. */
 export function partsShort(): string {
   return 'эп.'
+}
+
+const RELEASE_WORDS: Readonly<Record<string, string>> = {
+  Releasing: 'Выходит',
+  RELEASING: 'Выходит',
+  Finished: 'Завершено',
+  FINISHED: 'Завершено',
+  'Not Yet Released': 'Анонс',
+  NOT_YET_RELEASED: 'Анонс',
+  Cancelled: 'Отменено',
+  CANCELLED: 'Отменено',
+  Hiatus: 'Перерыв',
+  HIATUS: 'Перерыв',
+}
+
+export function releaseWord(status: string | null): string | null {
+  return lookup(RELEASE_WORDS, status)
+}
+
+export function statusGlyph(key: string | null): StatusItem['glyph'] {
+  return STATUS_ITEMS.find((item) => item.key === key)?.glyph ?? 'bookmark'
 }

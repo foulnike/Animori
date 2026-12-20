@@ -2,7 +2,7 @@
 // Отказы держатся отдельно (memory/names/noname): «имени нет» от датасета не глушит открытую карточку.
 
 import { CACHE_TIME } from './constants'
-import { lookupDatasetName } from './dataset-names'
+import { lookupDatasetName, peekDatasetName } from './dataset-names'
 import { dbGet, dbSet } from './db'
 import { settings } from './settings'
 import { fetchMalIds } from '../api/anilist-media'
@@ -420,6 +420,8 @@ export async function prefetchRussianNames(mediaIds: number[]): Promise<number> 
 
 /** Русское название прямо сейчас: из полной карточки или попутное — строкам большего не надо. */
 export function peekRussianName(mediaId: number): string | null {
+  const local = peekDatasetName(mediaId)
+  if (local.kind === 'name') return local.name
   return memory.get(mediaId)?.russian ?? names.get(mediaId) ?? null
 }
 

@@ -13,7 +13,6 @@ import EmptyMark from '../components/EmptyMark.vue'
 import EpisodeArtwork from '../components/EpisodeArtwork.vue'
 import ListSearch from '../components/ListSearch.vue'
 import TileMark from '../components/TileMark.vue'
-import { navigate } from '../router'
 import { historyWord } from '../search-keep'
 import {
   forgetWatch,
@@ -358,18 +357,6 @@ onBeforeUnmount(() => {
     <div v-else-if="rows.length === 0" class="am-empty am-hist__empty">
       <span class="am-empty__mark"><EmptyMark name="clock" /></span>
       <h2>История просмотра пуста</h2>
-    </div>
-
-    <div v-else-if="allowed.length === 0" class="am-empty am-hist__empty">
-      <span class="am-empty__mark"><EmptyMark name="clock" /></span>
-      <h2>Записи скрыты фильтром 18+</h2>
-      <button
-        class="am-btn am-hist__button"
-        type="button"
-        @click="navigate('settings', { id: 'adult' })"
-      >
-        Настройки 18+
-      </button>
     </div>
 
     <div v-else-if="matching.length === 0" class="am-empty am-hist__empty">

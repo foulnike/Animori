@@ -453,3 +453,81 @@
     text-align: start;
   }
 }
+
+/* В телефоне кнопки находятся над системной панелью. Скролл есть только у содержимого шага. */
+.am-intro--phone {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  padding: var(--am-sheet-insets);
+}
+
+.am-intro--phone .am-intro__card {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 720px;
+  border-radius: var(--am-r-l);
+}
+
+.am-intro--phone .am-intro__scroll {
+  overflow-x: hidden;
+  overflow-wrap: anywhere;
+}
+
+.am-intro--phone .am-intro__slide {
+  gap: clamp(12px, 3vmin, 20px);
+  padding: clamp(12px, 4vmin, 24px);
+}
+
+.am-intro--phone .am-intro__copy h1 {
+  font-family: var(--am-heading-font);
+  font-size: clamp(23px, 7vw, 34px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.am-intro--phone .am-intro__providers li {
+  position: relative;
+}
+
+/* Вся строка источника реагирует на касание. */
+.am-intro--phone .am-intro__providers a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.am-intro--phone .am-intro__repository {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.am-intro--phone .am-intro__footer {
+  padding: 10px 12px 12px;
+}
+
+.am-intro--phone .am-intro__actions button {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.am-intro--phone .am-intro__next {
+  min-width: min(112px, 50%);
+  color: var(--am-on-accent);
+}
+
+@media (orientation: portrait) {
+  .am-intro--phone .am-intro__slide--feature {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: center;
+  }
+
+  .am-intro--phone .am-intro__feature-art {
+    grid-row: 1;
+  }
+
+  .am-intro--phone .am-intro__slide--feature .am-intro__copy {
+    justify-items: center;
+  }
+}

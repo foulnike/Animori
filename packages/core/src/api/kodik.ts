@@ -22,7 +22,8 @@ import { kodikLimiter } from './rate-limit'
 /** Kodik client key foulnike. */
 const KODIK_PUBLIC_CLIENT_KEY = '16f20d024a6fa20700b389c44d9ab159'
 
-const SEARCH_BASE = 'https://kodik-api.com'
+const SEARCH_BASE = 'https://v1.kod-api.com'
+const BACKUP_BASE = 'https://kodik-api.com'
 const PLAYER_BASE = 'https://kodikplayer.com'
 
 /** Имя источника для учёта доступности: net-health про адреса не знает. */
@@ -188,6 +189,14 @@ function describe(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
+function isSearchPage(text: string): boolean {
+  try {
+    return Array.isArray(JSON.parse(text)?.results)
+  } catch {
+    return false
+  }
+}
+
 /** Общая отправка: никогда не отклоняется (любая неудача — null и журнал); коды вне 2xx разбираем сами. */
 async function send(
   options: { method: 'GET' | 'POST'; url: string; headers?: Record<string, string>; body?: string },
@@ -196,17 +205,31 @@ async function send(
   let res: HttpResponse
   // Замер идёт вместе с ожиданием слота: важно, сколько ждал экран.
   const startedAt = Date.now()
-  try {
+  async function attempt(url: string) {
     await kodikLimiter.acquireSlot()
-
-    res = await Bridge.http.request({
+    return Bridge.http.request({
       method: options.method,
-      url: options.url,
+      url,
       headers: options.headers,
       body: options.body,
       timeoutMs: REQUEST_TIMEOUT_MS,
       credentials: 'omit',
     })
+  }
+  try {
+    // Резерв только для поиска, включая продолжение выдачи. Не повторяем POST плеера.
+    if (options.url.startsWith(SEARCH_BASE + '/search?')) {
+      const primary = await attempt(options.url).catch(() => null)
+      res =
+        !primary ||
+        primary.status >= 500 ||
+        primary.status === 404 ||
+        primary.status === 408 ||
+        (primary.status === 200 && !isSearchPage(primary.text))
+          ? await attempt(BACKUP_BASE + options.url.slice(SEARCH_BASE.length))
+          : primary
+      if (res.status === 200 && !isSearchPage(res.text)) return null
+    } else res = await attempt(options.url)
   } catch (e) {
     // Сюда приходит только транспортный сбой, таймаут или отмена.
     Logger('ERROR', `Kodik: сеть не дала ответ (${note})`, e)
@@ -721,7 +744,19 @@ async function askOne(id: number): Promise<KodikSeen | null> {
       if (Number(item.shikimori_id) === id) found = true
     }
 
-    url = typeof body.next_page === 'string' ? body.next_page : ''
+    if (!body.next_page) return { found, complete: true }
+    try {
+      const next = new URL(body.next_page)
+      if (
+        ![SEARCH_BASE, BACKUP_BASE].includes(next.origin) ||
+        next.pathname !== '/search' ||
+        !next.search
+      )
+        return { found, complete: false }
+      url = SEARCH_BASE + next.pathname + next.search
+    } catch {
+      return { found, complete: false }
+    }
   }
 
   // Осталась непрочитанная страница: найденному верим, ненайденному — нет.

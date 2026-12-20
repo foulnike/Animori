@@ -33,16 +33,16 @@ const legacyRecord = {
 
 function respond(text: unknown, status = 200) {
   const mock = installMockBridge()
-  return vi.spyOn(mock.bridge.http, 'request').mockImplementation(
-    async ({ url }): Promise<HttpResponse> => ({
+  return vi
+    .spyOn(mock.bridge.http, 'request')
+    .mockImplementation(async ({ url }): Promise<HttpResponse> => ({
       url,
       status,
       statusText: '',
       ok: status === 200,
       text: JSON.stringify(text),
       headers: {},
-    }),
-  )
+    }))
 }
 
 beforeEach(() => {
@@ -79,6 +79,7 @@ it('обновляет старый кэш и возвращает превью 
     { number: 2 },
     { number: 3 },
   ])
+  expect(new URL(request.mock.calls[0]![0].url).hostname).toBe('v1.kod-api.com')
   expect(new URL(request.mock.calls[0]![0].url).searchParams.get('with_episodes_data')).toBe('true')
 
   const stored = vi.mocked(dbSet).mock.calls[0]![1]
@@ -97,6 +98,25 @@ it('оставляет старые адреса серий доступными
   const request = respond({}, 503)
 
   await expect(kodikSource.listEpisodes(release, '1')).resolves.toEqual([{ number: 1 }])
-  expect(request).toHaveBeenCalledTimes(1)
+  expect(request.mock.calls.map(([req]) => new URL(req.url).hostname)).toEqual([
+    'v1.kod-api.com',
+    'kodik-api.com',
+  ])
   expect(dbSet).not.toHaveBeenCalled()
+})
+
+it('получает ответ от резерва после сетевого сбоя и сохраняет параметры запроса', async () => {
+  const request = respond({ results: [{ translation: { id: 42, title: 'Голос' }, link }] })
+  request.mockRejectedValueOnce(new Error('offline'))
+  const voices = await kodikSource.listVoices(release)
+  expect(voices.map((voice) => voice.id)).toEqual(['42'])
+  const urls = request.mock.calls.map(([req]) => new URL(req.url))
+  expect(urls.map((url) => url.hostname)).toEqual(['v1.kod-api.com', 'kodik-api.com'])
+  expect(urls[0]!.search === urls[1]!.search).toBe(true)
+})
+
+it('не отправляет повторный запрос при честном пустом ответе', async () => {
+  const request = respond({ results: [] })
+  expect(await kodikSource.listVoices(release)).toEqual([])
+  expect(request).toHaveBeenCalledOnce()
 })

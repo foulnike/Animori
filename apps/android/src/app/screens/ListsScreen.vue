@@ -13,13 +13,17 @@ import { Logger } from '@/utils/logger'
 
 import EmptyMark from '../components/EmptyMark.vue'
 import EntrySheet from '../components/EntrySheet.vue'
+import ListSearch from '../components/ListSearch.vue'
+import TileMark from '../components/TileMark.vue'
 import MediaRow from '../components/MediaRow.vue'
-import PickBox from '../components/PickBox.vue'
+import MediaTile from '../components/MediaTile.vue'
+import SettingsSheet from '../components/SettingsSheet.vue'
 import { statusList } from '../labels'
 import { navigate } from '../router'
 
 import {
   keptSort,
+  ALL_STATUS,
   keptStatus,
   keptView,
   keptWord,
@@ -55,9 +59,14 @@ const SORT_TABS: ReadonlyArray<{ key: SortName; title: string }> = [
 
 /** Виды показа. Плитки хороши на десятках записей, а в закладке на тысячу строка
  * видна целиком и читается быстрее постера. */
-const VIEW_TABS: ReadonlyArray<{ key: ViewName; title: string; icon: string }> = [
-  { key: 'slim', title: 'Компактные строки', icon: '≡' },
-  { key: 'wide', title: 'Строки с постером', icon: '▤' },
+const VIEW_TABS: ReadonlyArray<{
+  key: ViewName
+  title: string
+  icon: InstanceType<typeof TileMark>['$props']['name']
+}> = [
+  { key: 'tiles', title: 'Постеры', icon: 'grid' },
+  { key: 'slim', title: 'Компактные строки', icon: 'rows' },
+  { key: 'wide', title: 'Строки с постером', icon: 'posterRows' },
 ]
 
 /** Виды правки, доступные со списка. Удаление записи сюда не входит. */
@@ -72,6 +81,7 @@ const searchBusy = ref(false)
 const trouble = ref('')
 
 // Закладка, порядок, вид и слово берутся из памяти между показами: иначе возврат с карточки открывал чужую закладку.
+const optionsOpen = ref(false)
 const activeStatus = keptStatus
 const sortKey = keptSort
 const view = keptView
@@ -88,10 +98,6 @@ const limit = ref(PAGE_LIMIT)
 /** Сколько строк отобралось до обрезки потолком. */
 const picked = ref(0)
 
-/** Сколько строк спрятал тумблер показа взрослого. Нужно подписи под списком: закладка
- * на сорок три записи, где видно сорок, читалась бы потерей своих же данных. */
-const hidden = ref(0)
-
 /** Метка конца списка: по её появлению в окне заказывается добор. */
 const tailMark = ref<HTMLElement | null>(null)
 
@@ -105,11 +111,12 @@ const editName = ref('')
 const editStamp = ref(0)
 
 /** Закладки статуса. Список теперь одного вида, и подписи у него одни. */
-const statusTabs = statusList()
+const statusTabs = [{ key: ALL_STATUS, title: 'Всё', glyph: 'rows' } as const, ...statusList()]
+const allEntries = computed(() => activeStatus.value === ALL_STATUS)
 
 const searching = computed(() => word.value.trim() !== '')
 const shown = computed(() =>
-  searching.value ? total.value : (counts.value.get(activeStatus.value) ?? 0),
+  searching.value || allEntries.value ? total.value : (counts.value.get(activeStatus.value) ?? 0),
 )
 
 const hasMore = computed(() => picked.value > rows.value.length)
@@ -141,9 +148,6 @@ const editOngoing = computed<boolean>(() => (editLook.value?.airingEpisode ?? nu
  * перерисовываются плитки, когда добрались обложки и названия. */
 let foundEntries: SnapshotEntry[] = []
 
-/** Сколько находок последнего поиска спрятал тумблер. Тоже не реактивное. */
-let foundHidden = 0
-
 /** Номер идущего поиска: старый видит, что его ответ больше не нужен. */
 let searchRun = 0
 
@@ -161,7 +165,9 @@ function describe(e: unknown): string {
  * закладка тогда не главная, а слово главное. Потолок отрезается после сортировки. */
 function redraw(): void {
   // Взрослое прячется и здесь: тумблер один на всё приложение. Числа считаются по видимому, а не по всей коллекции: подпись «Закладки: 43» над сорока строками читалась бы пропажей.
-  const raw = searching.value ? foundEntries : selectEntries({ status: [activeStatus.value] })
+  const raw = searching.value
+    ? foundEntries
+    : selectEntries(allEntries.value ? {} : { status: [activeStatus.value] })
   const list = keepAllowed(
     raw,
     (entry) => entry.isAdult,
@@ -171,14 +177,13 @@ function redraw(): void {
   counts.value = countByStatus({ hideAdult: true })
   total.value = countEntries({ hideAdult: true })
   // Поиск считает спрятанное сам: он отсеивает находки ещё до выдачи.
-  hidden.value = searching.value ? foundHidden : raw.length - list.length
 
   picked.value = list.length
   rows.value = sortEntries(list, sortKey.value).slice(0, limit.value).map(toRow)
 }
 
 // Доборы обложек, названий и меток живут рядом со сборкой строки: экран отдаёт свои строки и перерисовку.
-const { looksBusy, titlesBusy, playBusy, fillLooks, fillTitles, loadMarks } = useRowWarm(
+const { looksBusy, titlesBusy, playBusy, fillLooks, fillTitles, loadMarks, onRowSeen } = useRowWarm(
   rows,
   redraw,
 )
@@ -207,6 +212,8 @@ function showMore(): void {
 /** Отбор по слову по всем закладкам сразу. Сети не требует, но на кириллице
  * сначала поднимает склад русских названий. */
 async function runSearch(): Promise<void> {
+  if (timer !== null) clearTimeout(timer)
+  timer = null
   const mine = ++searchRun
   const asked = word.value.trim()
 
@@ -214,7 +221,6 @@ async function runSearch(): Promise<void> {
 
   if (asked === '') {
     foundEntries = []
-    foundHidden = 0
     refill()
     return
   }
@@ -226,7 +232,6 @@ async function runSearch(): Promise<void> {
     if (mine !== searchRun) return
 
     foundEntries = found.entries
-    foundHidden = found.hidden
     refill()
   } catch (e) {
     Logger('WARN', 'Списки: поиск по своему списку не удался', e)
@@ -236,7 +241,12 @@ async function runSearch(): Promise<void> {
 }
 
 /** Набор слова: поиск ждёт короткую паузу, чтобы не бегать на каждую букву. */
-function onType(): void {
+function updateSearch(query: string): void {
+  if (!query.trim()) {
+    onClear()
+    return
+  }
+  word.value = query
   if (timer !== null) clearTimeout(timer)
 
   timer = setTimeout(() => {
@@ -253,6 +263,7 @@ function onClear(): void {
   }
 
   word.value = ''
+  searchBusy.value = false
   foundEntries = []
   searchRun++
   resetLimit()
@@ -267,13 +278,9 @@ function pickStatus(status: string): void {
   refill()
 }
 
-/** Смена порядка со своего ролл-аута. Ключ приходит строкой, поэтому сверяем
- * с известными: чужое значение в память порядка попасть не должно. */
-function pickSort(key: string): void {
-  const found = SORT_TABS.find((item) => item.key === key)
-  if (!found || found.key === sortKey.value) return
-
-  sortKey.value = found.key
+function pickSort(key: SortName): void {
+  if (key === sortKey.value) return
+  sortKey.value = key
   resetLimit()
   refill()
 }
@@ -400,67 +407,78 @@ onBeforeUnmount(() => {
 <template>
   <section class="am-page">
     <div class="am-lists__top">
-      <label class="am-find">
-        <span class="am-find__mark" aria-hidden="true">⌕</span>
-        <input
-          v-model="word"
-          class="am-find__field"
-          type="search"
-          aria-label="Поиск в списке"
-          placeholder="Поиск в списке"
-          @input="onType"
-        />
-        <span v-if="searching" class="am-find__num">{{ picked }}</span>
-        <button
-          v-if="searching"
-          v-tip="'Очистить поиск'"
-          aria-label="Очистить поиск"
-          class="am-find__wipe"
-          type="button"
-          @click="onClear"
-        >
-          ×
-        </button>
-      </label>
-
-      <!-- Порядок показа на своём ролл-ауте: системный список выпадал белым на тёмных темах — его рисует оболочка. -->
-      <PickBox
-        class="am-sort"
-        :model-value="sortKey"
-        :items="SORT_TABS"
-        icon="sort"
-        label="Порядок показа"
-        @update:model-value="pickSort"
+      <ListSearch
+        :model-value="word"
+        label="Поиск в списке"
+        :count="searching ? picked : undefined"
+        @update:model-value="updateSearch"
+        @submit="runSearch"
       />
 
-      <div class="am-seg am-look" role="group" aria-label="Вид показа">
+      <button
+        class="am-btn am-lists__options"
+        type="button"
+        aria-label="Вид и порядок списка"
+        aria-haspopup="dialog"
+        :aria-expanded="optionsOpen"
+        @click="optionsOpen = true"
+      >
+        <TileMark name="edit" />
+      </button>
+    </div>
+
+    <SettingsSheet title="Вид и порядок списка" :open="optionsOpen" @close="optionsOpen = false">
+      <section class="am-lists__settings" aria-label="Вид">
+        <h3 class="am-h3">Вид</h3>
         <button
           v-for="tab in VIEW_TABS"
           :key="tab.key"
-          class="am-seg__btn am-look__btn"
-          :class="{ 'am-seg__btn--on': tab.key === view }"
+          class="am-lists__option"
           type="button"
-          v-tip="tab.title"
-          :aria-label="tab.title"
           :aria-pressed="tab.key === view"
           @click="pickView(tab.key)"
         >
-          <span aria-hidden="true">{{ tab.icon }}</span>
+          <TileMark :name="tab.icon" />
+          {{ tab.title }}
+          <TileMark v-if="tab.key === view" name="check" />
         </button>
-      </div>
-    </div>
+      </section>
+      <section class="am-lists__settings" aria-label="Сортировка">
+        <h3 class="am-h3">Сортировка</h3>
+        <button
+          v-for="item in SORT_TABS"
+          :key="item.key"
+          class="am-lists__option"
+          type="button"
+          :aria-pressed="item.key === sortKey"
+          @click="pickSort(item.key)"
+        >
+          {{ item.title }}
+          <TileMark v-if="item.key === sortKey" name="check" />
+        </button>
+      </section>
+    </SettingsSheet>
 
-    <div v-if="!searching" class="am-lists__tabs">
+    <div v-show="!searching" class="am-lists__tabs" role="group" aria-label="Закладки">
       <button
         v-for="tab in statusTabs"
         :key="tab.key"
         class="am-chip"
         :class="{ 'am-chip--on': tab.key === activeStatus }"
         type="button"
+        :aria-pressed="tab.key === activeStatus"
         @click="pickStatus(tab.key)"
       >
+        <TileMark
+          v-if="'glyph' in tab"
+          :name="tab.glyph"
+          class="am-status-glyph"
+          :data-list-status="tab.key"
+        />
         {{ tab.title }}
-        <span class="am-chip__num">{{ counts.get(tab.key) ?? 0 }}</span>
+        <span class="am-chip__num">{{
+          tab.key === ALL_STATUS ? total : (counts.get(tab.key) ?? 0)
+        }}</span>
       </button>
     </div>
 
@@ -468,8 +486,11 @@ onBeforeUnmount(() => {
 
     <!-- Заглушки под тот вид, который человек выбрал: ряды заглушек держат ту же высоту строки, что и
      настоящие, и экран не дёргается в момент подъёма списка. -->
+    <ul v-if="busy && view === 'tiles'" class="am-grid">
+      <li v-for="n in 6" :key="n" class="am-skeleton am-poster" />
+    </ul>
     <ul
-      v-if="busy && rows.length === 0"
+      v-else-if="busy && rows.length === 0"
       class="am-lines"
       :class="{ 'am-lines--art': view === 'wide' }"
     >
@@ -478,23 +499,10 @@ onBeforeUnmount(() => {
       </li>
     </ul>
 
-    <!-- Пустой список и список, целиком скрытый меткой 18+, — разные вещи: первое правда, второе ложь. -->
-    <div v-else-if="total === 0 && hidden === 0" class="am-empty">
+    <div v-else-if="total === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
       <span>Записей пока нет.</span>
       <span>Аниме можно добавить из каталога или импортировать список.</span>
-    </div>
-
-    <div v-else-if="total === 0" class="am-empty">
-      <span class="am-empty__mark"><EmptyMark name="tray" /></span>
-      <span>Записи скрыты фильтром 18+</span>
-      <button
-        class="am-btn am-btn--soft"
-        type="button"
-        @click="navigate('settings', { id: 'adult' })"
-      >
-        Настройки 18+
-      </button>
     </div>
 
     <div v-else-if="searchBusy && rows.length === 0" class="am-empty">
@@ -503,44 +511,46 @@ onBeforeUnmount(() => {
 
     <div v-else-if="searching && rows.length === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-      <template v-if="hidden > 0">
-        <span>Результаты скрыты фильтром 18+</span>
-        <button
-          class="am-btn am-btn--soft"
-          type="button"
-          @click="navigate('settings', { id: 'adult' })"
-        >
-          Настройки 18+
-        </button>
-      </template>
-      <template v-else>
-        <span>В своём списке ничего не нашлось.</span>
-        <span>Продолжить поиск можно в каталоге.</span>
-      </template>
+      <span>В своём списке ничего не нашлось.</span>
+      <span>Продолжить поиск можно в каталоге.</span>
     </div>
 
     <!-- Пустая закладка — не пустой список: записи у человека есть, они просто в других закладках.
      Прежде здесь стояла одна строка «записей нет», и она читалась как потеря списка целиком. -->
     <div v-else-if="rows.length === 0" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="tray" /></span>
-      <template v-if="hidden > 0">
-        <span>Записи скрыты фильтром 18+</span>
-        <button
-          class="am-btn am-btn--soft"
-          type="button"
-          @click="navigate('settings', { id: 'adult' })"
-        >
-          Настройки 18+
-        </button>
-      </template>
-      <template v-else>
-        <span>В этой закладке записей нет.</span>
-      </template>
+      <span>В этой закладке записей нет.</span>
     </div>
 
     <!-- Метки показа на строках нет нарочно: её вешали на плитки, потому что доступность источника
      показывает только постер. Строка метку не рисует, и заказ был бы вопросом ради невидимого знака. -->
-    <ul class="am-lines" :class="{ 'am-lines--art': view === 'wide' }">
+    <ul v-else-if="view === 'tiles'" class="am-grid">
+      <MediaTile
+        v-for="row in rows"
+        :key="row.mediaId"
+        v-seen="() => onRowSeen(row.mediaId)"
+        :title="row.title"
+        :facts="row.facts"
+        :cover="row.cover"
+        :color="row.color"
+        :list-status="row.listStatus"
+        :own-score="row.ownScore"
+        :repeat="row.repeat"
+        :note="row.note"
+        :ongoing="row.ongoing"
+        :soon="row.soon"
+        :own="row.own"
+        :done="row.done"
+        :adult="row.adult"
+        :regulated="row.regulated"
+        :play="row.play"
+        editable
+        @open="open(row.mediaId)"
+        @edit="openEdit(row)"
+      />
+    </ul>
+
+    <ul v-else class="am-lines" :class="{ 'am-lines--art': view === 'wide' }">
       <MediaRow
         v-for="row in rows"
         :key="row.mediaId"
@@ -548,7 +558,8 @@ onBeforeUnmount(() => {
         :facts="row.facts"
         :cover="row.cover"
         :color="row.color"
-        :mark="row.mark"
+        :list-status="row.listStatus"
+        :own-score="row.ownScore"
         :repeat="row.repeat"
         :ongoing="row.ongoing"
         :soon="row.soon"
@@ -572,7 +583,6 @@ onBeforeUnmount(() => {
 
     <p class="am-lists__foot">
       {{ rows.length }} из {{ shown }} · всего {{ total }}
-      <template v-if="hidden > 0"> · скрыто 18+: {{ hidden }}</template>
       <template v-if="looksBusy"> · обложки…</template>
       <template v-if="titlesBusy"> · названия…</template>
       <template v-if="playBusy"> · доступность…</template>
@@ -580,164 +590,94 @@ onBeforeUnmount(() => {
 
     <!-- То же окно, что на карточке. Признак онгоинга и потолок счёта берутся из склада обликов:
      если облик ещё не доехал, потолка нет и прыжка к концу счёта тоже — это штатно. -->
-    <Transition name="am-sheet">
-      <EntrySheet
-        v-if="editRow"
-        :title="editName"
-        :status="editStatus"
-        :score10="editRow.score10"
-        :progress="editRow.progress"
-        :parts-total="editParts"
-        :ongoing="editOngoing"
-        :repeat="editRow.repeat"
-        :started-at="editRow.startedAt"
-        :completed-at="editRow.completedAt"
-        :notes="editRow.notes"
-        @close="closeEdit"
-        @status="onEditStatus"
-        @remove="onEditRemove"
-        @score="onEditScore"
-        @progress="onEditProgress"
-        @repeat="onEditRepeat"
-        @started-at="onEditStarted"
-        @completed-at="onEditCompleted"
-        @notes="onEditNotes"
-      />
-    </Transition>
+    <EntrySheet
+      v-if="editRow"
+      :title="editName"
+      :status="editStatus"
+      :score10="editRow.score10"
+      :progress="editRow.progress"
+      :parts-total="editParts"
+      :ongoing="editOngoing"
+      :repeat="editRow.repeat"
+      :started-at="editRow.startedAt"
+      :completed-at="editRow.completedAt"
+      :notes="editRow.notes"
+      @close="closeEdit"
+      @status="onEditStatus"
+      @remove="onEditRemove"
+      @score="onEditScore"
+      @progress="onEditProgress"
+      @repeat="onEditRepeat"
+      @started-at="onEditStarted"
+      @completed-at="onEditCompleted"
+      @notes="onEditNotes"
+    />
   </section>
 </template>
 
 <style scoped>
-/* Отбор одной стеклянной полосой: три капсулы в ряд без общего фона читались как три несвязанные
-   панели. position и z-index не украшение: backdrop-filter создаёт свой контекст наложения. */
 .am-lists__top {
-  position: relative;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  padding: 10px;
-  background: var(--am-glass);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-xl);
-  box-shadow: inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur)) saturate(1.4);
-}
-
-.am-find {
-  position: relative;
-  display: flex;
-  flex: 1 1 320px;
-  gap: 10px;
-  align-items: center;
-  min-height: var(--am-ctl);
-  padding: 0 12px;
-  background: var(--am-fill-1);
-  border: 1px solid transparent;
-  border-radius: var(--am-r-cap);
-  transition:
-    border-color var(--am-fast) var(--am-ease),
-    box-shadow var(--am-mid) var(--am-ease);
-}
-
-.am-find:focus-within {
-  border-color: rgb(var(--am-accent-rgb) / 0.5);
-  box-shadow: var(--am-sh-ring);
-}
-
-.am-find__mark {
-  flex: 0 0 auto;
-  font-size: 15px;
-  color: var(--am-faint);
-}
-
-.am-find__field {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--am-text);
-  background: none;
-  border: 0;
-  outline: none;
-}
-
-.am-find__field::-webkit-search-cancel-button {
-  display: none;
-}
-
-/* Ответ поиска внутри поля: глаз уже смотрит сюда. */
-.am-find__num {
-  flex: 0 0 auto;
-  font-size: 12px;
-  color: var(--am-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-.am-find__wipe {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  font-size: 17px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: var(--am-fill-2);
-  border: 0;
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-find__wipe:hover:where(:not(.am-lite *)) {
-  color: var(--am-text);
-}
-
-/* Выбор порядка — свой ролл-аут: вся отделка в самом компоненте, здесь только место в ряду и потолок ширины. */
-.am-sort {
-  flex: 0 1 220px;
-  max-width: 100%;
-}
-
-/* Вид показа — три значка в одной капсуле. Подписи ушли в подсказку: «Большие постеры» занимали половину полосы. */
-.am-look {
-  flex: 0 0 auto;
-}
-
-/* Знак ставится сеткой в кнопку известной ширины: на padding он гулял по кнопке — у ▦ и ≡ разная ширина. */
-.am-look__btn {
-  display: grid;
-  place-items: center;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 0;
-  font-size: 14px;
-  line-height: 1;
-}
-
-/* Закладки лентой: шесть чипов с числами на узком окне раскладывались в три этажа и уводили сетку за экран. */
-.am-lists__tabs {
   display: flex;
   gap: 8px;
-  padding-bottom: 2px;
+}
+
+.am-lists__options {
+  flex: 0 0 var(--am-touch);
+  padding: 0;
+  background: var(--am-fill-1);
+}
+
+.am-lists__settings {
+  flex: none;
+  display: grid;
+  gap: 2px;
+}
+
+.am-lists__settings h3 {
+  margin-bottom: 4px;
+}
+
+.am-lists__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--am-touch);
+  padding: 6px 10px;
+  color: var(--am-text);
+  font: inherit;
+  text-align: start;
+  background: transparent;
+  border: 0;
+  border-radius: var(--am-r-s);
+}
+
+.am-lists__option[aria-pressed='true'] {
+  background: var(--am-accent-soft);
+}
+
+.am-lists__option[aria-pressed='true'] :deep(svg:last-child) {
+  margin-inline-start: auto;
+  color: var(--am-accent);
+}
+
+.am-lists__tabs {
+  display: flex;
+  gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
-  mask-image: linear-gradient(to right, transparent, #000 18px, #000 96%, transparent);
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
 }
 
 .am-lists__tabs::-webkit-scrollbar {
   height: 0;
 }
 
-/* Маска срезала первый чип по левому краю. Пульт ведёт ленту за фокусом, подсказка не нужна. */
-.am-lite .am-lists__tabs {
-  mask-image: none;
-}
-
 .am-lists__tabs .am-chip {
-  flex: 0 0 auto;
+  flex: none;
+  min-height: var(--am-touch);
+  padding-inline: 10px;
+  scroll-snap-align: start;
 }
 
 /* Список строками: свой столбец с малым шагом, сетка плиток здесь ни при чём. */
@@ -757,12 +697,12 @@ onBeforeUnmount(() => {
 /* Заглушка строки повторяет её высоту: иначе экран подпрыгивал в момент, когда заглушки сменялись живыми строками. */
 .am-lines__hold .am-skeleton {
   display: block;
-  height: 46px;
-  border-radius: var(--am-r-cap);
+  height: 61px;
+  border-radius: var(--am-r-m);
 }
 
 .am-lines--art .am-lines__hold .am-skeleton {
-  height: 74px;
+  height: 86px;
   border-radius: var(--am-r-m);
 }
 
@@ -780,17 +720,5 @@ onBeforeUnmount(() => {
   color: var(--am-faint);
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-/* Телефон: поиск строкой, порядок и вид показа — одной строкой под ним. */
-@media (max-width: 640px) {
-  .am-find {
-    flex-basis: 100%;
-  }
-
-  .am-sort {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
 }
 </style>

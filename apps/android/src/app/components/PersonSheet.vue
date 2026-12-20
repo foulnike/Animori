@@ -30,7 +30,6 @@ import { Logger } from '@/utils/logger'
 import { pushBackStop } from '../back-stop'
 import { useScrollLock } from '../scroll-lock'
 import { genderWord, langWord, occupationWord } from '../labels'
-import { isWeakPlatform } from '../platform'
 import { navigate } from '../router'
 
 import DescriptionLinks from './DescriptionLinks.vue'
@@ -44,14 +43,9 @@ const props = defineProps<{ start: PersonTarget }>()
 useScrollLock(() => true)
 const emit = defineEmits<{ (e: 'close'): void }>()
 
-/** Телевизор: окно собирается теснее и шире, чтобы влезало в кадр. */
-const lite = isWeakPlatform()
-
 /** По скольку работ спрашиваем названия за раз: полка редко длиннее пачки. */
 const WORK_CHUNK = 10
 
-/** Раздел карточки. На телевизоре каждому нужна вся площадь окна, поэтому разделы не стоят
- *  друг под другом, а меняют друг друга. */
 type Tab = 'desc' | 'works' | 'voices'
 
 const TAB_WORDS: Record<Tab, string> = { desc: 'Описание', works: 'Работы', voices: 'Голоса' }
@@ -62,7 +56,7 @@ type VoiceActor = NonNullable<CharacterCard['media']>['edges'][number]['voiceAct
 const current = ref<PersonTarget>(props.start)
 
 /** Цепочка «персонаж → сэйю» для кнопки «Назад» внутри окна. */
-const history: PersonTarget[] = []
+const history: { target: PersonTarget; tab: Tab }[] = []
 
 /** Глубина цепочки реактивно: шаблон читает только её. */
 const depth = ref(0)
@@ -133,7 +127,7 @@ const biography = computed(() =>
 /** У автора описание доступно и во время загрузки. Остальные разделы появляются по готовности. */
 const tabs = computed<Tab[]>(() => {
   const out: Tab[] = []
-  if (current.value.kind === 'staff' || biography.value) out.push('desc')
+  if (current.value.kind === 'staff' || ruWait.value || biography.value) out.push('desc')
   if (current.value.kind === 'staff' && shownWorks().length > 0) out.push('works')
   if (current.value.kind === 'character' && voiceActors().length > 0) out.push('voices')
   return out
@@ -217,8 +211,10 @@ function openWork(mediaId: number): void {
 }
 
 function onKey(e: KeyboardEvent): void {
-  if (e.key !== 'Escape') return
-  // Escape идёт на шаг назад по цепочке, а окно закрывает только в корне.
+  if (e.key === 'Escape') goBack()
+}
+
+function goBack(): void {
   if (depth.value > 0) goBackPerson()
   else emit('close')
 }
@@ -280,7 +276,7 @@ async function beginRussian(mine: number, target: PersonTarget): Promise<void> {
 }
 
 /** Показ человека: сброс прошлого, карточка с сервера, русский проход фоном. */
-async function load(target: PersonTarget): Promise<void> {
+async function load(target: PersonTarget, initialTab: Tab = 'desc'): Promise<void> {
   const mine = ++run
   current.value = target
   charCard.value = null
@@ -288,7 +284,7 @@ async function load(target: PersonTarget): Promise<void> {
   works.value = []
   ruWorks.clear()
   ruVoices.clear()
-  tab.value = 'desc'
+  tab.value = initialTab
   busy.value = true
   cardFailed.value = false
   ruFailed.value = false
@@ -346,7 +342,7 @@ function retry(): void {
 
 /** Переход к сэйю в том же окне: второй слой затемнения не нужен. */
 function openVoice(va: VoiceActor): void {
-  history.push(current.value)
+  history.push({ target: current.value, tab: shownTab.value })
   depth.value = history.length
   void load({
     kind: 'staff',
@@ -362,7 +358,7 @@ function openVoice(va: VoiceActor): void {
 function goBackPerson(): void {
   const prev = history.pop()
   depth.value = history.length
-  if (prev) void load(prev)
+  if (prev) void load(prev.target, prev.tab)
 }
 
 /** Слой окошка подменил человека: ссылка из описания ведёт на другого. Прежний
@@ -373,7 +369,7 @@ watch(
     const now = current.value
     if (next.kind === now.kind && next.personId === now.personId) return
 
-    history.push(now)
+    history.push({ target: now, tab: shownTab.value })
     depth.value = history.length
     void load(next).catch((e) => {
       Logger('WARN', 'Карточка персоны: загрузка не удалась', e)
@@ -381,13 +377,13 @@ watch(
   },
 )
 
-// «Назад» закрывает карточку человека и возвращает туда, откуда её открыли, — под окном остаётся карточка тайтла, и её человек как раз и читал.
+// Аппаратный «Назад» и стрелка в шапке идут по одной цепочке.
 let stopBack: (() => void) | null = null
 
 onMounted(() => {
   window.addEventListener('keydown', onKey)
   stopBack = pushBackStop(function () {
-    emit('close')
+    goBack()
     return true
   })
   void load(props.start).catch((e) => {
@@ -406,14 +402,26 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="am-sheet am-sheet--veil"
-    :class="{ 'am-sheet--tv': lite }"
+    :aria-label="ruPerson?.russian ?? fullName()"
     role="dialog"
     aria-modal="true"
     @click.self="emit('close')"
   >
     <div class="am-sheet__box">
-      <!-- Шапка стоит на месте: прокручивается только тело ниже. -->
       <header class="am-sheet__head">
+        <button v-if="depth" class="am-ps-back" type="button" aria-label="Назад" @click="goBack">
+          <svg class="am-ps-back__chev" aria-hidden="true" viewBox="0 0 16 16">
+            <path d="M9.9 3.3 5.2 8l4.7 4.7" />
+          </svg>
+        </button>
+        <h2>{{ current.kind === 'character' ? 'Персонаж' : 'Автор' }}</h2>
+        <button class="am-sheet__close" type="button" aria-label="Закрыть" @click="emit('close')">
+          <SakuraBloom />
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
+
+      <div ref="box" class="am-sheet__body">
         <div class="am-ps-top">
           <div class="am-ps-portrait">
             <img
@@ -436,39 +444,8 @@ onBeforeUnmount(() => {
               {{ altNames().join(' · ') }}
             </p>
           </div>
-
-          <!-- Управление окном одной группой в правом углу: шаг назад по цепочке стоит рядом с закрытием. -->
-          <div class="am-ps-acts">
-            <button
-              v-if="depth > 0"
-              v-tip="'Шаг назад'"
-              class="am-ps-back"
-              type="button"
-              @click="goBackPerson"
-            >
-              <!-- Стрелка нарисована, а не набрана знаком ← из шрифта: глиф шёл тоньше остального интерфейса. -->
-              <span class="am-ps-back__sign" aria-hidden="true">
-                <svg class="am-ps-back__chev" viewBox="0 0 16 16">
-                  <path d="M9.9 3.3 5.2 8l4.7 4.7" />
-                </svg>
-              </span>
-              <span class="am-ps-back__word">Назад</span>
-            </button>
-
-            <button
-              class="am-sheet__close"
-              type="button"
-              aria-label="Закрыть"
-              @click="emit('close')"
-            >
-              <SakuraBloom />
-              <span aria-hidden="true">×</span>
-            </button>
-          </div>
         </div>
-      </header>
 
-      <div ref="box" class="am-sheet__body">
         <PersonSummary
           v-if="summary.length"
           :key="current.kind + ':' + current.personId"
@@ -511,9 +488,6 @@ onBeforeUnmount(() => {
             </p>
             <button class="am-btn am-btn--ghost" type="button" @click="retry">Повторить</button>
           </div>
-
-          <!-- Описание — плита со своей прокруткой и сама фокусируемая: иначе за текст не зацепиться и
-     листать его нечем. Вниз и вверх её крутит dpad по метке data-am-scroll. -->
           <p v-if="shownTab === 'desc' && biography && !biography.fromShiki" class="am-ps-lang">
             Описание AniList
           </p>
@@ -528,16 +502,11 @@ onBeforeUnmount(() => {
           <div
             v-if="shownTab === 'desc' && biography"
             class="am-ps-desc"
-            tabindex="0"
             role="group"
             aria-label="Описание"
-            data-am-scroll
           >
             <RichText :blocks="biography.blocks" @inside="emit('close')" />
           </div>
-
-          <!-- Откуда взят текст. На приставке адрес открывать нечем, поэтому названием, а не ссылкой:
-               подчёркнутая подпись, которая ничего не делает, читается как поломка. -->
 
           <!-- Работы (только для авторов): сетка постеров с переходом внутрь -->
           <div v-else-if="shownTab === 'works'" class="am-ps-works">
@@ -612,37 +581,24 @@ onBeforeUnmount(() => {
 .am-sheet {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  z-index: 64;
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Системные полосы прибавлены к полю: навбар в три кнопки в env() не приходит. */
-  padding: calc(clamp(12px, 3vw, 40px) + max(env(safe-area-inset-top), var(--am-sys-top)))
-    calc(clamp(12px, 3vw, 40px) + env(safe-area-inset-right))
-    calc(clamp(12px, 3vw, 40px) + max(env(safe-area-inset-bottom), var(--am-sys-bottom)))
-    calc(clamp(12px, 3vw, 40px) + env(safe-area-inset-left));
+  padding: var(--am-sheet-insets);
   background: var(--am-veil);
-  backdrop-filter: blur(8px);
   animation: am-veil-in var(--am-mid) var(--am-ease-soft) both;
 }
 
-/* Под шапкой прокручиваются сведения и выбранный раздел. */
 .am-sheet__box {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 16px;
-  width: 100%;
-  max-width: 820px;
-  max-height: min(90vh, 940px, 100%);
-  padding: clamp(18px, 2.2vw, 28px);
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 100%);
+  max-height: 100%;
   overflow: hidden;
-  background: linear-gradient(165deg, var(--am-glass-2), var(--am-glass));
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-xl);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
-  backdrop-filter: blur(var(--am-blur-strong)) saturate(1.5);
+  background: var(--am-panel);
+  border: 1px solid var(--am-line);
+  border-radius: var(--am-r-l);
   animation: am-sheet-in var(--am-mid) var(--am-ease) both;
 }
 
@@ -661,25 +617,31 @@ onBeforeUnmount(() => {
 
 .am-sheet__head {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.am-sheet__body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-right: 4px;
-  overflow-y: auto;
-}
-
-/* Управление окном одной группой в правом углу шапки: «Назад» отдельной строкой ел высоту и уводил взгляд от имени. */
-.am-ps-acts {
-  display: flex;
   flex: none;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
-  margin-left: auto;
+  padding: 4px 6px 4px 14px;
+  border-bottom: 1px solid var(--am-line-soft);
+}
+
+.am-sheet__head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+/* У длинных имён и анкет одна прокрутка вместе с портретом. */
+.am-sheet__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
 }
 
 /* Цель нажатия в 44 пикселя. Круг и сакуру под курсором рисует вложенный слой,
@@ -726,61 +688,23 @@ onBeforeUnmount(() => {
   transform: translateY(-1px);
 }
 
-/* Шаг назад по цепочке: капсула со знаком в кружке, как у кнопки возврата в шапке приложения. */
 .am-ps-back {
-  display: flex;
-  flex: none;
-  gap: 8px;
-  align-items: center;
-  height: var(--am-ctl);
-  padding: 0 14px 0 6px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
-}
-
-.am-ps-back:hover:where(:not(.am-lite *)),
-.am-ps-back:focus-visible {
-  color: var(--am-text);
-  background: var(--am-hover);
-  border-color: rgb(var(--am-accent-rgb) / 0.45);
-}
-
-/* Кружок знака: без него стрелка проваливалась в подложку капсулы. */
-.am-ps-back__sign {
   display: grid;
   flex: none;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  color: var(--am-accent);
-  background: var(--am-accent-soft);
-  border-radius: var(--am-r-cap);
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-ps-back:hover:where(:not(.am-lite *)) .am-ps-back__sign,
-.am-ps-back:focus-visible .am-ps-back__sign {
-  transform: translateX(-2px);
-}
-
-.am-ps-back__word {
-  white-space: nowrap;
+  width: var(--am-touch);
+  height: var(--am-touch);
+  margin-left: -10px;
+  padding: 0;
+  color: var(--am-link-text);
+  background: none;
+  border: 0;
 }
 
 .am-ps-top {
   display: flex;
   gap: clamp(14px, 1.6vw, 22px);
-  align-items: flex-start;
+  align-items: center;
 }
 
 .am-ps-portrait {
@@ -789,12 +713,12 @@ onBeforeUnmount(() => {
 
 .am-ps-portrait__img {
   display: block;
-  width: clamp(92px, 8vw, 128px);
+  width: clamp(76px, 24vw, 116px);
   aspect-ratio: 2 / 3;
   object-fit: cover;
   background: var(--am-fill-2);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-leaf);
+  border-radius: var(--am-poster-radius);
 }
 
 .am-ps-portrait__img--empty {
@@ -819,7 +743,8 @@ onBeforeUnmount(() => {
 }
 
 .am-ps-names__full {
-  font-size: clamp(17px, 1.6vw, 22px);
+  font-family: var(--am-heading-font);
+  font-size: clamp(19px, 5vw, 23px);
   font-weight: 700;
   line-height: 1.22;
   letter-spacing: -0.01em;
@@ -829,7 +754,7 @@ onBeforeUnmount(() => {
 .am-ps-names__russian {
   font-size: 14px;
   font-weight: 600;
-  color: var(--am-accent);
+  color: var(--am-link-text);
 }
 
 .am-ps-names__native {
@@ -842,18 +767,15 @@ onBeforeUnmount(() => {
   color: var(--am-faint);
 }
 
-/* Описание лежит на своей подложке: стена текста без границ не читалась. Разметку держит RichText. */
-/* Ряд разделов: описание, работы и голоса меняют друг друга, а не стоят столбиком — в столбик
-   длинное описание отжимало полку работ за край окна. */
 .am-ps-tabs {
-  display: flex;
-  flex: none;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .am-ps-tab {
-  height: var(--am-ctl);
-  padding: 0 15px;
+  min-height: var(--am-touch);
+  padding: 4px;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -861,7 +783,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   background: var(--am-fill-1);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  border-radius: var(--am-r-s);
   transition:
     color var(--am-fast) var(--am-ease),
     background-color var(--am-fast) var(--am-ease),
@@ -879,32 +801,16 @@ onBeforeUnmount(() => {
   border-color: rgb(var(--am-accent-rgb) / 0.55);
 }
 
-/* Описание — плита со своей прокруткой и сама цель для пульта: текст, не влезающий
-   в кадр, должен листаться, а листать нечем, если за него нельзя зацепиться. */
 .am-ps-desc {
-  flex: none;
-  min-height: 0;
-  max-height: 100%;
-  margin: 0;
-  padding: 14px 16px;
-  overflow-y: auto;
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--am-dim);
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-l);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--am-text);
 }
 
-/* Работы сеткой, а не рельсой: в окне рельса обрезалась по правому краю, и листать её
-   приходилось отдельной прокруткой внутри прокручиваемого тела. Сеткой пульт ходит по рядам. */
-/* Отступ сверху — под отклик постера: он берёт два пикселя вверх, а тело окна обрезает
-   прокручиваемое содержимое, и верхний ряд терял эти два пикселя. */
 .am-ps-works {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 14px 10px;
-  padding: 6px 4px 4px;
+  grid-template-columns: repeat(auto-fill, minmax(min(96px, 44%), 1fr));
+  gap: 12px 9px;
 }
 
 .am-ps-work {
@@ -928,7 +834,7 @@ onBeforeUnmount(() => {
   object-fit: cover;
   background: var(--am-fill-2);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-m);
+  border-radius: var(--am-poster-radius);
   transition:
     border-color var(--am-fast) var(--am-ease),
     transform var(--am-fast) var(--am-ease);
@@ -963,7 +869,9 @@ onBeforeUnmount(() => {
 .am-ps-work__name {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 12px;
+  min-height: 2.6em;
+  font-family: var(--am-heading-font);
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
   -webkit-line-clamp: 2;
@@ -977,7 +885,7 @@ onBeforeUnmount(() => {
 
 .am-ps-voices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: 8px;
 }
 
@@ -995,7 +903,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   background: var(--am-fill-1);
   border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  border-radius: var(--am-r-m);
   transition:
     background-color var(--am-fast) var(--am-ease),
     border-color var(--am-fast) var(--am-ease),
@@ -1010,7 +918,7 @@ onBeforeUnmount(() => {
 }
 
 .am-ps-va:hover:where(:not(.am-lite *)) .am-ps-va__name {
-  color: var(--am-accent);
+  color: var(--am-link-text);
 }
 
 .am-ps-va__art {
@@ -1030,11 +938,9 @@ onBeforeUnmount(() => {
 }
 
 .am-ps-va__name {
-  overflow: hidden;
-  font-size: 13.5px;
+  min-width: 0;
+  font-size: 14px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   transition: color var(--am-fast) var(--am-ease);
 }
 
@@ -1058,7 +964,7 @@ onBeforeUnmount(() => {
 
 .am-ps-va:hover:where(:not(.am-lite *)) .am-ps-va__go,
 .am-ps-va:focus-visible .am-ps-va__go {
-  color: var(--am-accent);
+  color: var(--am-link-text);
   background: var(--am-accent-soft);
   transform: translateX(3px);
 }
@@ -1098,6 +1004,7 @@ onBeforeUnmount(() => {
    окно и так на стекле, а лишняя граница делала бы служебную строку отдельной плиткой. */
 .am-ps-fail {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   justify-content: space-between;
@@ -1110,80 +1017,6 @@ onBeforeUnmount(() => {
   color: var(--am-dim);
 }
 
-/* Узкое окно: портрет и имена встают колонкой, иначе имена сжимает в нить. */
-@media (max-width: 620px) {
-  .am-ps-top {
-    flex-wrap: wrap;
-  }
-
-  .am-ps-portrait__img {
-    width: 84px;
-  }
-
-  /* Слово у кнопки назад уходит: в углу с закрытием на узком окне хватает только знака. */
-  .am-ps-back {
-    padding: 0 6px;
-  }
-
-  .am-ps-back__word {
-    display: none;
-  }
-}
-
-/* ТЕЛЕВИЗОР У пульта нет ни креста в углу, ни Escape, а стрелки из окна уводили фокус
-   на страницу под ним: dpad не определяет область окна на position: fixed. */
-.am-sheet--tv .am-sheet__box {
-  gap: 12px;
-  max-width: min(1000px, 94vw);
-  /* Три потолка: вьюпорт, кадр и высота контента — бокс не вылезает за поля корня. */
-  max-height: min(92vh, 900px, 100%);
-  padding: 14px;
-}
-
-.am-sheet--tv .am-sheet__head {
-  gap: 8px;
-}
-
-.am-sheet--tv .am-sheet__body {
-  gap: 10px;
-}
-
-.am-sheet--tv .am-ps-top {
-  gap: 14px;
-}
-
-.am-sheet--tv .am-ps-portrait__img {
-  width: 88px;
-}
-
-.am-sheet--tv .am-ps-names__full {
-  font-size: 18px;
-}
-
-/* Раздел — главный переключатель окна, и обычной высоты кнопки для него мало: цель ловится с трёх метров. */
-.am-sheet--tv .am-ps-tab {
-  height: 44px;
-  padding: 0 20px;
-  font-size: 14px;
-}
-
-/* Постер в сетке крупнее: с трёх метров 96 пикселей мелковаты. */
-.am-sheet--tv .am-ps-works {
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 16px 12px;
-}
-
-.am-sheet--tv .am-ps-desc {
-  font-size: 15px;
-}
-
-/* Крест закрытия на телевизоре — главный выход из окна, и 44 пикселя для него мало: цель ловится с трёх метров. */
-.am-sheet--tv .am-sheet__close {
-  width: 52px;
-  height: 52px;
-  font-size: 26px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .am-sheet,
   .am-sheet__box {
@@ -1192,8 +1025,6 @@ onBeforeUnmount(() => {
 
   .am-sheet__close:hover:where(:not(.am-lite *)) > span,
   .am-sheet__close:focus-visible > span,
-  .am-ps-back:hover:where(:not(.am-lite *)) .am-ps-back__sign,
-  .am-ps-back:focus-visible .am-ps-back__sign,
   .am-ps-work:hover:where(:not(.am-lite *)) .am-ps-work__art,
   .am-ps-work:focus-visible .am-ps-work__art,
   .am-ps-va:hover:where(:not(.am-lite *)),

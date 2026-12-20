@@ -33,10 +33,6 @@ const KINDS: ReadonlyArray<{ key: ProxyKind; title: string }> = [
   { key: 'socks5', title: 'SOCKS5' },
 ]
 
-/** Слабая ли площадка — то есть телевизор. По ней строка-тумблер берёт фокус сама, а галочка внутри
- *  уходит из обхода: её мишень 54×30, а крестик окна стоит в правом углу шапки и не перекрывается. */
-const lite = isWeakPlatform()
-
 /** Значения на случай отсутствия ключа; до первого чтения поля не пустуют. */
 const enabled = ref(DEFAULT_PROXY.enabled)
 const kind = ref(DEFAULT_PROXY.kind)
@@ -160,13 +156,6 @@ function onEnabled(): void {
   void saveProxyField('enabled', enabled.value)
 }
 
-/** Enter на строке-тумблере. Галочка внутри переключается с клавиатуры сама, а метка вокруг
- *  неё — нет: `<label>` щелчок мышью превращает в нажатие по полю, а Enter и пробел на себе  не разбирает. Переключаем значение сами и зовём тот же обработчик, что и по клику. */
-function onSwitchKey(): void {
-  enabled.value = !enabled.value
-  onEnabled()
-}
-
 /** Выбор вида: нормализация и запись поля. Значение приходит строкой и нормализуется —
  *  чужое значение не должно лечь в файл настроек. */
 function pickKind(next: string): void {
@@ -282,19 +271,10 @@ onMounted(() => {
   <div class="am-panel am-box">
     <h3 class="am-h3">Прокси</h3>
 
-    <!-- Строка-тумблер на телевизоре берёт фокус сама, а галочка внутри из обхода убирается:
-         мишенью с трёх метров служит вся строка, и «вверх» от неё находит крестик окна. -->
-    <label
-      class="am-switch"
-      :tabindex="lite ? 0 : -1"
-      role="switch"
-      :aria-checked="enabled"
-      @keydown.enter.prevent="onSwitchKey"
-      @keydown.space.prevent="onSwitchKey"
-    >
+    <label class="am-switch">
       <input
         v-model="enabled"
-        :tabindex="lite ? -1 : 0"
+        role="switch"
         type="checkbox"
         class="am-switch__box"
         @change="onEnabled"
@@ -302,11 +282,10 @@ onMounted(() => {
       <span class="am-switch__name">Использовать прокси</span>
     </label>
 
-    <!-- Вид и порт узкие, адрес забирает остаток строки: набирают его чаще всего. Вид — своим списком,
-         а не `<select>` (список у того рисует оболочка, на тёмной теме выпадал белым); подпись невидимая, для читалок. -->
-    <div class="am-row">
+    <div class="am-row am-proxy-fields">
       <div class="am-field am-proxy__kind">
         <PickBox
+          wide
           :model-value="kind"
           :items="KINDS"
           label="Вид прокси"
@@ -317,6 +296,9 @@ onMounted(() => {
       <label class="am-field am-proxy__addr">
         <input
           v-model="host"
+          aria-label="Адрес прокси"
+          autocapitalize="off"
+          spellcheck="false"
           v-tip="'Адрес без схемы: 127.0.0.1 или proxy.local'"
           class="am-input"
           type="text"
@@ -328,6 +310,7 @@ onMounted(() => {
       <label class="am-field am-proxy__port">
         <input
           v-model="portDraft"
+          aria-label="Порт"
           class="am-input"
           type="text"
           inputmode="numeric"
@@ -341,6 +324,8 @@ onMounted(() => {
       <label class="am-field">
         <input
           v-model="login"
+          aria-label="Логин"
+          autocapitalize="off"
           class="am-input"
           type="text"
           placeholder="Логин (необязательно)"
@@ -351,6 +336,7 @@ onMounted(() => {
       <label class="am-field">
         <input
           v-model="password"
+          aria-label="Пароль"
           class="am-input"
           type="password"
           autocomplete="new-password"

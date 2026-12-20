@@ -4,8 +4,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { emptyPick, pickIsSet, pickKey, type CatalogPick } from '@/api/anilist-catalog'
-import { type MediaBrief, type MediaCard } from '@/api/anilist-media'
-import { peekBanner, warmBanner } from '@/core/banner-cache'
+import type { MediaBrief } from '@/api/anilist-media'
+import { useHomeHero } from '../../../../../packages/discovery/use-home-hero'
 import { setupVideoSources } from '@/api/video-sources'
 import { genreAllowed, keepAllowed } from '@/core/adult'
 import { initCollection } from '@/core/collection'
@@ -20,7 +20,7 @@ import {
   warmLooks,
   type MediaLook,
 } from '@/core/media-looks'
-import { peekRussianName, prefetchRussianNames, type RussianTitle } from '@/core/media-title'
+import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import {
   onPlayableChange,
   peekPlayable,
@@ -37,7 +37,6 @@ import {
   shelfFill,
   type ShelfName,
 } from '@/core/recs'
-import { descriptionPreviewText } from '@/core/rich-text'
 import type { SnapshotEntry } from '@/core/snapshot'
 import { Logger } from '@/utils/logger'
 
@@ -231,39 +230,6 @@ let calendarIds: number[] = []
 
 /** Приехавшие полки витрины и их порядок: плитки собираются на показ. */
 const staged = new Map<string, MediaBrief[]>()
-const heroCards = ref<Record<number, MediaCard>>({})
-const heroTitles = ref<Record<number, RussianTitle>>({})
-const heroReady = ref<Record<number, boolean>>({})
-const heroItems = computed(
-  () => (
-    void recs.value,
-    (() => {
-      const topShelf = recs.value.find((shelf) => shelf.key === 'top')
-      const briefs = new Map((staged.get('top') ?? []).map((item) => [item.mediaId, item]))
-      return keepAllowed(
-        topShelf?.rows.map((row) => briefs.get(row.mediaId)).filter((item) => item !== undefined) ??
-          [],
-        (item) => item.isAdult,
-        (item) => item.tags,
-      ).slice(0, 8)
-    })()
-  ),
-)
-const heroSlides = computed(() => heroItems.value.filter((item) => heroReady.value[item.mediaId]))
-const heroBrief = computed(
-  () => heroSlides.value.find((item) => item.mediaId === heroId.value) ?? null,
-)
-const heroCard = computed(() => (heroBrief.value ? heroCards.value[heroBrief.value.mediaId] : null))
-const heroTitle = computed(() =>
-  heroBrief.value ? heroTitles.value[heroBrief.value.mediaId] : null,
-)
-let heroTimer: ReturnType<typeof setTimeout> | null = null
-const heroImages = ref<Record<number, string>>({})
-const heroId = ref<number | null>(null)
-const heroCurrentReady = computed(() => heroBrief.value !== null)
-const heroDescription = computed(() =>
-  descriptionPreviewText(heroTitle.value?.description ?? heroCard.value?.description),
-)
 const heroElement = ref<HTMLElement | null>(null)
 let heroSeeded = false
 watch(
@@ -275,52 +241,6 @@ watch(
   },
   { flush: 'post' },
 )
-
-function changeHero(direction: -1 | 1): void {
-  const slides = heroSlides.value
-  const current = slides.findIndex((item) => item.mediaId === heroId.value)
-  if (slides.length < 2 || current < 0) return
-  const target = slides[(current + direction + slides.length) % slides.length]
-  if (target) heroId.value = target.mediaId
-}
-
-watch(
-  () => heroItems.value.map((item) => item.mediaId).join(','),
-  () => {
-    if (!heroItems.value.some((item) => item.mediaId === heroId.value)) heroId.value = null
-    for (const item of heroItems.value) {
-      const apply = (banner: NonNullable<ReturnType<typeof peekBanner>>) => {
-        heroCards.value[item.mediaId] = banner.card
-        if (banner.title) heroTitles.value[item.mediaId] = banner.title
-        heroImages.value[item.mediaId] = banner.image
-        heroReady.value[item.mediaId] = true
-        if (
-          heroId.value === null &&
-          heroItems.value.some((candidate) => candidate.mediaId === item.mediaId)
-        )
-          heroId.value = item.mediaId
-      }
-      const cached = peekBanner(item.mediaId)
-      if (cached) apply(cached)
-      else
-        void warmBanner(item.mediaId)
-          .then(apply)
-          .catch(() => {
-            Logger('WARN', `Banner ${item.mediaId}: warm-up incomplete`)
-          })
-    }
-  },
-  { immediate: true },
-)
-
-// Каждый показанный слайд держится 15 секунд, затем переключаемся на готовый.
-watch([heroId, () => heroSlides.value.length], () => {
-  if (heroTimer !== null) clearTimeout(heroTimer)
-  heroTimer = null
-  if (heroId.value !== null && heroSlides.value.length > 1) {
-    heroTimer = setTimeout(() => changeHero(1), 15000)
-  }
-})
 
 let activeDefs: ShelfDef[] = []
 
@@ -343,6 +263,7 @@ let priming: Promise<void> = Promise.resolve()
 
 /** Стоит ли сейчас хоть одно условие отбора. */
 const picked = computed(() => pickIsSet(homePick.value))
+const { hero, heroSlides, changeHero } = useHomeHero(picked)
 
 /** Сколько условий в отборе: число на кнопке «Фильтры». */
 const pickCount = computed(
@@ -983,8 +904,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   lightTimers.forEach((timer) => clearTimeout(timer))
   lightTimers.length = 0
-  if (heroTimer !== null) clearTimeout(heroTimer)
-  heroTimer = null
   lookRun++
   titleRun++
   playRun++
@@ -1071,33 +990,27 @@ watch(
       </div>
     </div>
 
-    <section v-if="!picked" data-am-hero="true" class="am-home-hero">
+    <section
+      v-if="!picked && hero"
+      data-am-hero="true"
+      :style="{ '--hero-tint': hero.tint }"
+      class="am-home-hero"
+    >
       <button
         ref="heroElement"
         data-am-first
         class="am-home-hero__open"
         type="button"
-        :tabindex="heroCurrentReady ? 0 : -1"
-        :aria-disabled="!heroCurrentReady"
-        :aria-labelledby="heroCurrentReady ? 'am-home-hero-title' : undefined"
-        :aria-label="heroCurrentReady ? undefined : 'Баннер'"
-        @click="heroBrief && open(heroBrief.mediaId)"
+        aria-labelledby="am-home-hero-title"
+        @click="open(hero.mediaId)"
       />
-      <div
-        v-if="!heroCurrentReady"
-        class="am-home-hero__loading"
-        role="status"
-        aria-label="Загрузка баннера"
-      >
-        <span class="am-home-hero__spinner" />
-      </div>
-      <template v-if="heroBrief">
+      <template v-if="hero">
         <Transition name="am-home-hero-crossfade" mode="out-in" :duration="650">
           <div
-            v-if="heroBrief"
-            :key="heroBrief.mediaId"
+            v-if="hero"
+            :key="hero.mediaId"
             class="am-home-hero__art"
-            :style="{ backgroundImage: `url(${heroImages[heroBrief.mediaId] ?? ''})` }"
+            :style="{ backgroundImage: 'url(' + hero.image + ')', backgroundPosition: hero.focus }"
           />
         </Transition>
         <div class="am-home-hero__veil" />
@@ -1105,29 +1018,26 @@ watch(
           <h1
             id="am-home-hero-title"
             :class="{
-              'am-home-hero__title--long':
-                (heroTitle?.russian ?? heroBrief.romaji ?? '').length > 42,
-              'am-home-hero__title--xlong':
-                (heroTitle?.russian ?? heroBrief.romaji ?? '').length > 68,
+              'am-home-hero__title--long': hero.title.length > 42,
+              'am-home-hero__title--xlong': hero.title.length > 68,
             }"
           >
-            {{ heroTitle?.russian ?? peekRussianName(heroBrief.mediaId) ?? heroBrief.romaji }}
+            {{ hero.title }}
           </h1>
           <div class="am-home-hero__facts">
-            <b v-if="heroBrief.averageScore">★ {{ (heroBrief.averageScore / 10).toFixed(1) }}</b
-            ><span v-if="heroBrief.seasonYear">{{ heroBrief.seasonYear }}</span
-            ><span v-if="heroBrief.format">{{ formatWord(heroBrief.format) }}</span
-            ><span v-if="heroBrief.episodes">{{ heroBrief.episodes }} серий</span>
+            <b>★ {{ hero.score.toFixed(1) }}</b
+            ><span>{{ hero.year }}</span
+            ><span>{{ formatWord(hero.format) }}</span
+            ><span>{{ hero.length }}</span>
           </div>
-          <p v-if="heroCard?.genres.length" class="am-home-hero__genres">
-            {{ heroCard.genres.map((genre) => genreWord(genre) ?? genre).join(' · ') }}
+          <p class="am-home-hero__genres">
+            {{ hero.genres.join(' · ') }}
           </p>
           <p
-            v-if="heroDescription"
             class="am-home-hero__description"
-            :class="{ 'am-home-hero__description--long': heroDescription.length > 220 }"
+            :class="{ 'am-home-hero__description--long': hero.description.length > 220 }"
           >
-            {{ heroDescription }}
+            {{ hero.description }}
           </p>
         </div>
         <div
@@ -1149,7 +1059,7 @@ watch(
             <span
               v-for="item in heroSlides"
               :key="item.mediaId"
-              :class="{ 'am-home-hero__dot--on': item.mediaId === heroId }"
+              :class="{ 'am-home-hero__dot--on': item.mediaId === hero.mediaId }"
             />
           </div>
           <button
@@ -1249,7 +1159,7 @@ watch(
             'am-cal__day--past': day.past,
           }"
           type="button"
-          :data-am-first="!heroBrief && day.today ? '' : undefined"
+          :data-am-first="!hero && day.today ? '' : undefined"
           :aria-label="day.title"
           :aria-pressed="day.key === calendarDay?.key"
           @click="pickDay(day.key)"
@@ -1510,30 +1420,6 @@ watch(
 </template>
 
 <style scoped>
-.am-hero__loading,
-.am-home-hero__loading {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  background: var(--am-panel);
-}
-.am-hero__spinner,
-.am-home-hero__spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid rgb(var(--am-accent-rgb) / 0.22);
-  border-top-color: var(--am-accent);
-  border-radius: 50%;
-  animation: am-hero-spin 0.8s linear infinite;
-}
-@keyframes am-hero-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 /* ПЛАШКА ПРИВЕТСТВИЯ. Перенесена из ПК-версии вместе с россыпью сакур (screens/home-spray.ts).
    Отличия от оригинала ровно два, оба про телевизор: календаря активности нет (он в ПК занимал
    правую половину и здесь съел бы полосу целиком) и кнопок нет — «Моё» и «Поиск» уже стоят в
@@ -1588,12 +1474,15 @@ watch(
 }
 .am-home-hero__art {
   z-index: 0;
+  left: 26%;
+  mask-image: linear-gradient(90deg, transparent, black 24%);
   background: center / cover no-repeat;
   opacity: 0.82;
 }
 .am-home-hero__veil {
   z-index: 1;
   background:
+    linear-gradient(115deg, color-mix(in srgb, var(--hero-tint) 16%, transparent), transparent 70%),
     linear-gradient(
       90deg,
       var(--am-panel),

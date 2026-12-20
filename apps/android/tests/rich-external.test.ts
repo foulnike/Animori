@@ -41,7 +41,7 @@ it('открывает персонажа из спойлера и запраш�
   try {
     open.value = true
     await nextTick()
-    const dialog = document.querySelector<HTMLElement>('.am-modal')!
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Описание"]')!
     expect(dialog.querySelector('.am-rich a')).toBeNull()
     dialog.querySelector<HTMLButtonElement>('.am-rich__reveal')!.click()
     await nextTick()

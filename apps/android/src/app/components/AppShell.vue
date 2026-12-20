@@ -1,19 +1,12 @@
 <script setup lang="ts">
-// Рамка окна: шапка с кнопкой меню, шторка навигации, сменный экран внутри; имена и подписи экранов живут в routes.ts.
-// Рельса нет: на телефоне вкладки открываются шторкой слева, закрывается она тапом, «Назад» или выбором пункта.
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-
-import { pushBackStop, runBackStop } from '../back-stop'
-import { useScrollLock } from '../scroll-lock'
+import { runBackStop } from '../back-stop'
 import { buildHash, currentRoute, goBack, navigate, navDirection } from '../router'
 import { MENU, SCREEN_TITLES } from '../router/routes'
 import { updateOffer, updateOpen } from '../update'
 
-import AppMark from './AppMark.vue'
 import RailIcon from './RailIcon.vue'
-
-const version = __ANIMORI_VERSION__
 
 const active = computed(() => currentRoute.value.name)
 const title = computed(() => SCREEN_TITLES[active.value])
@@ -25,95 +18,10 @@ const BACK_SCREENS: ReadonlyArray<string> = ['media', 'studio', 'log']
 
 const canGoBack = computed(() => BACK_SCREENS.includes(active.value))
 
-const drawer = ref(false)
-const menuBtn = ref<HTMLButtonElement | null>(null)
-const panel = ref<HTMLElement | null>(null)
-
-// Шторка замирает фон, пока открыта.
-useScrollLock(() => drawer.value)
-
-let dropStop: (() => void) | null = null
-
-function openDrawer(): void {
-  drawer.value = true
-}
-
-/** Закрытие возвращает фокус на кнопку меню: без этого обход с клавиатуры начинался бы с середины страницы. */
-function closeDrawer(): void {
-  drawer.value = false
-  menuBtn.value?.focus()
-}
-
-// Свайпы: открытие — от левого края экрана, закрытие — влево по шторке. Кнопка в шапке остаётся
-// запасным путём: жест есть не на каждом устройстве и не для клавиатуры.
-const EDGE_PX = 28
-const SWIPE_PX = 56
-const SWIPE_SLANT = 48
-
-let edgeX = 0
-let edgeY = 0
-let edgeOn = false
-let swipeX = 0
-let swipeY = 0
-
-function onEdgeStart(event: TouchEvent): void {
-  if (drawer.value) return
-
-  const touch = event.changedTouches[0]
-  if (touch === undefined || touch.clientX > EDGE_PX) return
-
-  edgeOn = true
-  edgeX = touch.clientX
-  edgeY = touch.clientY
-}
-
-function onEdgeEnd(event: TouchEvent): void {
-  if (!edgeOn) return
-
-  edgeOn = false
-  const touch = event.changedTouches[0]
-  if (touch === undefined) return
-
-  const dx = touch.clientX - edgeX
-  if (dx > SWIPE_PX && Math.abs(touch.clientY - edgeY) < SWIPE_SLANT) openDrawer()
-}
-
-function onSwipeStart(event: TouchEvent): void {
-  const touch = event.changedTouches[0]
-  if (touch === undefined) return
-
-  swipeX = touch.clientX
-  swipeY = touch.clientY
-}
-
-function onSwipeEnd(event: TouchEvent): void {
-  const touch = event.changedTouches[0]
-  if (touch === undefined) return
-
-  const dx = touch.clientX - swipeX
-  if (dx < -SWIPE_PX && Math.abs(touch.clientY - swipeY) < SWIPE_SLANT) closeDrawer()
-}
-
-// Аппаратная «Назад» закрывает шторку, а не листает историю: запись, пока шторка открыта.
-// Фокус уходит на панель, чтобы Tab и скринридер начинали с содержимого шторки, а не с экрана под ней.
-watch(drawer, (on) => {
-  if (on) {
-    void nextTick(() => panel.value?.focus())
-    dropStop = pushBackStop(function () {
-      closeDrawer()
-      return true
-    })
-  } else {
-    dropStop?.()
-    dropStop = null
-  }
-})
-
 /** Выбор пункта меню. detail у клавиатуры равен нулю — там фокус остаётся на кнопке. */
 function onPick(name: MenuName, e: MouseEvent): void {
   if (e.detail > 0 && e.currentTarget instanceof HTMLElement) e.currentTarget.blur()
   navigate(name)
-  closeDrawer()
 }
 
 /** Шаг назад: сперва закрывается окно поверх экрана, потом — переход по истории. */
@@ -187,48 +95,25 @@ function onReload(): void {
   window.location.reload()
 }
 
-function onKey(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && drawer.value) closeDrawer()
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', onKey)
-  window.addEventListener('touchstart', onEdgeStart, { passive: true })
-  window.addEventListener('touchend', onEdgeEnd, { passive: true })
-})
-
 onBeforeUnmount(() => {
   scrollStop?.()
   if (browserScrollRestoration !== undefined)
     window.history.scrollRestoration = browserScrollRestoration
-  window.removeEventListener('keydown', onKey)
-  window.removeEventListener('touchstart', onEdgeStart)
-  window.removeEventListener('touchend', onEdgeEnd)
-  dropStop?.()
-  dropStop = null
 })
 </script>
 
 <template>
-  <div class="am-shell">
+  <slot v-if="active === 'player'" />
+  <div v-else class="am-shell">
     <div class="am-body">
       <header class="am-top">
         <button
-          ref="menuBtn"
-          class="am-top__menu"
+          v-if="canGoBack"
+          class="am-top__back"
           type="button"
-          aria-label="Меню"
-          :aria-expanded="drawer"
-          aria-controls="am-drawer"
-          @click="openDrawer"
+          aria-label="Назад"
+          @click="onBack"
         >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M3.4 6h13.2M3.4 10h13.2M3.4 14h13.2" />
-          </svg>
-        </button>
-
-        <!-- Стрелка нарисована, а не набрана знаком ←: текстовая стрелка в каждом шрифте своей толщины и длины. -->
-        <button v-if="canGoBack" class="am-top__back" type="button" @click="onBack">
           <span class="am-top__sign" aria-hidden="true">
             <svg class="am-top__arrow" viewBox="0 0 16 16">
               <path d="M9.9 3.3 5.2 8l4.7 4.7" />
@@ -241,6 +126,15 @@ onBeforeUnmount(() => {
 
         <span class="am-top__gap" />
 
+        <button
+          v-if="updateOffer"
+          type="button"
+          class="am-top__icon"
+          aria-label="Новая версия"
+          @click="updateOpen = true"
+        >
+          <RailIcon name="update" />
+        </button>
         <button aria-label="Обновить окно" class="am-top__icon" type="button" @click="onReload">
           <span aria-hidden="true">⟳</span>
         </button>
@@ -261,79 +155,32 @@ onBeforeUnmount(() => {
       </main>
     </div>
 
-    <Teleport to="body">
-      <Transition name="am-drawer">
-        <div
-          v-if="drawer"
-          id="am-drawer"
-          class="am-drawer"
-          @click="closeDrawer"
-          @touchstart="onSwipeStart"
-          @touchend="onSwipeEnd"
-        >
-          <!-- Панель — диалог: так обход и скринридер получают границу «окно поверх страницы».
-             tabindex="-1" — фокус на панель без видимой рамки. -->
-          <aside
-            ref="panel"
-            class="am-drawer__panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Меню"
-            tabindex="-1"
-            @click.stop
-          >
-            <div class="am-drawer__brand">
-              <AppMark class="am-drawer__logo" />
-              <span class="am-drawer__name">AniMori</span>
-            </div>
-
-            <nav class="am-drawer__menu">
-              <button
-                v-for="item in MENU"
-                :key="item.name"
-                class="am-drawer__item"
-                :class="{ 'am-drawer__item--on': item.name === active }"
-                type="button"
-                :aria-current="item.name === active ? 'page' : undefined"
-                @click="onPick(item.name, $event)"
-              >
-                <span class="am-drawer__icon"><RailIcon :name="item.icon" /></span>
-                <span class="am-drawer__text">{{ item.title }}</span>
-              </button>
-            </nav>
-
-            <div class="am-drawer__acts">
-              <!-- Пункт обновления появляется сам, когда проверка при старте нашла выпуск новее,
-         и последний: он не действие на каждый день, а редкий случай. -->
-              <button
-                v-if="updateOffer"
-                class="am-drawer__item am-drawer__item--new"
-                type="button"
-                @click="updateOpen = true"
-              >
-                <span class="am-drawer__icon am-drawer__icon--dot"><RailIcon name="update" /></span>
-                <span class="am-drawer__text">Новая версия</span>
-              </button>
-            </div>
-
-            <span class="am-drawer__foot">{{ version }}</span>
-          </aside>
-        </div>
-      </Transition>
-    </Teleport>
+    <nav class="am-dock" aria-label="Основная навигация">
+      <button
+        v-for="item in MENU"
+        :key="item.name"
+        type="button"
+        :aria-current="item.name === active ? 'page' : undefined"
+        @click="onPick(item.name, $event)"
+      >
+        <RailIcon :name="item.icon" />
+        <span>{{ item.title }}</span>
+      </button>
+    </nav>
   </div>
 </template>
 
 <style scoped>
-/* Место под рельс больше не нужно: шапка занимает весь верх, поля держит .am-view. */
 .am-shell {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .am-body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
   min-width: 0;
 }
 
@@ -344,10 +191,12 @@ onBeforeUnmount(() => {
   top: 0;
   z-index: 5;
   display: flex;
-  gap: 8px;
+  gap: 5px;
   align-items: center;
-  /* Поля берут максимум из env и моста: навбар в три кнопки в env() не приходит. */
-  padding: calc(max(env(safe-area-inset-top), var(--am-sys-top)) + 8px) clamp(12px, 4vw, 20px) 8px;
+  background: var(--am-bg);
+  padding: calc(max(env(safe-area-inset-top), var(--am-sys-top)) + 4px)
+    calc(clamp(12px, 4vw, 20px) + var(--am-safe-right)) 4px
+    calc(clamp(12px, 4vw, 20px) + var(--am-safe-left));
 }
 
 /* Граница шапки — перетекание вниз, а не линия: жёсткий край резал уезжающие плитки.
@@ -368,61 +217,23 @@ onBeforeUnmount(() => {
   z-index: 1;
 }
 
-/* Кнопка меню — в тач-цель целиком, знак внутри неё. Отрицательное поле подтягивает
-   её к кромке, не уменьшая площадь нажатия. */
-.am-top__menu {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  margin-left: -8px;
-  padding: 0;
-  font: inherit;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease);
-}
-
-.am-top__menu:active,
-.am-top__menu:focus-visible {
-  color: var(--am-text);
-  background: var(--am-fill-1);
-}
-
-.am-top__menu:focus-visible {
-  box-shadow: var(--am-sh-ring);
-}
-
-.am-top__menu > svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-}
-
-/* Отступ слева меньше правого: у кружка своя подложка, и равные отступы читались бы дырой перед ним. */
 .am-top__back {
   display: inline-flex;
-  gap: 8px;
+  gap: 4px;
+  flex: none;
   align-items: center;
+  justify-content: center;
+  min-width: var(--am-touch);
   min-height: var(--am-touch);
-  padding: 0 15px 0 5px;
+  padding: 0 8px;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   color: var(--am-dim);
   cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--am-r-s);
   transition:
     color var(--am-fast) var(--am-ease),
     background-color var(--am-fast) var(--am-ease),
@@ -438,16 +249,13 @@ onBeforeUnmount(() => {
   box-shadow: var(--am-sh-ring);
 }
 
-/* Кружок со стрелкой: акцентная подложка держит знак как отдельное действие, а не как букву перед словом. */
 .am-top__sign {
   display: grid;
   flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   color: var(--am-accent);
-  background: var(--am-accent-soft);
-  border-radius: var(--am-r-cap);
 }
 
 .am-top__arrow {
@@ -464,8 +272,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
   min-width: 0;
   margin: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: 18px;
+  font-weight: 700;
   letter-spacing: -0.012em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -497,183 +305,62 @@ onBeforeUnmount(() => {
   color: var(--am-text);
 }
 
-/* Заслонка и панель поверх всего, включая шапку. */
-.am-drawer {
+.am-dock {
   position: fixed;
-  inset: 0;
-  z-index: 30;
-  background: var(--am-veil);
-  animation: am-veil var(--am-fast) var(--am-ease) both;
-}
-
-.am-drawer__panel {
-  display: flex;
-  flex-direction: column;
-  width: min(300px, 82vw);
-  height: 100%;
-  padding: calc(max(env(safe-area-inset-top), var(--am-sys-top)) + 14px) 12px
-    calc(max(env(safe-area-inset-bottom), var(--am-sys-bottom)) + 12px)
-    max(env(safe-area-inset-left), 12px);
-  overflow-y: auto;
-  background: var(--am-panel);
-  box-shadow:
-    var(--am-sh-2),
-    inset 0 1px 0 var(--am-edge);
-  outline: none;
-  animation: am-drawer-in var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-veil {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes am-drawer-in {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: none;
-  }
-}
-
-.am-drawer-leave-active {
-  pointer-events: none;
-  animation: am-veil-out var(--am-mid) var(--am-ease) both;
-}
-
-.am-drawer-leave-active .am-drawer__panel {
-  animation: am-drawer-out var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-veil-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes am-drawer-out {
-  from {
-    transform: none;
-  }
-  to {
-    transform: translateX(-100%);
-  }
-}
-
-.am-drawer__brand {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  padding: 2px 6px 14px;
-}
-
-.am-drawer__logo {
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 13px;
-  /* Ареол ровно по знаку: со смещением вниз он читался не подсветкой эмблемы, а пятном под ней. */
-  box-shadow: 0 0 22px rgb(var(--am-accent-rgb) / 0.35);
-}
-
-/* На AMOLED ореол убирается: свечение вокруг тёмного знака на чистом чёрном читается грязным пятном. */
-:global([data-am-skin='amoled']) .am-drawer__logo {
-  box-shadow: none;
-}
-
-.am-drawer__name {
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-}
-
-.am-drawer__menu {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* Служебные действия отделены от вкладок промежутком, а не линией: проще и того же стекла. */
-.am-drawer__acts {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 18px;
-}
-
-.am-drawer__item {
-  position: relative;
-  display: flex;
-  gap: 13px;
-  align-items: center;
-  min-height: 52px;
-  padding: 0 14px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 550;
-  color: var(--am-dim);
-  text-align: left;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--am-r-m);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease);
-}
-
-.am-drawer__item:active {
-  color: var(--am-text);
-  background: var(--am-fill-1);
-}
-
-.am-drawer__item--on {
-  color: var(--am-text);
-  background: linear-gradient(
-    100deg,
-    rgb(var(--am-accent-rgb) / 0.22),
-    rgb(var(--am-accent-2-rgb) / 0.1)
-  );
-}
-
-.am-drawer__icon {
-  position: relative;
+  z-index: 20;
+  bottom: var(--am-modal-bottom);
+  left: calc(8px + var(--am-safe-left));
+  right: calc(8px + var(--am-safe-right));
+  max-width: 480px;
+  margin: auto;
   display: grid;
-  flex: none;
-  place-items: center;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 4px;
+  border: 1px solid var(--am-line);
+  border-radius: 20px;
+  background: var(--am-panel);
+  background: color-mix(in srgb, var(--am-panel) 92%, transparent);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 22%);
+}
+
+.am-dock button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--am-dim);
+  font-family: inherit;
+  font-size: clamp(10px, 2.8vw, 12px);
+  line-height: 1.2;
+  font-weight: 600;
+  transition:
+    background var(--am-fast),
+    color var(--am-fast);
+}
+
+.am-dock button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.am-dock button[aria-current],
+.am-dock button:active {
+  background: rgb(var(--am-accent-rgb) / 14%);
+  color: var(--am-accent);
+}
+
+.am-dock :deep(.am-railicon) {
   width: 22px;
   height: 22px;
-}
-
-/* Точка у значка: в шторке пункты подписаны, но «есть обновление» всё равно должно бросаться в глаза. */
-.am-drawer__icon--dot::after {
-  position: absolute;
-  top: -2px;
-  right: -3px;
-  width: 7px;
-  height: 7px;
-  content: '';
-  background: var(--am-accent);
-  border: 1px solid var(--am-panel);
-  border-radius: 50%;
-}
-
-/* Сам пункт — акцентом: это не служебное действие, а предложение. */
-.am-drawer__item--new {
-  color: var(--am-text);
-}
-
-.am-drawer__foot {
-  margin-top: auto;
-  padding: 14px 10px 0;
-  font-size: 12px;
-  color: var(--am-faint);
-  font-variant-numeric: tabular-nums;
 }
 
 .am-view {
@@ -681,13 +368,14 @@ onBeforeUnmount(() => {
   flex-direction: column;
   flex: 1;
   width: 100%;
-  /* Низ дополнен системным полем: жестовая полоса накрывает содержимое. */
-  padding: clamp(14px, 1.6vw, 30px) clamp(14px, 4vw, 20px)
-    calc(clamp(16px, 1.6vw, 30px) + max(env(safe-area-inset-bottom), var(--am-sys-bottom)));
+  min-width: 0;
+  padding: 12px calc(clamp(12px, 4vw, 20px) + var(--am-safe-right))
+    calc(76px + var(--am-modal-bottom)) calc(clamp(12px, 4vw, 20px) + var(--am-safe-left));
 }
 
 /* Потолок ширины с центровкой: без него на широком окне строка текста тянулась бы метрами. */
 .am-view__hold {
+  min-width: 0;
   width: 100%;
   max-width: var(--am-page-max);
   margin: 0 auto;
@@ -709,6 +397,8 @@ onBeforeUnmount(() => {
 
 /* Экран-кадр: держит высоту вида, а не растёт по содержимому — им пользуются настройки. */
 .am-view__hold--fill {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -745,24 +435,15 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Узкое окно: остаётся убрать слово у «Назад» — капсула становится ровным кружком. */
 @media (max-width: 480px) {
   .am-top__word {
     display: none;
-  }
-
-  .am-top__back {
-    padding: 0 5px;
   }
 }
 
 /* Спокойное движение: системная просьба сильнее наших красот. */
 @media (prefers-reduced-motion: reduce) {
-  .am-view__hold,
-  .am-drawer,
-  .am-drawer__panel,
-  .am-drawer-leave-active,
-  .am-drawer-leave-active .am-drawer__panel {
+  .am-view__hold {
     animation: none;
   }
 }

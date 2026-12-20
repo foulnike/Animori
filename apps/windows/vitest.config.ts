@@ -40,6 +40,8 @@ export default defineConfig({
     }),
   },
   test: {
+    // При чтении HomeScreen из кэша Vue теряет связь со вторым scoped-стилем из файла.
+    experimental: { fsModuleCache: false },
     environment: 'happy-dom',
     include: ['tests/**/*.test.ts'],
   },

@@ -3,6 +3,8 @@
 
 import { Logger } from '../utils/logger'
 import { LIFE_PLAY_NO_AIRING, LIFE_PLAY_NO_FINISHED, LIFE_PLAY_YES, isFresh } from './cache-life'
+import { indexedKodik, onKodikIndexChanged } from './kodik-index'
+import { datasetMalId } from './dataset-names'
 import { dbGet, dbSet } from './db'
 import type { MediaCacheRecord } from './types'
 import { listVideoSources } from './video'
@@ -103,6 +105,19 @@ interface Health {
 }
 
 const memory = new Map<number, Held>()
+// Храним только соответствие номеров. Снимок нельзя превращать в семидневный ответ сети.
+const shikiIds = new Map<number, number>()
+
+onKodikIndexChanged(() => {
+  for (const [id, ask] of queue) {
+    if (!indexedKodik(ask.malId)) continue
+    queue.delete(id)
+    heard.delete(id)
+    tried.delete(id)
+    missed.delete(id)
+  }
+  notify()
+})
 
 /** Тайтлы, уже поднятые со склада: пустой склад — тоже ответ, и второй раз он не читается. */
 const looked = new Set<number>()
@@ -193,6 +208,7 @@ export function markFirstPaint(): void {
 
 /** Ответ из памяти запуска. Протухший забывается на месте. */
 function known(mediaId: number): PlayState | null {
+  if (indexedKodik(shikiIds.get(mediaId) ?? datasetMalId(mediaId))) return 'yes'
   const held = memory.get(mediaId)
   if (held === undefined) return null
 
@@ -484,6 +500,7 @@ async function runTurn(
     fell(source)
 
     for (const ask of asks) {
+      if (!queue.has(ask.mediaId)) continue
       // Терпение не бесконечно: иначе дорожка топталась бы на первых тайтлах
       // очереди всё время, пока служба лежит.
       if (markFail(ask.mediaId, source.id) < FAIL_LIMIT) continue
@@ -498,6 +515,7 @@ async function runTurn(
   stood(source)
 
   for (const ask of asks) {
+    if (!queue.has(ask.mediaId)) continue
     markTried(ask.mediaId, source.id)
 
     const state = answer.get(ask.mediaId)
@@ -639,9 +657,15 @@ function enqueue(asks: readonly PlayAsk[]): number {
   const fresh: PlayAsk[] = []
   const now = Date.now()
 
-  for (const ask of asks) {
-    const id = ask.mediaId
+  let indexed = false
+  for (const input of asks) {
+    const id = input.mediaId
     if (!Number.isFinite(id) || id <= 0) continue
+    const ask = input.malId ? input : { ...input, malId: datasetMalId(id) }
+    if (ask.malId && shikiIds.get(id) !== ask.malId) {
+      shikiIds.set(id, ask.malId)
+      if (indexedKodik(ask.malId)) indexed = true
+    }
     if (known(id) !== null || queue.has(id)) continue
 
     // Ни имени, ни номера: спрашивать нечем, и это не повод занимать очередь.
@@ -653,6 +677,7 @@ function enqueue(asks: readonly PlayAsk[]): number {
     fresh.push(ask)
   }
 
+  if (indexed) notify()
   if (fresh.length === 0) return 0
 
   // Свежая просьба встаёт впереди прежней очереди: она про то, что человек видит сейчас.
@@ -765,6 +790,7 @@ export function onPlayableChange(watcher: () => void): () => void {
 /** Только для проверок и кнопки очистки кэша: память сама себя не чистит. */
 export function forgetPlayable(): void {
   memory.clear()
+  shikiIds.clear()
   looked.clear()
   queue.clear()
   heard.clear()

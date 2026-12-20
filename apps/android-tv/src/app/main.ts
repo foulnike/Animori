@@ -11,6 +11,7 @@ import { isWeakPlatform, markPlatform } from './platform'
 import { startUpdateCheck } from './update'
 import { eachEntry, initCollection } from '@/core/collection'
 import { warmLooks } from '@/core/media-looks'
+import { startKodikIndex } from '@/core/kodik-index'
 import { initDatasetNames, updateDatasetNamesInBackground } from '@/core/dataset-names'
 import { loadSettings } from '@/core/settings'
 import { installGlobalErrorHandlers } from '@/utils/logger'
@@ -68,6 +69,7 @@ async function start(): Promise<void> {
   }
 
   void initDatasetNames()
+  startKodikIndex()
   updateDatasetNamesInBackground()
 
   // Сверка версии — только на приставке: установку оттуда отдаёт системе оболочка,

@@ -1,0 +1,21 @@
+# Иллюстрации главного экрана
+
+Панорамы и постеры из каталога AniList, локальные копии в WebP. Права на изображения принадлежат их правообладателям.
+
+- [Cowboy Bebop](https://anilist.co/anime/1/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/1-OquNCNB6srGe.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-GCsPm7waJ4kS.png)
+- [Shin Seiki Evangelion](https://anilist.co/anime/30/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/30-gEMoHHIqxDgN.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx30-AI1zr74Dh4ye.jpg)
+- [Sen to Chihiro no Kamikakushi](https://anilist.co/anime/199/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/199-Sm2RU5PSqw7T.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx199-sWefXJvXkDOb.jpg)
+- [DEATH NOTE](https://anilist.co/anime/1535/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/1535.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1535-kUgkcrfOrkUM.jpg)
+- [Steins;Gate](https://anilist.co/anime/9253/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/n9253-JIhmKgBKsWUN.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx9253-tIUXF2gfU8Sg.jpg)
+- [Haikyuu!!](https://anilist.co/anime/20464/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/20464-PpYjO9cPN1gs.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20464-ooZUyBe4ptp9.png)
+- [Kono Subarashii Sekai ni Shukufuku wo!](https://anilist.co/anime/21202/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/21202-UWijdV7RMnXo.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21202-mPOr80AEjUcZ.png)
+- [Kimi no Na wa.](https://anilist.co/anime/21519/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/21519-1ayMXgNlmByb.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21519-SUo3ZQuCbYhJ.png)
+- [Cyberpunk: Edgerunners](https://anilist.co/anime/120377/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/120377-c15oLS8CA31s.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx120377-ayZPoxiWt4Li.jpg)
+- [Sousou no Frieren](https://anilist.co/anime/154587/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/154587-ivXNJ23SM1xB.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587-qQTzQnEJJ3oB.jpg)
+- [Mob Psycho 100](https://anilist.co/anime/21507/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/21507-Qx8bGsLXUgLo.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21507-6YUSbh2m0N1p.jpg)
+- [Mushishi](https://anilist.co/anime/457/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/n457-sWOJfqYC7s2I.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx457-l6cTtNgI9Bi6.png)
+- [Barakamon](https://anilist.co/anime/20722/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/20722-vjD7BMct1l1n.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20722-2KAeq72E95dr.png)
+- [Sora yori mo Tooi Basho](https://anilist.co/anime/99426/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/99426-KsFVCSwVC3x3.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx99426-ti5BL69Ip3kZ.png)
+- [Nichijou](https://anilist.co/anime/10165/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/10165-1O0xQsic1qpB.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx10165-tw8Cz7K9tfVJ.png)
+- [One Punch Man](https://anilist.co/anime/21087/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/21087-sHb9zUZFsHe1.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21087-B5DHjqZ3kW4b.jpg)
+- [Fate/Zero](https://anilist.co/anime/10087/) · [панорама](https://s4.anilist.co/file/anilistcdn/media/anime/banner/10087-32MFY9VnJQ7I.jpg) · [постер](https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx10087-M4Hd9qrHGrXk.png)

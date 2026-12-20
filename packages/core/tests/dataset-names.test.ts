@@ -117,6 +117,8 @@ describe('dataset-names', () => {
     expect(await initDatasetNames()).toBe(true)
     expect(datasetStatus().loaded).toBe(true)
     expect(mock.calls.httpBytes).toHaveLength(0)
+    const { peekRussianName } = await import('@/core/media-title')
+    expect(peekRussianName(16498)).toBe('Стальной алхимик: Братство')
     await expect(lookupDatasetName(16498)).resolves.toEqual({
       kind: 'name',
       name: 'Стальной алхимик: Братство',
@@ -224,7 +226,7 @@ describe('dataset-names', () => {
     mock.setHttpBytes(MAP_URL, release.mapBytes)
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    await updateDatasetNamesInBackground(true)
+    expect(await updateDatasetNamesInBackground(true)).toBe('updated')
 
     expect(mock.getFile(FILE_NAME)).not.toBe(oldText)
     expect(mock.calls.storageSet).toContainEqual({ key: 'am_dataset_etag', value: 'W/"release-1"' })
@@ -260,7 +262,7 @@ describe('dataset-names', () => {
 
     // Ручная идёт без отпечатка: иначе кнопка не помогла бы там, где он разошёлся
     // с диском, — а это ровно случай после сбоя записи.
-    await updateDatasetNamesInBackground(true)
+    expect(await updateDatasetNamesInBackground(true)).toBe('current')
     expect(mock.calls.http).toHaveLength(2)
     expect(mock.calls.httpHeaders[1]).toBeUndefined()
   })

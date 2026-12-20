@@ -131,6 +131,8 @@ cd apps/android   && npm run tauri -- android dev   # туннель adb: см. 
 
 ## Устройство репозитория
 
+[Индекс доступности Kodik](docs/KODIK.md) общий для Windows, Android и Android TV. Обновляется из [animori-data](https://github.com/foulnike/animori-data).
+
 | Каталог | Что в нём |
 | :--- | :--- |
 | `packages/core` | Общее ядро: данные, снимок, облачная копия, видео |

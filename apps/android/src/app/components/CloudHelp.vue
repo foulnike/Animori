@@ -1,14 +1,8 @@
 <script setup lang="ts">
-// Инструкция к облачной копии: отдельной модалкой, а не абзацами в панели — её читают один раз.
-// Уводится в body: fixed внутри предка с transform считался бы от предка.
-import { onBeforeUnmount, watch } from 'vue'
-
 import { Bridge } from '@/bridge'
+import SettingsSheet from './SettingsSheet.vue'
 
-import { pushBackStop } from '../back-stop'
-import { useScrollLock } from '../scroll-lock'
-
-const props = defineProps<{
+defineProps<{
   /** Открыта ли модалка. */
   open: boolean
   /** Путь к файлу копии: спрашивается у ядра, а не переписывается здесь. */
@@ -17,271 +11,66 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: [] }>()
 
-// Открытая справка замораживает фон под собой.
-useScrollLock(() => props.open)
-
 /** Где человек заводит своё приложение Яндекса и берёт пропуск. */
 const YANDEX_OAUTH_URL = 'https://oauth.yandex.com/client/new/'
 
 function onOauth(): void {
   void Bridge.shell.openExternal(YANDEX_OAUTH_URL)
 }
-
-function onClose(): void {
-  emit('close')
-}
-
-/// Esc закрывает: справка перекрывает экран целиком.
-function onKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape') onClose()
-}
-
-// Шаг «Назад» ставится только на время модалки: справка открывается поверх настроек.
-let stopBack: (() => void) | null = null
-
-// Слушатель только пока модалка открыта: висящий на document
-// обработчик закрытого окна перехватывал бы Esc у экранов под ним.
-watch(
-  () => props.open,
-  (open) => {
-    if (open) {
-      document.addEventListener('keydown', onKey)
-      if (stopBack === null) {
-        stopBack = pushBackStop(function () {
-          onClose()
-          return true
-        })
-      }
-      return
-    }
-    document.removeEventListener('keydown', onKey)
-    stopBack?.()
-    stopBack = null
-  },
-)
-
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKey)
-  stopBack?.()
-  stopBack = null
-})
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition name="am-modal">
-      <div
-        v-if="open"
-        class="am-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Облачная копия: порядок действий"
-      >
-        <!-- Клик мимо закрывает: это справка, и держать её силой незачем. -->
-        <div class="am-modal__veil" @click="onClose" />
+  <SettingsSheet :open="open" title="Облачная копия" hide-footer @close="emit('close')">
+    <div class="am-reference">
+      <h4 class="am-modal__h">Где взять токен Яндекс Диска?</h4>
+      <ol>
+        <li>
+          Открыть
+          <button class="am-modal__link" type="button" @click="onOauth">oauth.yandex.com</button>
+          и выбрать «Создать приложение».
+        </li>
+        <li>Название — любое.</li>
+        <li>Платформы → «Веб-сервисы» → кнопка «Подставить URL для отладки».</li>
+        <li>Доступ к данным → «Приложения на Диске» (<code>cloud_api:disk.app_folder</code>).</li>
+        <li>Создать приложение и скопировать <b>ClientID</b> с его страницы.</li>
+        <li>
+          Открыть в браузере
+          <code>https://oauth.yandex.ru/authorize?response_type=token&amp;client_id=CLIENT_ID</code>
+          и разрешить доступ.
+        </li>
+        <li>
+          Скопировать токен из адресной строки. Он находится между
+          <code>access_token=</code> и первым <code>&amp;</code>.
+        </li>
+        <li>«Подключить» → поле «Токен Яндекс Диска» → «Проверить и сохранить».</li>
+      </ol>
 
-        <div class="am-modal__box">
-          <div class="am-modal__head">
-            <h3 class="am-modal__title">Облачная копия: порядок действий</h3>
-            <button class="am-modal__x" type="button" aria-label="Закрыть" @click="onClose">
-              ✕
-            </button>
-          </div>
+      <h4 class="am-modal__h">Копия списка</h4>
+      <p>
+        Для работы с файлом на Яндекс Диске есть кнопки «Сохранить копию» и «Восстановить копию».
+        Путь к файлу
+        <code>{{ path }}</code>.
+      </p>
 
-          <div class="am-modal__body">
-            <h4 class="am-modal__h">Где взять токен Яндекс Диска?</h4>
-            <ol>
-              <li>
-                Открыть
-                <button class="am-modal__link" type="button" @click="onOauth">
-                  oauth.yandex.com
-                </button>
-                и выбрать «Создать приложение».
-              </li>
-              <li>Название — любое.</li>
-              <li>Платформы → «Веб-сервисы» → кнопка «Подставить URL для отладки».</li>
-              <li>
-                Доступ к данным → «Приложения на Диске» (<code>cloud_api:disk.app_folder</code>).
-              </li>
-              <li>Создать приложение и скопировать <b>ClientID</b> с его страницы.</li>
-              <li>
-                Открыть в браузере
-                <code
-                  >https://oauth.yandex.ru/authorize?response_type=token&amp;client_id=CLIENT_ID</code
-                >
-                и разрешить доступ.
-              </li>
-              <li>
-                Скопировать токен из адресной строки. Он находится между
-                <code>access_token=</code> и первым <code>&amp;</code>.
-              </li>
-              <li>«Подключить» → поле «Токен Яндекс Диска» → «Проверить и сохранить».</li>
-            </ol>
+      <h4 class="am-modal__h">Перенос на другое устройство</h4>
+      <ol>
+        <li>Нажать «Создать ссылку», затем скопировать ссылку или записать код.</li>
+        <li>На другом устройстве ввести ссылку или код и нажать «Найти копию».</li>
+        <li>Выбрать «Добавить недостающие записи» или «Заменить текущий список».</li>
+      </ol>
 
-            <h4 class="am-modal__h">Копия списка</h4>
-            <p>
-              Для работы с файлом на Яндекс Диске есть кнопки «Сохранить копию» и «Восстановить
-              копию». Путь к файлу
-              <code>{{ path }}</code>.
-            </p>
-
-            <h4 class="am-modal__h">Перенос на другое устройство</h4>
-            <ol>
-              <li>Нажать «Создать ссылку», затем скопировать ссылку или записать код.</li>
-              <li>На другом устройстве ввести ссылку или код и нажать «Найти копию».</li>
-              <li>Выбрать «Добавить недостающие записи» или «Заменить текущий список».</li>
-            </ol>
-
-            <div class="am-modal__warn">
-              Копия доступна всем, у кого есть ссылка. После переноса доступ можно закрыть кнопкой
-              «Закрыть доступ».
-            </div>
-          </div>
-        </div>
+      <div class="am-modal__warn">
+        Копия доступна всем, у кого есть ссылка. После переноса доступ можно закрыть кнопкой
+        «Закрыть доступ».
       </div>
-    </Transition>
-  </Teleport>
+    </div>
+  </SettingsSheet>
 </template>
 
 <style scoped>
-/* Модалка на весь экран: сама справка узкая, но подложка обязана перекрыть
-   всё, иначе клик мимо уходит в панель под ней. */
-.am-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-}
-
-/* Подложка красится темой, а не чᄅрным литералом: на светлой теме чёрная
-   вуаль читалась провалом в экране. */
-.am-modal__veil {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--am-bg) 76%, transparent);
-  backdrop-filter: blur(var(--am-blur-strong));
-}
-
-.am-modal__box {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(640px, 100%);
-  max-height: min(760px, 88vh);
-  background: var(--am-panel-2);
-  border: 1px solid var(--am-line);
-  border-radius: var(--am-r-m);
-  box-shadow: var(--am-sh-2);
-  animation: am-modal-in var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.am-modal__head {
-  display: flex;
-  flex: none;
-  gap: 12px;
-  align-items: center;
-  padding: 15px 15px 13px 18px;
-  border-bottom: 1px solid var(--am-line-soft);
-}
-
-.am-modal__title {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--am-text);
-}
-
-.am-modal__x {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
-}
-
-.am-modal__x:hover:where(:not(.am-lite *)) {
-  color: var(--am-text);
-  background: var(--am-hover);
-  border-color: rgb(var(--am-accent-rgb) / 0.45);
-}
-
-/* Текст справки прокручивается внутри рамки: шаги все нужны, и резать
-   их на страницы незачем. */
-.am-modal__body {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  padding: 16px 18px 20px;
-  overflow-y: auto;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--am-dim);
-}
-
-.am-modal__body p {
-  margin: 0;
-}
-
-.am-modal__body b {
-  color: var(--am-text);
-}
-
-.am-modal__h {
-  margin: 7px 0 0;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--am-text);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.am-modal__body ol,
-.am-modal__body ul {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding-left: 20px;
-}
-
-/* Вложенный список — варианты внутри шага, а не новый шаг: отступ поменьше
-   и своё поле сверху, иначе он сливается со строкой шага. */
-.am-modal__body li > ul {
-  gap: 4px;
-  margin-top: 5px;
-  padding-left: 16px;
-}
-
 /* Адреса и права в тексте — набранные, а не пересказанные: их копируют как есть.
    Перенос по любому месту обязателен: ссылка с ClientID в одну строку панели не встаёт. */
-.am-modal__body code {
+.am-reference code {
   padding: 1px 6px;
   font-size: 12px;
   background: var(--am-fill-2);
@@ -301,45 +90,11 @@ onBeforeUnmount(() => {
 .am-modal__link {
   padding: 0;
   font: inherit;
-  color: var(--am-accent);
+  color: var(--am-link-text);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
   background: none;
   border: 0;
-}
-
-/* Телефон: центр экрана и границы как у прочих оверлеев — токены держат системные
-   полосы; флекс вместо сетки: авто-трек grid рос по содержимому и уводил коробку. */
-@media (max-width: 640px) {
-  .am-modal {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding-block: var(--am-modal-top) var(--am-modal-bottom);
-    padding-inline: 12px;
-  }
-
-  .am-modal__box {
-    width: 100%;
-    max-height: 100%;
-    overflow: hidden;
-  }
-
-  .am-modal__title {
-    font-size: 17px;
-  }
-
-  .am-modal__x {
-    width: 44px;
-    height: 44px;
-    font-size: 16px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .am-modal__box {
-    animation: none;
-  }
 }
 </style>
