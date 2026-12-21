@@ -87,15 +87,19 @@ it('позволяет скрыть несколько закладок, сня�
   await vi.waitFor(() => expect(document.querySelector('.am-sift__open')).not.toBeNull())
   button('.am-sift__open').click()
   await nextTick()
-  const options = Array.from(document.querySelectorAll<HTMLButtonElement>('.am-sheet .am-chip[aria-pressed]'))
+  const options = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('.am-sheet .am-chip[aria-pressed]'),
+  )
   const statuses = options.filter((item) =>
-    ['Просмотренное', 'Запланированное', 'Брошенное', 'Отложенное'].includes(item.textContent!.trim()),
+    ['Просмотренное', 'Запланированное', 'Брошенное', 'Отложенное'].includes(
+      item.textContent!.trim(),
+    ),
   )
   expect(statuses).toHaveLength(4)
-  statuses[0].click()
-  statuses[2].click()
+  statuses[0]!.click()
+  statuses[2]!.click()
   await nextTick()
-  expect(statuses[0].getAttribute('aria-pressed')).toBe('true')
+  expect(statuses[0]!.getAttribute('aria-pressed')).toBe('true')
   button('.am-sheet__foot .am-btn--soft').click()
   await nextTick()
   expect(document.querySelector('.am-sift__num')?.textContent).toBe('2')

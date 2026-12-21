@@ -55,7 +55,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           # Node 24 — та же версия, что в ci.yml и release.yml: lock генерирует
           # npm 11, а npm 10 из node 22 отвергает его на npm ci.
@@ -97,7 +97,7 @@ jobs:
       # Java 17: его требует Android Gradle Plugin 8.x. Более новый не нужен,
       # а более старый Gradle 8.14 не примет вовсе.
       - name: Java
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           java-version: 17
           distribution: temurin
@@ -229,7 +229,7 @@ jobs:
           ls -l "out/AniMori_${version}_${abi}.apk"
 
       - name: Артефакт прогона
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk-${{ matrix.abi }}
           # Путь от корня репозитория, а не от каталога приложения: у
