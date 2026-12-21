@@ -13,9 +13,9 @@
 
 | Продукт | Файлы выпуска | Интерфейс (npm) | Нативная часть (Rust) | Полные тексты лицензий |
 | --- | --- | --- | --- | --- |
-| Windows | MSI, NSIS, портабл | 26 | 317 | в каталоге установки и в портабл-архиве |
-| Телефон | APK arm64, APK armv7 | 26 | 307 | внутри APK (assets) и на странице выпуска |
-| Android TV | APK arm64, APK armv7 | 26 | 307 | внутри APK (assets) и на странице выпуска |
+| Windows | MSI, NSIS, портабл | 26 | 305 | в каталоге установки и в портабл-архиве |
+| Телефон | APK arm64, APK armv7 | 26 | 275 | внутри APK (assets) и на странице выпуска |
+| Android TV | APK arm64, APK armv7 | 26 | 275 | внутри APK (assets) и на странице выпуска |
 
 MSI, NSIS и портабл содержат один и тот же `AniMori.exe`, поэтому набор у них один. APK arm64 и
 armv7 собираются из одного дерева; пакеты, которые входят лишь в одну разрядность, помечены.
@@ -23,7 +23,7 @@ armv7 собираются из одного дерева; пакеты, кот�
 
 Интерфейсный набор — верхняя граница: в него входят все рантайм-зависимости пакетов, а часть
 из них (компилятор шаблонов Vue) бандлер в сборку не берёт. Инструменты разработки — сборщик,
-тесты, линтер, 210 пакетов npm — в выпуски не входят и здесь не перечислены.
+тесты, линтер, 212 пакетов npm — в выпуски не входят и здесь не перечислены.
 
 ## Политика лицензий
 
@@ -40,13 +40,11 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 
 | Пакет | Версия | Лицензия | Продукты | Исходники |
 | --- | --- | --- | --- | --- |
-| cssparser | 0.37.0 | MPL-2.0 | Windows, Телефон, Android TV | https://crates.io/crates/cssparser/0.37.0 |
-| cssparser | 0.38.0 | MPL-2.0 | Телефон, Android TV | https://crates.io/crates/cssparser/0.38.0 |
+| cssparser | 0.38.0 | MPL-2.0 | Windows, Телефон, Android TV | https://crates.io/crates/cssparser/0.38.0 |
 | cssparser-macros | 0.7.1 | MPL-2.0 | Windows, Телефон, Android TV | https://crates.io/crates/cssparser-macros/0.7.1 |
 | dtoa-short | 0.3.5 | MPL-2.0 | Windows, Телефон, Android TV | https://crates.io/crates/dtoa-short/0.3.5 |
 | option-ext | 0.2.0 | MPL-2.0 | Windows, Телефон, Android TV | https://crates.io/crates/option-ext/0.2.0 |
-| selectors | 0.38.0 | MPL-2.0 | Windows, Телефон, Android TV | https://crates.io/crates/selectors/0.38.0 |
-| selectors | 0.41.0 | MPL-2.0 | Телефон, Android TV | https://crates.io/crates/selectors/0.41.0 |
+| selectors | 0.41.0 | MPL-2.0 | Windows, Телефон, Android TV | https://crates.io/crates/selectors/0.41.0 |
 
 ## Состав
 
@@ -56,13 +54,13 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| hls.js | 1.7.4 |
+| hls.js | 1.7.5 |
 
 #### Apache-2.0 OR MIT (1)
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| @tauri-apps/api | 2.12.5 |
+| @tauri-apps/api | 2.13.0 |
 
 #### BSD-2-Clause (1)
 
@@ -74,7 +72,7 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| source-map-js | 1.2.4 |
+| source-map-js | 1.3.0 |
 
 #### ISC (1)
 
@@ -86,26 +84,26 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| @babel/helper-string-parser | 7.29.14 |
-| @babel/helper-validator-identifier | 7.29.7 |
-| @babel/parser | 7.29.14 |
-| @babel/types | 7.29.14 |
+| @babel/helper-string-parser | 7.29.17 |
+| @babel/helper-validator-identifier | 7.29.17 |
+| @babel/parser | 7.29.18 |
+| @babel/types | 7.29.18 |
 | @jridgewell/sourcemap-codec | 1.6.0 |
-| @vue/compiler-core | 3.5.46 |
-| @vue/compiler-dom | 3.5.46 |
-| @vue/compiler-sfc | 3.5.46 |
-| @vue/compiler-ssr | 3.5.46 |
-| @vue/reactivity | 3.5.46 |
-| @vue/runtime-core | 3.5.46 |
-| @vue/runtime-dom | 3.5.46 |
-| @vue/server-renderer | 3.5.46 |
-| @vue/shared | 3.5.46 |
+| @vue/compiler-core | 3.5.47 |
+| @vue/compiler-dom | 3.5.47 |
+| @vue/compiler-sfc | 3.5.47 |
+| @vue/compiler-ssr | 3.5.47 |
+| @vue/reactivity | 3.5.47 |
+| @vue/runtime-core | 3.5.47 |
+| @vue/runtime-dom | 3.5.47 |
+| @vue/server-renderer | 3.5.47 |
+| @vue/shared | 3.5.47 |
 | csstype | 3.2.4 |
 | estree-walker | 2.0.2 |
 | magic-string | 0.30.21 |
 | nanoid | 3.3.20 |
-| postcss | 8.5.32 |
-| vue | 3.5.46 |
+| postcss | 8.5.34 |
+| vue | 3.5.47 |
 
 #### MIT OR Apache-2.0 (1)
 
@@ -113,7 +111,7 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | --- | --- | --- |
 | @tauri-apps/plugin-clipboard-manager | 2.5.0 |
 
-### Нативная часть: Windows — 317
+### Нативная часть: Windows — 305
 
 #### (Apache-2.0 OR MIT) AND BSD-3-Clause (1)
 
@@ -138,7 +136,7 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | Пакет | Версия | |
 | --- | --- | --- |
 | sync_wrapper | 1.0.2 |
-| tao | 0.37.2 |
+| tao | 0.38.0 |
 
 #### Apache-2.0 / MIT (1)
 
@@ -177,8 +175,8 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | Пакет | Версия | |
 | --- | --- | --- |
 | atomic-waker | 1.1.2 |
-| bit-set | 0.8.0 |
-| bit-vec | 0.8.0 |
+| bit-set | 0.11.1 |
+| bit-vec | 0.10.2 |
 | const-oid | 0.10.3 |
 | ctor | 1.0.13 |
 | equivalent | 1.0.3 |
@@ -186,30 +184,30 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | idna_adapter | 1.2.2 |
 | indexmap | 1.9.3 |
 | indexmap | 2.14.2 |
-| muda | 0.20.0 |
+| muda | 0.22.2 |
 | multiversion_no_op | 1.0.0 |
 | pin-project-lite | 0.2.17 |
 | rustc-hash | 2.1.3 |
-| tauri | 2.12.7 |
-| tauri-codegen | 2.7.6 |
-| tauri-macros | 2.7.6 |
+| tauri | 2.13.1 |
+| tauri-codegen | 2.8.1 |
+| tauri-macros | 2.8.1 |
 | tauri-plugin-clipboard-manager | 2.5.0 |
-| tauri-plugin-dialog | 2.8.4 |
-| tauri-plugin-fs | 2.7.1 |
+| tauri-plugin-dialog | 2.9.0 |
+| tauri-plugin-fs | 2.8.0 |
 | tauri-plugin-http | 2.9.0 |
 | tauri-plugin-log | 2.10.2 |
 | tauri-plugin-opener | 2.7.3 |
 | tauri-plugin-store | 2.5.1 |
 | tauri-plugin-updater | 2.14.1 |
 | tauri-plugin-window-state | 2.5.0 |
-| tauri-runtime | 2.12.4 |
-| tauri-runtime-wry | 2.12.5 |
-| tauri-utils | 2.10.4 |
+| tauri-runtime | 2.13.1 |
+| tauri-runtime-wry | 2.14.0 |
+| tauri-utils | 2.11.1 |
 | utf_types | 1.0.0 |
 | utf8_iter | 1.1.0 |
 | uuid | 1.29.2 |
 | window-vibrancy | 0.8.1 |
-| wry | 0.57.2 |
+| wry | 0.58.2 |
 | zeroize | 1.9.1 |
 | zeroize_derive | 1.5.0 |
 
@@ -268,19 +266,19 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | rustls-webpki | 0.103.16 |
 | untrusted | 0.9.0 |
 
-#### MIT (59)
+#### MIT (57)
 
 | Пакет | Версия | |
 | --- | --- | --- |
 | bytes | 1.12.1 |
-| cargo_metadata | 0.19.2 |
+| cargo_metadata | 0.23.1 |
 | cfb | 0.14.0 |
 | darling | 0.24.1 |
 | darling_core | 0.24.1 |
 | darling_macro | 0.24.1 |
 | derive_more | 2.1.1 |
 | derive_more-impl | 2.1.1 |
-| dom_query | 0.28.0 |
+| dom_query | 0.30.0 |
 | fax | 0.2.7 |
 | fern | 0.7.1 |
 | h2 | 0.4.20 |
@@ -294,18 +292,16 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | mio | 1.2.4 |
 | new_debug_unreachable | 1.0.6 |
 | open | 5.4.5 |
-| phf | 0.13.1 |
-| phf_generator | 0.13.1 |
-| phf_macros | 0.13.1 |
-| phf_shared | 0.13.1 |
+| phf | 0.14.0 |
+| phf_generator | 0.14.0 |
+| phf_macros | 0.14.0 |
+| phf_shared | 0.14.0 |
 | plist | 1.10.3 |
 | precomputed-hash | 0.1.1 |
 | quick-xml | 0.42.0 |
-| rfd | 0.17.2 |
+| rfd | 0.18.0 |
 | schannel | 0.1.30 |
 | schemars | 0.8.22 |
-| schemars | 0.9.0 |
-| schemars | 1.2.3 |
 | schemars_derive | 0.8.22 |
 | simd-adler32 | 0.3.10 |
 | slab | 0.4.12 |
@@ -332,7 +328,7 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | zip | 9.5.0 |
 | zmij | 1.0.23 |
 
-#### MIT OR Apache-2.0 (145)
+#### MIT OR Apache-2.0 (140)
 
 | Пакет | Версия | |
 | --- | --- | --- |
@@ -343,10 +339,9 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | bitflags | 2.13.2 |
 | block-buffer | 0.12.1 |
 | camino | 1.2.6 |
-| cargo-platform | 0.1.9 |
+| cargo-platform | 0.3.3 |
 | cfg-if | 1.0.5 |
 | chacha20 | 0.10.2 |
-| chrono | 0.4.45 |
 | cookie | 0.18.3 |
 | cpufeatures | 0.3.1 |
 | crc32fast | 1.5.5 |
@@ -380,8 +375,7 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | hashbrown | 0.12.3 |
 | hashbrown | 0.17.1 |
 | heck | 0.5.0 |
-| hex | 0.4.3 |
-| html5ever | 0.39.0 |
+| html5ever | 0.40.1 |
 | http | 1.5.0 |
 | httparse | 1.10.1 |
 | hybrid-array | 0.4.15 |
@@ -389,12 +383,12 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | image | 0.25.10 |
 | ipnet | 2.12.2 |
 | itoa | 1.0.19 |
-| jsonptr | 0.7.1 |
+| jsonptr | 0.8.2 |
 | keyboard-types | 0.8.3 |
 | libc | 0.2.191 |
 | lock_api | 0.4.14 |
 | log | 0.4.35 |
-| markup5ever | 0.39.0 |
+| markup5ever | 0.40.0 |
 | mime | 0.3.18 |
 | num-conv | 0.2.2 |
 | num-traits | 0.2.19 |
@@ -412,8 +406,6 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | rand | 0.10.3 |
 | rand_core | 0.10.1 |
 | rand_pcg | 0.10.2 |
-| ref-cast | 1.0.27 |
-| ref-cast-impl | 1.0.27 |
 | regex | 1.13.1 |
 | regex-automata | 0.4.18 |
 | regex-syntax | 0.8.11 |
@@ -423,11 +415,11 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | rustls-platform-verifier | 0.7.1 |
 | scopeguard | 1.2.0 |
 | semver | 1.0.28 |
-| serde | 1.0.229 |
-| serde_core | 1.0.229 |
-| serde_derive | 1.0.229 |
+| serde | 1.0.230 |
+| serde_core | 1.0.230 |
+| serde_derive | 1.0.230 |
 | serde_derive_internals | 0.29.1 |
-| serde_json | 1.0.154 |
+| serde_json | 1.0.157 |
 | serde_repr | 0.1.21 |
 | serde_spanned | 1.1.3 |
 | serde_with | 3.24.0 |
@@ -435,15 +427,14 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | serde-untagged | 0.1.9 |
 | serialize-to-javascript | 0.1.2 |
 | serialize-to-javascript-impl | 0.1.2 |
-| servo_arc | 0.4.3 |
+| servo_arc | 0.5.0 |
 | sha2 | 0.11.1 |
 | simdutf8 | 0.1.5 |
 | siphasher | 1.0.4 |
 | smallvec | 1.16.5 |
 | socket2 | 0.6.5 |
-| softbuffer | 0.4.8 |
 | stable_deref_trait | 1.2.1 |
-| string_cache | 0.9.0 |
+| string_cache | 0.11.0 |
 | syn | 2.0.119 |
 | syn | 3.0.10 |
 | tempfile | 3.27.0 |
@@ -458,13 +449,13 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | toml_datetime | 1.1.3+spec-1.1.0 |
 | toml_parser | 1.1.5+spec-1.1.0 |
 | toml_writer | 1.2.0+spec-1.1.0 |
-| tray-icon | 0.25.1 |
+| tray-icon | 0.27.0 |
 | typed-path | 0.13.0 |
 | typeid | 1.0.3 |
 | typenum | 1.20.1 |
 | unicode-segmentation | 1.13.3 |
 | url | 2.5.9 |
-| web_atoms | 0.2.6 |
+| web_atoms | 0.3.0 |
 | web-time | 1.1.0 |
 | weezl | 0.1.12 |
 | windows | 0.62.2 |
@@ -498,14 +489,13 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | miniz_oxide | 0.8.9 |
 | miniz_oxide | 0.9.1 |
 
-#### MIT/Apache-2.0 (6)
+#### MIT/Apache-2.0 (5)
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| bs58 | 0.5.1 |
 | core_detect | 1.0.0 |
 | ident_case | 1.0.1 |
-| json-patch | 4.2.0 |
+| json-patch | 5.0.0 |
 | quick-error | 2.0.1 |
 | serde_urlencoded | 0.7.1 |
 
@@ -513,11 +503,11 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| cssparser | 0.37.0 |
+| cssparser | 0.38.0 |
 | cssparser-macros | 0.7.1 |
 | dtoa-short | 0.3.5 |
 | option-ext | 0.2.0 |
-| selectors | 0.38.0 |
+| selectors | 0.41.0 |
 
 #### Unicode-3.0 (18)
 
@@ -542,17 +532,13 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | zerovec | 0.11.9 |
 | zerovec-derive | 0.11.7 |
 
-#### Unlicense OR MIT (9)
+#### Unlicense OR MIT (5)
 
 | Пакет | Версия | |
 | --- | --- | --- |
 | aho-corasick | 1.1.5 |
 | byteorder | 1.5.0 |
 | byteorder-lite | 0.1.0 |
-| jiff | 0.2.42 |
-| jiff-core | 0.1.4 |
-| jiff-tzdb | 0.1.9 |
-| jiff-tzdb-platform | 0.1.3 |
 | memchr | 2.8.3 |
 | winapi-util | 0.1.11 |
 
@@ -577,7 +563,7 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | bytemuck | 1.25.2 |
 | tinyvec | 1.13.3 |
 
-### Нативная часть: Телефон, Android TV — 307
+### Нативная часть: Телефон, Android TV — 275
 
 #### (Apache-2.0 OR MIT) AND BSD-3-Clause (1)
 
@@ -602,7 +588,7 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | Пакет | Версия | |
 | --- | --- | --- |
 | sync_wrapper | 1.0.2 |
-| tao | 0.37.2 |
+| tao | 0.38.0 |
 
 #### Apache-2.0 / MIT (1)
 
@@ -635,15 +621,13 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | hyper-rustls | 0.27.10 |
 | rustls | 0.23.46 |
 
-#### Apache-2.0 OR MIT (33)
+#### Apache-2.0 OR MIT (31)
 
 | Пакет | Версия | |
 | --- | --- | --- |
 | atomic-waker | 1.1.2 |
 | bit-set | 0.11.1 |
-| bit-set | 0.8.0 |
 | bit-vec | 0.10.2 |
-| bit-vec | 0.8.0 |
 | const-oid | 0.10.3 |
 | ctor | 1.0.13 |
 | equivalent | 1.0.3 |
@@ -654,23 +638,23 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | multiversion_no_op | 1.0.0 |
 | pin-project-lite | 0.2.17 |
 | rustc-hash | 2.1.3 |
-| tauri | 2.12.7 |
-| tauri-codegen | 2.7.6 |
-| tauri-macros | 2.7.6 |
+| tauri | 2.13.1 |
+| tauri-codegen | 2.8.1 |
+| tauri-macros | 2.8.1 |
 | tauri-plugin-clipboard-manager | 2.5.0 |
-| tauri-plugin-dialog | 2.8.4 |
-| tauri-plugin-fs | 2.7.1 |
+| tauri-plugin-dialog | 2.9.0 |
+| tauri-plugin-fs | 2.8.0 |
 | tauri-plugin-http | 2.9.0 |
 | tauri-plugin-log | 2.10.2 |
 | tauri-plugin-opener | 2.7.3 |
 | tauri-plugin-store | 2.5.1 |
-| tauri-runtime | 2.12.4 |
-| tauri-runtime-wry | 2.12.5 |
-| tauri-utils | 2.10.4 |
+| tauri-runtime | 2.13.1 |
+| tauri-runtime-wry | 2.14.0 |
+| tauri-utils | 2.11.1 |
 | utf_types | 1.0.0 |
 | utf8_iter | 1.1.0 |
 | uuid | 1.29.2 |
-| wry | 0.57.2 |
+| wry | 0.58.2 |
 | zeroize | 1.9.1 |
 
 #### Apache-2.0/MIT (1)
@@ -725,12 +709,12 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | rustls-webpki | 0.103.16 |
 | untrusted | 0.9.0 |
 
-#### MIT (59)
+#### MIT (51)
 
 | Пакет | Версия | |
 | --- | --- | --- |
 | bytes | 1.12.1 |
-| cargo_metadata | 0.19.2 |
+| cargo_metadata | 0.23.1 |
 | cfb | 0.14.0 |
 | combine | 4.6.9 |
 | darling | 0.24.1 |
@@ -738,10 +722,8 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | darling_macro | 0.24.1 |
 | derive_more | 2.1.1 |
 | derive_more-impl | 2.1.1 |
-| dom_query | 0.28.0 |
-| dom_query | 0.29.0 |
+| dom_query | 0.30.0 |
 | fern | 0.7.1 |
-| generic-array | 0.14.7 |
 | h2 | 0.4.20 |
 | http-body | 1.1.0 |
 | http-body-util | 0.1.5 |
@@ -754,20 +736,14 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | mio | 1.2.4 |
 | new_debug_unreachable | 1.0.6 |
 | open | 5.4.5 |
-| phf | 0.13.1 |
 | phf | 0.14.0 |
-| phf_generator | 0.13.1 |
 | phf_generator | 0.14.0 |
-| phf_macros | 0.13.1 |
 | phf_macros | 0.14.0 |
-| phf_shared | 0.13.1 |
 | phf_shared | 0.14.0 |
 | plist | 1.10.3 |
 | precomputed-hash | 0.1.1 |
 | quick-xml | 0.42.0 |
 | schemars | 0.8.22 |
-| schemars | 0.9.0 |
-| schemars | 1.2.3 |
 | schemars_derive | 0.8.22 |
 | simd-adler32 | 0.3.10 |
 | slab | 0.4.12 |
@@ -789,35 +765,29 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | winnow | 1.0.5 |
 | zmij | 1.0.23 |
 
-#### MIT OR Apache-2.0 (148)
+#### MIT OR Apache-2.0 (131)
 
 | Пакет | Версия | |
 | --- | --- | --- |
 | android_log-sys | 0.3.2 |
 | android_logger | 0.15.1 |
-| android_system_properties | 0.1.6 |
 | anyhow | 1.0.104 |
 | base64 | 0.22.1 |
 | base64 | 0.23.1 |
 | bitflags | 2.13.2 |
-| block-buffer | 0.10.4 |
 | block-buffer | 0.12.1 |
 | camino | 1.2.6 |
-| cargo-platform | 0.1.9 |
+| cargo-platform | 0.3.3 |
 | cfg-if | 1.0.5 |
 | chacha20 | 0.10.2 |
-| chrono | 0.4.45 |
 | cookie | 0.18.3 |
-| cpufeatures | 0.2.17 | только arm64
 | cpufeatures | 0.3.1 | только arm64
 | crc32fast | 1.5.5 |
 | crossbeam-channel | 0.5.17 |
 | crossbeam-utils | 0.8.23 |
-| crypto-common | 0.1.7 |
 | crypto-common | 0.2.2 |
 | data-url | 0.3.2 |
 | deranged | 0.5.9 |
-| digest | 0.10.7 |
 | digest | 0.11.3 |
 | dirs | 7.0.0 |
 | dirs-sys | 0.5.0 |
@@ -843,24 +813,20 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | hashbrown | 0.12.3 |
 | hashbrown | 0.17.1 |
 | heck | 0.5.0 |
-| hex | 0.4.3 |
-| html5ever | 0.39.0 |
 | html5ever | 0.40.1 |
 | http | 1.5.0 |
 | httparse | 1.10.1 |
 | hybrid-array | 0.4.15 |
-| iana-time-zone | 0.1.65 |
 | idna | 1.1.0 |
 | ipnet | 2.12.2 |
 | itoa | 1.0.19 |
 | jni-sys | 0.3.1 |
 | jni-sys | 0.4.1 |
 | jni-sys-macros | 0.4.1 |
-| jsonptr | 0.7.1 |
+| jsonptr | 0.8.2 |
 | libc | 0.2.191 |
 | lock_api | 0.4.14 |
 | log | 0.4.35 |
-| markup5ever | 0.39.0 |
 | markup5ever | 0.40.0 |
 | mime | 0.3.18 |
 | ndk | 0.9.0 |
@@ -868,7 +834,6 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | ndk-sys | 0.6.0+11769913 |
 | num_threads | 0.1.8 |
 | num-conv | 0.2.2 |
-| num-traits | 0.2.19 |
 | once_cell | 1.21.4 |
 | parking_lot | 0.12.5 |
 | parking_lot_core | 0.9.12 |
@@ -884,8 +849,6 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | rand | 0.10.3 |
 | rand_core | 0.10.1 |
 | rand_pcg | 0.10.2 |
-| ref-cast | 1.0.27 |
-| ref-cast-impl | 1.0.27 |
 | regex | 1.13.1 |
 | regex-automata | 0.4.18 |
 | regex-syntax | 0.8.11 |
@@ -895,11 +858,11 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | rustversion | 1.0.23 |
 | scopeguard | 1.2.0 |
 | semver | 1.0.28 |
-| serde | 1.0.229 |
-| serde_core | 1.0.229 |
-| serde_derive | 1.0.229 |
+| serde | 1.0.230 |
+| serde_core | 1.0.230 |
+| serde_derive | 1.0.230 |
 | serde_derive_internals | 0.29.1 |
-| serde_json | 1.0.154 |
+| serde_json | 1.0.157 |
 | serde_repr | 0.1.21 |
 | serde_spanned | 1.1.3 |
 | serde_with | 3.24.0 |
@@ -907,9 +870,7 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | serde-untagged | 0.1.9 |
 | serialize-to-javascript | 0.1.2 |
 | serialize-to-javascript-impl | 0.1.2 |
-| servo_arc | 0.4.3 |
 | servo_arc | 0.5.0 |
-| sha2 | 0.10.9 |
 | sha2 | 0.11.1 |
 | simdutf8 | 0.1.5 | только arm64
 | siphasher | 1.0.4 |
@@ -917,7 +878,6 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | socket2 | 0.6.5 |
 | stable_deref_trait | 1.2.1 |
 | string_cache | 0.11.0 |
-| string_cache | 0.9.0 |
 | syn | 2.0.119 |
 | syn | 3.0.10 |
 | tao-macros | 0.1.4 |
@@ -938,7 +898,6 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | typeid | 1.0.3 |
 | typenum | 1.20.1 |
 | url | 2.5.9 |
-| web_atoms | 0.2.6 |
 | web_atoms | 0.3.0 |
 | web-time | 1.1.0 |
 
@@ -956,26 +915,23 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | miniz_oxide | 0.8.9 |
 | miniz_oxide | 0.9.1 |
 
-#### MIT/Apache-2.0 (5)
+#### MIT/Apache-2.0 (4)
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| bs58 | 0.5.1 |
 | ident_case | 1.0.1 |
 | jni | 0.21.1 |
-| json-patch | 4.2.0 |
+| json-patch | 5.0.0 |
 | serde_urlencoded | 0.7.1 |
 
-#### MPL-2.0 (7)
+#### MPL-2.0 (5)
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| cssparser | 0.37.0 |
 | cssparser | 0.38.0 |
 | cssparser-macros | 0.7.1 |
 | dtoa-short | 0.3.5 |
 | option-ext | 0.2.0 |
-| selectors | 0.38.0 |
 | selectors | 0.41.0 |
 
 #### Unicode-3.0 (18)
@@ -1001,14 +957,12 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | zerovec | 0.11.9 |
 | zerovec-derive | 0.11.7 |
 
-#### Unlicense OR MIT (5)
+#### Unlicense OR MIT (3)
 
 | Пакет | Версия | |
 | --- | --- | --- |
 | aho-corasick | 1.1.5 |
 | byteorder | 1.5.0 |
-| jiff | 0.2.42 |
-| jiff-core | 0.1.4 |
 | memchr | 2.8.3 |
 
 #### Unlicense/MIT (2)
