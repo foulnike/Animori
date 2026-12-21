@@ -1,8 +1,8 @@
 // Глобальные константы: только неизменяемые значения.
 // Состояние сессии — паузы и инстанс БД — в своих модулях, не здесь.
 
-/** Зеркала Shikimori: `.io` первым, `.rip` — откат; рабочее зеркало помнит api/shikimori.ts. */
-export const SHIKI_DOMAINS: readonly string[] = ['shikimori.io', 'shikimori.rip']
+export const SHIKI_PRIMARY = 'shiki-mori.com'
+export const SHIKI_DOMAINS: readonly string[] = [SHIKI_PRIMARY, 'shikimori.io', 'shikimori.rip']
 
 /** Срок хранения кэша: бессрочно; чистится только руками через clearCache(). */
 export const CACHE_TIME = Number.POSITIVE_INFINITY

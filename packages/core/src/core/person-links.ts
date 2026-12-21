@@ -1,10 +1,7 @@
 // Внешние ссылки карточки человека: AniList и Шикимори. Адреса собираются из номеров,
 // сети это не стоит. Редактора своих ссылок нет сознательно: набор источников известен заранее.
 
-import { SHIKI_DOMAINS } from './constants'
-
-/** Первое зеркало Шикимори с запасным именем: ссылка без узла вела бы в никуда. */
-const SHIKI_HOST = SHIKI_DOMAINS[0] ?? 'shikimori.io'
+import { SHIKI_PRIMARY } from './constants'
 
 /** Раздел людей у Шикимори: у персонажей и авторов он разный, и путать их нельзя. */
 const SHIKI_KIND: Record<'character' | 'staff', string> = {
@@ -53,7 +50,7 @@ export function personLinks(input: PersonLinksInput): PersonLink[] {
     list.push({
       key: 'shiki',
       text: 'Шикимори',
-      url: `https://${SHIKI_HOST}/${SHIKI_KIND[input.kind]}/${String(shikiId)}`,
+      url: `https://${SHIKI_PRIMARY}/${SHIKI_KIND[input.kind]}/${String(shikiId)}`,
       hint: 'Открыть страницу Шикимори: описание взято оттуда',
     })
   }

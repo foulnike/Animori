@@ -1,7 +1,7 @@
 // Разбор описаний в разметку показа: Шикимори — BBcode, AniList — полумаркдаун с редкими тегами.
 // Разбор в ядре, рисование в надстройке; на склад описание ложится как приехало.
 
-import { SHIKI_DOMAINS } from './constants'
+import { SHIKI_PRIMARY } from './constants'
 
 /** Начертания куска текста. Пустой набор — обычный текст. */
 export interface RichFace {
@@ -81,7 +81,7 @@ interface Tag {
 const TAG_RE = /\[(\/)?([a-z*][a-z0-9_-]*)(?:=([^\]\n]*))?\]/gi
 
 /** Адрес любого зеркала Шикимори: в описаниях и .one, и .org, и .io. */
-const SHIKI_HOST_RE = /^https?:\/\/(?:www\.)?shikimori\.[a-z]+\//i
+const SHIKI_HOST_RE = /^https?:\/\/(?:www\.)?(?:shiki-mori\.com|shikimori\.[a-z]+)\//i
 
 /** Человек в адресе: /characters/293411-… и /people/9-…. */
 const PERSON_URL_RE = /\/(characters|people)\/[a-z]?(\d+)/i
@@ -100,7 +100,7 @@ interface Frame {
 
 /** Начало адресов зеркала: в BBcode Шикимори ссылки без домена, домен зависит от живого зеркала. */
 function shikiOrigin(): string {
-  return 'https://' + (SHIKI_DOMAINS[0] ?? 'shikimori.io')
+  return 'https://' + SHIKI_PRIMARY
 }
 
 /** Строка или `null`: пустое значение тега равносильно отсутствию. */

@@ -1,16 +1,12 @@
 // Внешние ссылки карточки. Редактора нет сознательно: набор источников известен заранее, адреса собираются из номеров и сети не стоят.
 
-import { SHIKI_DOMAINS } from '@/core/constants'
+import { SHIKI_DOMAINS, SHIKI_PRIMARY } from '@/core/constants'
 
 /** Имя узла AniList. Схема добавляется кодом: так же, как у русских зеркал. */
 const ANILIST_HOST = 'anilist.co'
 
 /** Имя узла MyAnimeList. */
 const MAL_HOST = 'myanimelist.net'
-
-/** Первое зеркало Шикимори. Имя по номеру может не прийти, а ссылка без узла
- *  вела бы в никуда — отсюда запасное имя. */
-const SHIKI_HOST = SHIKI_DOMAINS[0] ?? 'shikimori.io'
 
 /** Раздел каталога: у AniList и MAL путь аниме называется одинаково. */
 const CATALOG_KIND = 'anime'
@@ -92,7 +88,7 @@ export function mediaLinks(input: MediaLinksInput): MediaLink[] {
     list.push({
       key: 'shiki',
       text: 'Шикимори',
-      url: pageUrl(SHIKI_HOST, SHIKI_KIND, malId),
+      url: pageUrl(SHIKI_PRIMARY, SHIKI_KIND, malId),
       hint: 'Открыть карточку на Шикимори',
     })
   }

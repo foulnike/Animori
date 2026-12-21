@@ -14,7 +14,7 @@ const SOURCES = [
   {
     name: 'Шикимори',
     what: 'русские названия, описания, персонажи и авторы',
-    url: 'https://shikimori.one',
+    url: 'https://shiki-mori.com',
   },
   { name: 'AnimeThemes', what: 'опенинги и эндинги', url: 'https://animethemes.moe' },
   { name: 'Kodik · Anilibria', what: 'ссылки на видео', url: '' },

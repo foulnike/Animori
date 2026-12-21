@@ -75,7 +75,7 @@ export const PROVIDERS = [
   {
     title: 'Шикимори',
     description: 'Русские названия, описания и импорт списков',
-    url: 'https://shikimori.io/api/doc',
+    url: 'https://shiki-mori.com/api/doc',
   },
   {
     title: 'Kodik',

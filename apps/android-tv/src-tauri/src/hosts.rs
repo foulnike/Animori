@@ -4,6 +4,7 @@
 
 pub const ALLOWED: &[&str] = &[
     "https://graphql.anilist.co/*",
+    "https://shiki-mori.com/*",
     "https://shikimori.io/*",
     "https://shikimori.rip/*",
     "https://raw.githubusercontent.com/*",

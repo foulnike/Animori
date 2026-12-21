@@ -2,6 +2,7 @@
 // Отказ помнится четверть часа, иначе каждая карточка бьётся в лежащее зеркало заново.
 
 import { isFresh, LIFE_FOREVER, MINUTE_MS } from './cache-life'
+import { SHIKI_PRIMARY } from './constants'
 import { dbGet, dbSet } from './db'
 import { fetchShiki } from '../api/shikimori'
 import { Logger } from '../utils/logger'
@@ -50,7 +51,7 @@ async function load(): Promise<Map<string, string> | null> {
   }
 
   // Конкатенация, а не шаблон: адрес из двух строк не теряет части по дороге.
-  const base = 'https://' + (reply.domain ?? 'shikimori.io')
+  const base = 'https://' + (reply.domain ?? SHIKI_PRIMARY)
   const map = new Map<string, string>()
   for (const s of reply.data) {
     if (!s || typeof s.image !== 'string' || s.image === '') continue

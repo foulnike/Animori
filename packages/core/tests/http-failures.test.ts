@@ -97,6 +97,21 @@ describe('отказ Шикимори: обрыв идёт по зеркалам
     vi.resetModules()
   })
 
+  it('REST и GraphQL обходят зеркала в заданном порядке даже со старым выбором', async () => {
+    const { mock } = await freshApi()
+    await mock.bridge.storage.set('SHIKI_MIRROR', 'shikimori.rip')
+    const { fetchShiki, fetchShikiGraphql } = await import('@/api/shikimori')
+    const hosts = ['shiki-mori.com', 'shikimori.io', 'shikimori.rip']
+    const urls = hosts.map((host) => `https://${host}/api/animes/1`)
+    for (const url of urls.slice(0, 2)) mock.setHttpError(url, 'network')
+    mock.setHttpResponse('https://shikimori.rip/api/animes/1', { id: 1 })
+    expect((await fetchShiki('/api/animes/1')).domain).toBe('shikimori.rip')
+    const graphql = 'https://shiki-mori.com/api/graphql'
+    mock.setHttpResponse(graphql, { data: { animes: [] } })
+    expect((await fetchShikiGraphql('query { animes { id } }', {})).domain).toBe(hosts[0])
+    expect(mock.calls.http.map(({ url }) => url)).toEqual([...urls, graphql])
+  })
+
   it('первое зеркало недоступно, второе отвечает — поиск проходит', async () => {
     const { mock, findShikiUser } = await freshApi()
 

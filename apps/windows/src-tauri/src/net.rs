@@ -384,6 +384,7 @@ const ALLOWED_EXTERNAL: &[&str] = &[
     "https://graphql.anilist.co/*",
     "https://shikimori.one/*",
     "https://shikimori.me/*",
+    "https://shiki-mori.com/*",
     "https://shikimori.io/*",
     "https://shikimori.rip/*",
     "https://*.shikimori.org/*",
@@ -537,6 +538,15 @@ mod tests {
             "localhost,127.0.0.1,x"
         );
         assert_eq!(normalize_bypass(""), "");
+    }
+
+    #[test]
+    fn shiki_mirrors_allowed() {
+        for host in ["shiki-mori.com", "shikimori.io", "shikimori.rip"] {
+            let url = format!("https://{host}/api/animes/1");
+            assert!(allowed(&Url::parse(&url).unwrap(), super::ALLOWED));
+            assert!(prepare_external_url(&url, false).is_ok());
+        }
     }
 
     #[test]
