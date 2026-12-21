@@ -57,12 +57,16 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="apps/windows/assets/screenshots/lists.jpg" alt="Моё: списки по статусам"><br><sub><b>Список.</b> Хранится на устройстве, открывается без сети.</sub></td>
-    <td width="50%"><img src="apps/windows/assets/screenshots/media.jpg" alt="Карточка аниме"><br><sub><b>Тайтл.</b> Описание, кадры, трейлер, персонажи, опенинги.</sub></td>
+    <td width="50%"><a href="apps/windows/assets/screenshots/home.png"><img src="apps/windows/assets/screenshots/home.png" alt="Главная с баннером «Ковбой Бибоп» и полками личного списка"></a><br><sub><b>Главная.</b> Продолжение просмотра и планы.</sub></td>
+    <td width="50%"><a href="apps/windows/assets/screenshots/discovery.png"><img src="apps/windows/assets/screenshots/discovery.png" alt="Главная с подборкой Kyoto Animation, жанрами и рейтингом AniList"></a><br><sub><b>Подборки.</b> Студии, жанры и топ-100 AniList.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="apps/windows/assets/screenshots/stats.png" alt="Статистика"><br><sub><b>Статистика.</b> Время просмотра, ваши оценки против оценок сообщества.</sub></td>
-    <td width="50%"><img src="apps/windows/assets/screenshots/settings.png" alt="Настройки"><br><sub><b>Настройки.</b> Темы, перенос списка, прокси, журнал отладки.</sub></td>
+    <td width="50%"><a href="apps/windows/assets/screenshots/lists.png"><img src="apps/windows/assets/screenshots/lists.png" alt="Личный список аниме с сортировкой по оценке"></a><br><sub><b>Моё.</b> Статусы, оценки и прогресс просмотра.</sub></td>
+    <td width="50%"><a href="apps/windows/assets/screenshots/stats.png"><img src="apps/windows/assets/screenshots/stats.png" alt="Сводка просмотров и сравнение личных оценок с рейтингом AniList"></a><br><sub><b>Статистика.</b> Время просмотра и сравнение оценок.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="apps/windows/assets/screenshots/media.png"><img src="apps/windows/assets/screenshots/media.png" alt="Карточка аниме «Ковбой Бибоп»"></a><br><sub><b>Карточка аниме.</b> Описание, кадры, франшиза и персонажи.</sub></td>
+    <td width="50%"><a href="apps/windows/assets/screenshots/player.png"><img src="apps/windows/assets/screenshots/player.png" alt="Плеер со списком серий и кадрами превью"></a><br><sub><b>Плеер.</b> Выбор серии и озвучки.</sub></td>
   </tr>
 </table>
 
@@ -77,12 +81,12 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="apps/android-tv/screens/preview-calendar.png" alt="Календарь выхода серий"><br><sub><b>Календарь.</b> Что и когда выйдет у того, что вы смотрите.</sub></td>
-    <td width="50%"><img src="apps/android-tv/screens/preview-recs.png" alt="Полки рекомендаций"><br><sub><b>Рекомендации.</b> Подборки главной к настроению.</sub></td>
+    <td width="50%"><a href="apps/android-tv/screens/home.png"><img src="apps/android-tv/screens/home.png" alt="Главная — Баннер и быстрые действия"></a><br><sub><b>Главная.</b> Баннер и быстрые действия.</sub></td>
+    <td width="50%"><a href="apps/android-tv/screens/home-2.png"><img src="apps/android-tv/screens/home-2.png" alt="Главная — Жанры и топ-100 AniList"></a><br><sub><b>Главная.</b> Жанры и топ-100 AniList.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="apps/android-tv/screens/preview-lists.png" alt="Мои списки"><br><sub><b>Списки.</b> Статусы, оценки и поиск по своему списку.</sub></td>
-    <td width="50%"><img src="apps/android-tv/screens/preview-card.png" alt="Карточка тайтла"><br><sub><b>Карточка.</b> Описание, кадры, персонажи.</sub></td>
+    <td width="50%"><a href="apps/android-tv/screens/anime.png"><img src="apps/android-tv/screens/anime.png" alt="Карточка аниме — Описание и сведения о тайтле"></a><br><sub><b>Карточка аниме.</b> Описание и сведения о тайтле.</sub></td>
+    <td width="50%"><a href="apps/android-tv/screens/my-list.png"><img src="apps/android-tv/screens/my-list.png" alt="Моё — Поиск, статусы и оценки"></a><br><sub><b>Моё.</b> Поиск, статусы и оценки.</sub></td>
   </tr>
 </table>
 
@@ -97,9 +101,10 @@ APK в [выпусках](https://github.com/foulnike/Animori/releases):
 
 <table>
   <tr>
-    <td width="33%"><img src="apps/android/screens/phone-home.jpg" alt="Главная: календарь выхода, продолжение просмотра, полки"><br><sub><b>Главная.</b> Календарь выхода, продолжение просмотра, полки.</sub></td>
-    <td width="33%"><img src="apps/android/screens/phone-lists.jpg" alt="Моё: списки по статусам"><br><sub><b>Списки.</b> Статусы, оценки и поиск по своему списку.</sub></td>
-    <td width="33%"><img src="apps/android/screens/phone-card.jpg" alt="Карточка тайтла"><br><sub><b>Карточка.</b> Описание, кадры, персонажи.</sub></td>
+    <td width="25%" valign="top"><a href="apps/android/screens/phone-home.png"><img src="apps/android/screens/phone-home.png" alt="Главная с баннером «Ковбой Бибоп» и недавними сериями"></a><br><sub><b>Главная.</b> Баннер и недавние серии.</sub></td>
+    <td width="25%" valign="top"><a href="apps/android/screens/phone-discovery.png"><img src="apps/android/screens/phone-discovery.png" alt="Главная с подборкой Kyoto Animation и фильтрами по жанрам"></a><br><sub><b>Подборки.</b> Студии и жанры.</sub></td>
+    <td width="25%" valign="top"><a href="apps/android/screens/phone-card.png"><img src="apps/android/screens/phone-card.png" alt="Карточка «Ковбоя Бибопа» с рейтингами и прогрессом просмотра"></a><br><sub><b>Карточка аниме.</b> Рейтинги и описание.</sub></td>
+    <td width="25%" valign="top"><a href="apps/android/screens/phone-lists.png"><img src="apps/android/screens/phone-lists.png" alt="Личный список с оценками и прогрессом просмотра"></a><br><sub><b>Моё.</b> Поиск и фильтры по статусу.</sub></td>
   </tr>
 </table>
 
