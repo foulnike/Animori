@@ -22,6 +22,7 @@ import type { ScreenName } from './router/routes'
 import { updateOpen } from './update'
 import './styles/theme.css'
 import './styles/lain.css'
+import './styles/television.css'
 
 // Полный набор имён обязателен: забытый экран уронит проверку типов, а не вскроется пустым окном у пользователя.
 const SCREENS: Record<ScreenName, Component> = {

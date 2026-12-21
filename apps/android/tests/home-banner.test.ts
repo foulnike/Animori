@@ -25,6 +25,7 @@ function mountHome(ids: number[]): App {
       mediaId,
       title: 'Тайтл ' + mediaId,
       description: 'Описание аниме',
+      detailedDescription: 'Развёрнутое описание аниме',
       image: '/banner-' + mediaId + '.webp',
       poster: '/cover-' + mediaId + '.webp',
       tint: '#496273',

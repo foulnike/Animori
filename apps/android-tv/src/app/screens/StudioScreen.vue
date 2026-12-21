@@ -416,14 +416,16 @@ watch(studioId, () => {
           :cover="row.cover"
           :color="row.color"
           :score="row.score"
-          :mark="row.mark"
+          :ongoing="row.ongoing"
+          :list-status="row.listStatus"
           :own="row.own"
           :done="row.done"
           :soon="row.soon"
           :play="row.play"
           :adult="row.adult"
           :regulated="row.regulated"
-          stack-tags
+          :repeat="row.repeat"
+          :note="row.note"
           @open="open(row.mediaId)"
         />
       </ul>

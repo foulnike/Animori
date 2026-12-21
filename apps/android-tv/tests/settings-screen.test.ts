@@ -202,6 +202,31 @@ describe('настройки Android TV', () => {
     expect(document.documentElement.dataset.amFamily).toBe('standard')
   })
 
+  it('импортирует открытый профиль AniList по нику после подтверждения', async () => {
+    const pull = vi
+      .spyOn(collection, 'pullFromAniListByNick')
+      .mockResolvedValue({ mode: 'merge', added: 3, updated: 0, total: 3, kept: 0, onlyHere: 0 })
+    app.mount(host)
+    await openSettings()
+    clickButton(host, '.am-door', 'Импорт списка')
+    await nextTick()
+    const importer = dialog('Импорт списка')
+    clickButton(importer, 'button', 'AniList')
+    await nextTick()
+    const nick = importer.querySelector('input')!
+    nick.value = ' demo '
+    nick.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    clickButton(importer, 'button', 'Перенести список')
+    await nextTick()
+    expect(pull).not.toHaveBeenCalled()
+    clickButton(dialog('Перенос с AniList'), 'button', 'Дополнить список')
+    await vi.waitFor(() =>
+      expect(dialog('Отчёт о переносе').textContent).toContain('Профиль AniList'),
+    )
+    expect(pull).toHaveBeenCalledWith('demo', 'merge')
+  })
+
   it('показывает отчёт о переносе отдельно и сохраняет список пропущенных названий', async () => {
     vi.spyOn(collection, 'pullFromShikimori').mockResolvedValue({
       nick: 'demo',

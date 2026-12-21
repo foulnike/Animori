@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { fetchMalThemes } from '@/api/animethemes'
 import { Bridge } from '@/bridge'
 import FoldRows from './FoldRows.vue'
-import TileMark from './TileMark.vue'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 
 const props = defineProps<{ malId: number }>()
 const state = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')

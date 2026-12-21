@@ -8,7 +8,7 @@ import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import { onPlayableChange, primePlayable, requestPlayable } from '@/core/playable'
 import { Logger } from '@/utils/logger'
 
-import { toPlayAsk, toTileRow } from '../tile-row'
+import { toPlayAsk, toTileRow } from './tile-row'
 
 export function useHomeDiscovery() {
   const revision = ref(0)

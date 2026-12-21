@@ -38,6 +38,7 @@ export interface FranchiseWork {
   date: number | null
   kind: string | null
   cover: string | null
+  coverLarge?: string | null
   isAdult: boolean
   /** Регулируемое по тегам: синее 18+. */
   regulated: boolean
@@ -49,7 +50,7 @@ interface FranchiseMapEntry {
   type: string | null
   isAdult: boolean
   tags?: Array<TagRankReply | null> | null
-  coverImage: { medium: string | null } | null
+  coverImage: { large: string | null; medium: string | null } | null
   /** Состояние выпуска: по нему выбирается запись, когда их несколько. */
   status: string | null
   startDate: { year: number | null; month: number | null; day: number | null } | null
@@ -72,7 +73,7 @@ query ($ids: [Int], $type: MediaType) {
       status
       startDate { year month day }
       title { romaji }
-      coverImage { medium }
+      coverImage { large medium }
     }
   }
 }`
@@ -111,7 +112,7 @@ function isForeignNode(url: string): boolean {
 }
 
 /** Форма складской записи: склад бессрочный, без метки старые записи пережили бы правку. */
-const FRANCHISE_SHAPE = 3
+const FRANCHISE_SHAPE = 4
 
 /** Читает дерево со склада. Записи старой формы (без метки, с мангой внутри и т.п.) — промах;
  *  проверяется каждая часть, а не первая: склад бессрочный. */
@@ -214,7 +215,8 @@ async function load(mediaId: number, malId: number): Promise<FranchiseWork[] | n
           year: typeof entryYear === 'number' && entryYear > 0 ? entryYear : nodeYear,
           date: typeof node.date === 'number' && node.date > 0 ? node.date : null,
           kind: node.kind ?? null,
-          cover: entry.coverImage?.medium ?? null,
+          cover: entry.coverImage?.medium ?? entry.coverImage?.large ?? null,
+          coverLarge: entry.coverImage?.large ?? null,
           isAdult: entry.isAdult === true,
           regulated: entry.isAdult !== true && regulatedByTags(readTags(entry.tags)),
         },

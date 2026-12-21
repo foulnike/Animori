@@ -1038,37 +1038,6 @@ code {
   line-height: 1.3;
   color: var(--am-faint);
 }
-.am-adult-mode__chip,
-.am-adult-chip {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 34px;
-  height: 24px;
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
-  border-radius: 999px;
-}
-.am-adult-mode__chip--muted {
-  color: var(--am-dim);
-  background: var(--am-fill-3);
-  border: 1px solid var(--am-line-soft);
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-}
-.am-adult-mode__chip--blue,
-.am-adult-chip--blue {
-  color: var(--am-on-art);
-  background: var(--am-accent);
-}
-.am-adult-mode__chip--red,
-.am-adult-chip--red {
-  color: var(--am-on-art);
-  background: var(--am-bad);
-}
 .am-adult-note {
   display: grid;
   gap: 8px;
@@ -1096,45 +1065,6 @@ code {
   .am-adult-mode {
     min-height: 52px;
   }
-}
-
-/* Final adult control polish: explicit contrast and diagonal disabled chip. */
-.am-adult-mode__chip {
-  position: relative;
-  overflow: hidden;
-  color: #fff !important;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 0.28);
-}
-.am-adult-mode__chip--muted {
-  color: #f8fafc !important;
-  background: #667085;
-  border-color: #98a2b3;
-  text-decoration: none;
-}
-.am-adult-mode__chip--muted::after {
-  position: absolute;
-  inset: -50% -12%;
-  content: '';
-  background: linear-gradient(135deg, transparent 47%, #f8fafc 48%, #f8fafc 53%, transparent 54%);
-  pointer-events: none;
-}
-.am-adult-mode__chip--blue {
-  color: #fff !important;
-  background: #2785f5;
-}
-.am-adult-mode__chip--red {
-  color: #fff !important;
-  background: #e94b58;
-}
-.am-adult-chip {
-  color: #fff !important;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 0.28);
-}
-.am-adult-chip--blue {
-  background: #2785f5;
-}
-.am-adult-chip--red {
-  background: #e94b58;
 }
 
 .am-family {

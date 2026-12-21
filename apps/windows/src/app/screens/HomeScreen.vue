@@ -1164,7 +1164,7 @@ watch(feedKey, (key) => {
             {{ hero.genres.join(' · ') }}
           </p>
           <p class="am-hero__description">
-            {{ hero.description }}
+            {{ hero.detailedDescription }}
           </p>
         </div>
       </Transition>

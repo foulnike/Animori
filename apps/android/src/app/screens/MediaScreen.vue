@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Карточка аниме. Состояние списка берётся из памяти — она свежее чужого ответа. Данные в media-card.ts, оформление в media-screen.css. Плиток на доске три, любая может не прийти.
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import ArtworkImage from '../components/ArtworkImage.vue'
+import ArtworkImage from '../../../../../packages/discovery/shelves/ArtworkImage.vue'
 import MediaTile from '../components/MediaTile.vue'
-import TileMark from '../components/TileMark.vue'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import AboutBox from '../components/AboutBox.vue'
 import BrandMark from '../components/BrandMark.vue'
 import DescriptionLinks from '../components/DescriptionLinks.vue'
@@ -203,14 +204,15 @@ watch(about, () => void nextTick(measureAbout))
               </p>
 
               <ul class="am-pills">
-                <li v-if="score10 > 0" class="am-pill am-pill--mine">★ {{ scoreText(score10) }}</li>
+                <li v-if="score10 > 0" class="am-pill am-pill--mine">
+                  <TileMark name="star" /> {{ scoreText(score10) }}
+                </li>
                 <li v-for="item in facts" :key="item" class="am-pill">{{ item }}</li>
-                <li v-if="card.isAdult" class="am-pill am-pill--adult">18+</li>
                 <li
-                  v-if="!card.isAdult && card.tags && regulatedByTags(card.tags)"
-                  class="am-pill am-pill--regulated"
+                  v-if="card.isAdult || (card.tags && regulatedByTags(card.tags))"
+                  class="am-fact-age"
                 >
-                  18+
+                  <AgeBadge :tone="card.isAdult ? 'red' : 'blue'" />
                 </li>
               </ul>
 
@@ -333,10 +335,7 @@ watch(about, () => void nextTick(measureAbout))
 
           <ShotBox :media-id="mediaId" :mal-id="card.malId" :trailer="card.trailer" />
 
-          <div
-            v-if="franchisePending || franchiseRows.length"
-            class="am-panel am-fran"
-          >
+          <div v-if="franchisePending || franchiseRows.length" class="am-panel am-fran">
             <h3 class="am-h3">Франшиза</h3>
             <ul v-if="franchiseRows.length" ref="franList" class="am-rail am-cards" data-am-row>
               <MediaTile
@@ -348,7 +347,7 @@ watch(about, () => void nextTick(measureAbout))
                 :inactive="work.mediaId === null || work.mediaId === mediaId"
                 :title="franchiseName(work)"
                 :facts="work.year?.toString()"
-                :cover="work.cover"
+                :cover="work.coverLarge ?? work.cover"
                 :adult="work.isAdult"
                 :regulated="work.regulated"
                 :list-status="franchiseStatus(work)"

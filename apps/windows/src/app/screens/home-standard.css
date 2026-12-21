@@ -4,7 +4,7 @@
 }
 
 .am-home--standard .am-hero {
-  height: clamp(360px, 28vw, 440px);
+  height: clamp(374px, calc(210px + 13vw), 448px);
   margin-inline: calc(-1 * var(--am-page-gutter));
   padding-inline: var(--am-page-gutter);
   background: var(--am-bg);
@@ -111,12 +111,12 @@
 }
 
 .am-home--standard .am-hero__description {
-  max-width: 60ch;
+  max-width: 70ch;
   height: auto;
   margin-top: 12px;
   color: color-mix(in srgb, var(--am-text) 80%, var(--am-dim));
-  line-height: 1.65;
-  -webkit-line-clamp: 3;
+  line-height: 1.45;
+  -webkit-line-clamp: 4;
 }
 
 .am-home--standard .am-hero .am-hero__navigation {
@@ -256,7 +256,7 @@
   }
 
   .am-home--standard .am-hero__description {
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 5;
   }
 
   .am-home--standard .am-hero::after {

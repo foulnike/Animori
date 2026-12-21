@@ -287,7 +287,8 @@ function holdMenu(root: ParentNode, here: HTMLElement | null, intent: PlayerInte
     // Назад в список — на ту строку, с которой уходили, а не на выбранную: прыжок к краю
     // не отменяет то место, где человек листал.
     if (intent === 'focusLeft') {
-      const back = marks.get('menu') ?? -1
+      const cursor = rows.findIndex((row) => row.hasAttribute('data-episode-cursor'))
+      const back = cursor >= 0 ? cursor : (marks.get('menu') ?? -1)
       const on = rows.findIndex((row) => row.classList.contains('am-play__opt--on'))
       const want = back >= 0 ? back : Math.max(0, on)
       const row = rows[Math.min(rows.length - 1, want)]

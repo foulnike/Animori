@@ -17,9 +17,9 @@ import {
 import type { SnapshotEntry } from '@/core/snapshot'
 import { Logger } from '@/utils/logger'
 
-import HomeRail from '../components/HomeRail.vue'
-import HomeSectionTabs from '../components/HomeSectionTabs.vue'
-import type { TileRow } from '../tile-row'
+import HomeRail from '@/app/components/HomeRail.vue'
+import HomeSectionTabs from './HomeSectionTabs.vue'
+import type { TileRow } from './tile-row'
 const props = defineProps<{
   toRow: (entry: SnapshotEntry) => Omit<TileRow, 'score'> & { ownScore?: string | null }
   toAsk: (entry: SnapshotEntry) => PlayAsk

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // На приставке нет входа в AniList, выгрузки в XML и плашки со звездой. Панели спрятаны за плитами мозаики: обход пульта получает шесть остановок, а панель открывается окном поверх экрана.
 
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -315,9 +316,11 @@ const datasetText = ref('')
 const datasetStale = ref(false)
 
 const kodikStatus = ref({ text: '', stale: false })
-onBeforeUnmount(watchKodikStatus((status) => {
-  kodikStatus.value = status
-}))
+onBeforeUnmount(
+  watchKodikStatus((status) => {
+    kodikStatus.value = status
+  }),
+)
 
 /** Порог, после которого возраст датасета подсвечивается. Тридцать дней — это три
  * пропущенные недельные сборки: одна могла упасть случайно, три значат, что расписание уснуло. */
@@ -1066,7 +1069,7 @@ onMounted(() => {
             :aria-checked="adultMode === 'full'"
             @click="setAdultMode('full')"
           >
-            <span class="am-adult-mode__chip am-adult-mode__chip--muted">18+</span>
+            <AgeBadge tone="muted" />
             <span><strong>Скрыто</strong></span>
           </button>
           <button
@@ -1077,7 +1080,7 @@ onMounted(() => {
             :aria-checked="adultMode === 'partial'"
             @click="setAdultMode('partial')"
           >
-            <span class="am-adult-mode__chip am-adult-mode__chip--blue">18+</span>
+            <AgeBadge tone="blue" />
             <span><strong>Частично</strong></span>
           </button>
           <button
@@ -1088,20 +1091,16 @@ onMounted(() => {
             :aria-checked="adultMode === 'none'"
             @click="setAdultMode('none')"
           >
-            <span class="am-adult-mode__chip am-adult-mode__chip--red">18+</span>
+            <AgeBadge tone="red" />
             <span><strong>Показано</strong></span>
           </button>
         </div>
 
         <div v-if="ageVerified && adultMode !== 'full'" class="am-adult-note">
+          <p><AgeBadge tone="red" /> — Хентай и сексуальный контент по версии AniList.</p>
           <p>
-            <span class="am-adult-chip am-adult-chip--red">18+</span> — Хентай и сексуальный контент
-            по версии AniList.
-          </p>
-          <p>
-            <span class="am-adult-chip am-adult-chip--blue">18+</span> — Теги, которые могут
-            содержать потенциально неприемлемый контент. Порог скрытия определяется долей тега в
-            тайтле. Можно настроить.
+            <AgeBadge tone="blue" /> — Теги, которые могут содержать потенциально неприемлемый
+            контент. Порог скрытия определяется долей тега в тайтле. Можно настроить.
           </p>
         </div>
         <div v-if="adultMode === 'partial' && ageVerified" class="am-adult-options">

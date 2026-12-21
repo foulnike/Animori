@@ -61,6 +61,10 @@ windows = { version = "0.61", features = [
   "Win32_Security_Cryptography",
 ] }
 
+[profile.dev]
+debug = 0
+strip = "symbols"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

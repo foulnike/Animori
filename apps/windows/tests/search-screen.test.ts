@@ -95,7 +95,7 @@ it('показывает короткий запрос по Enter, отбрас�
     await nextTick()
     expect(document.activeElement).toBe(field)
     expect(host.querySelectorAll('.am-tile__name')).toHaveLength(0)
-    expect(host.textContent).toContain('Поиск по названию аниме')
+    expect(host.textContent).toContain('Начните вводить название')
   } finally {
     app.unmount()
     host.remove()

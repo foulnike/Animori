@@ -8,7 +8,7 @@ export type SortName = 'updated' | 'score' | 'rating' | 'nameUp' | 'nameDown'
  *  По умолчанию wide: по списку узнают глазами. */
 export type ViewName = 'slim' | 'wide'
 
-export const keptStatus = ref<string>('CURRENT')
+export const keptStatus = ref<string>('ALL')
 
 export const keptSort = ref<SortName>('updated')
 

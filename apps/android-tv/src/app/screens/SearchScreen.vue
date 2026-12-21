@@ -14,6 +14,7 @@ import { Logger } from '@/utils/logger'
 
 import EmptyMark from '../components/EmptyMark.vue'
 import { searchWord } from '../search-keep'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import MediaTile from '../components/MediaTile.vue'
 import { navigate } from '../router'
 import { toPlayAsk, toTileRow, type TileRow } from '../tile-row'
@@ -327,8 +328,9 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="am-page">
+    <h1 class="am-h2">Поиск</h1>
     <label class="am-hunt">
-      <span class="am-hunt__mark" aria-hidden="true">⌕</span>
+      <span class="am-hunt__mark" aria-hidden="true"><TileMark name="search" /></span>
       <input
         v-model="word"
         class="am-hunt__field"
@@ -354,7 +356,7 @@ onBeforeUnmount(() => {
 
     <div v-else-if="asked === ''" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-      <span>Поиск по названию или его части.</span>
+      <span>Начните вводить название</span>
     </div>
 
     <div v-else-if="short" class="am-empty">
@@ -379,14 +381,16 @@ onBeforeUnmount(() => {
         :cover="row.cover"
         :color="row.color"
         :score="row.score"
-        :mark="row.mark"
+        :ongoing="row.ongoing"
+        :list-status="row.listStatus"
         :own="row.own"
         :done="row.done"
         :soon="row.soon"
         :play="row.play"
         :adult="row.adult"
         :regulated="row.regulated"
-        stack-tags
+        :repeat="row.repeat"
+        :note="row.note"
         @open="open(row.mediaId)"
       />
     </ul>

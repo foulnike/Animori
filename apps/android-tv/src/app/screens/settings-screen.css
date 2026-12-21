@@ -351,40 +351,6 @@
   color: var(--am-dim);
 }
 
-.am-adult-chip {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  min-width: 36px;
-  padding: 2px 7px;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 750;
-  border-radius: var(--am-r-cap);
-}
-
-.am-adult-chip--blue {
-  background: #2472cf;
-}
-
-.am-adult-chip--red {
-  background: #c93248;
-}
-
-.am-adult-chip--muted {
-  position: relative;
-  overflow: hidden;
-  background: #667085;
-}
-
-.am-adult-chip--muted::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-  pointer-events: none;
-  background: linear-gradient(135deg, transparent 46%, #fff 48% 52%, transparent 54%);
-}
-
 .am-adult-tag-list {
   display: grid;
   gap: 4px;

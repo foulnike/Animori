@@ -28,10 +28,11 @@ import {
 import {
   onPlayableChange,
   peekPlayable,
+  peekPlayableMark,
   primePlayable,
   requestPlayable,
   type PlayAsk,
-  type PlayState,
+  type PlayMark,
 } from '@/core/playable'
 import { getTitleRatings, type TitleRatings } from '@/core/ratings'
 import { studioLogos } from '@/core/studio-logos'
@@ -120,7 +121,7 @@ export interface MediaCardView {
   franchiseName: (work: FranchiseWork) => string
   franchiseStatus: (work: FranchiseWork) => string | null
   franchiseHint: (work: FranchiseWork) => string
-  franchisePlay: (work: FranchiseWork) => PlayState | null
+  franchisePlay: (work: FranchiseWork) => PlayMark | null
   onPartSeen: (work: FranchiseWork) => void
   openFranchiseWork: (work: FranchiseWork) => void
   openStudio: (studioId: number) => void
@@ -744,9 +745,9 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
 
   /** Есть ли часть у источников видео. Счётчик в зависимостях не случаен: память ответов живёт вне
    *  реактивности Vue. */
-  function franchisePlay(work: FranchiseWork): PlayState | null {
+  function franchisePlay(work: FranchiseWork): PlayMark | null {
     void playStamp.value
-    return work.mediaId === null ? null : peekPlayable(work.mediaId)
+    return work.mediaId === null ? null : peekPlayableMark(work.mediaId)
   }
 
   /** Переход на карточку части франшизы: нынешняя и несопоставленная не ведут. */

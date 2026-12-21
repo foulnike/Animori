@@ -7,8 +7,8 @@ import { getEntry } from '@/core/collection'
 import { peekPlayableMark } from '@/core/playable'
 import { Logger } from '@/utils/logger'
 
-import SettingsSheet from '../components/SettingsSheet.vue'
-import HomeRail from '../components/HomeRail.vue'
+import SettingsSheet from '@/app/components/SettingsSheet.vue'
+import HomeRail from '@/app/components/HomeRail.vue'
 import { useHomeDiscovery } from './home-discovery'
 import HomeDiscoveryTile from './HomeDiscoveryTile.vue'
 

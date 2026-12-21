@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { Bridge } from '@/bridge'
@@ -6,9 +7,10 @@ import {
   entryCount,
   forgetCollection,
   initCollection,
+  pullFromAniListByNick,
+  type PullResult,
   pullFromShikimori,
   type PullMode,
-  type ShikiPullResult,
 } from '@/core/collection'
 import { datasetStatus, initDatasetNames } from '@/core/dataset-names'
 import DataCheck from '../../../../../packages/settings/DataCheck.vue'
@@ -70,28 +72,45 @@ const cleared = ref(false)
  *  «Удалить» рядом с ней исчезает вместе с пустым списком. */
 const clearBtn = ref<HTMLButtonElement | null>(null)
 
-/** Ник на Шикимори. Списывается с памяти настроек один раз: общий объект настроек
+/** Ники для импорта. Списывается с памяти настроек один раз: общий объект настроек
  * не реактивен, и v-model по его полю не показал бы набранное. */
-const shikiNick = ref(settings.shikiNick)
+const sources = ['Шикимори', 'AniList'] as const
+const source = ref<(typeof sources)[number]>('Шикимори')
+const names = ref({ Шикимори: settings.shikiNick, AniList: settings.anilistNick })
+const importNick = computed({
+  get: () => names.value[source.value],
+  set: (nick: string) => {
+    names.value[source.value] = nick
+  },
+})
 
 /** Кнопка переноса списка: запасная цель возврата фокуса после переноса — кнопки
  *  вопроса, с которых его начали, к этому времени нет в разметке. */
-const shikiBtn = ref<HTMLButtonElement | null>(null)
+const importBtn = ref<HTMLButtonElement | null>(null)
 
-/** Занятость и ответы Шикимори держатся отдельно от общих busy/error/note. Перенос
+/** Занятость и ответы импорта держатся отдельно от общих busy/error/note. Перенос
  * списка идёт минутами, и общая занятость гасила бы кнопки своих данных. */
-const shikiBusy = ref(false)
-const shikiError = ref('')
-const shikiReport = ref<ShikiPullResult | null>(null)
-const shikiReportButton = ref<HTMLButtonElement | null>(null)
+const importBusy = ref(false)
+const importError = ref('')
+const importReport = ref<
+  | (PullResult & {
+      nick: string
+      source: string
+      lostTitles: string[]
+      lost: number
+      dated?: number
+    })
+  | null
+>(null)
+const importReportButton = ref<HTMLButtonElement | null>(null)
 const reportPage = ref(0)
 const REPORT_TITLES_PER_PAGE = 3
 const reportPages = computed(
-  () => 1 + Math.ceil((shikiReport.value?.lostTitles.length ?? 0) / REPORT_TITLES_PER_PAGE),
+  () => 1 + Math.ceil((importReport.value?.lostTitles.length ?? 0) / REPORT_TITLES_PER_PAGE),
 )
 const reportTitles = computed(() => {
   const start = (reportPage.value - 1) * REPORT_TITLES_PER_PAGE
-  return shikiReport.value?.lostTitles.slice(start, start + REPORT_TITLES_PER_PAGE) ?? []
+  return importReport.value?.lostTitles.slice(start, start + REPORT_TITLES_PER_PAGE) ?? []
 })
 
 const listCount = ref(0)
@@ -105,9 +124,11 @@ const datasetText = ref('')
 const datasetStale = ref(false)
 
 const kodikStatus = ref({ text: '', stale: false })
-onBeforeUnmount(watchKodikStatus((status) => {
-  kodikStatus.value = status
-}))
+onBeforeUnmount(
+  watchKodikStatus((status) => {
+    kodikStatus.value = status
+  }),
+)
 
 /** Порог, после которого возраст датасета подсвечивается. Тридцать дней — это три
  * пропущенные недельные сборки: одна могла упасть случайно, три значат, что расписание уснуло. */
@@ -279,15 +300,22 @@ function onCloudChanged(): void {
 
 /** Ник запоминается сразу по уходу из поля, а не только после переноса: набирать
  * его заново на телевизоре пультом — то ещё удовольствие. */
-function onShikiNick(): void {
-  const clean = shikiNick.value.trim()
-  shikiNick.value = clean
-  void saveSetting('shikiNick', 'am_shiki_nick', clean)
+function chooseSource(name: (typeof sources)[number]): void {
+  source.value = name
+  importError.value = ''
+  importReport.value = null
 }
 
-/** Нажатие на перенос с Шикимори: сначала вопрос, действие потом. */
-function onShikiAsk(): void {
-  shikiError.value = ''
+function onImportNick(): void {
+  const clean = importNick.value.trim()
+  importNick.value = clean
+  if (source.value === 'AniList') void saveSetting('anilistNick', 'am_anilist_nick', clean)
+  else void saveSetting('shikiNick', 'am_shiki_nick', clean)
+}
+
+/** Нажатие на перенос по никнейму: сначала вопрос, действие потом. */
+function onImportAsk(): void {
+  importError.value = ''
   detail.value = 'import'
 }
 
@@ -301,30 +329,35 @@ function showTags(): void {
   detail.value = 'tags'
 }
 
-/** Перенос списка с Шикимори по нику. Способы те же два, и вопрос тот же: замена вычищает
+/** Перенос списка по никнейму. Способы те же два, и вопрос тот же: замена вычищает
  * всё, включая перенесённое с AniList и добавленное руками. */
-function onShikiPull(mode: PullMode): void {
-  if (shikiBusy.value) return
+function onImportPull(mode: PullMode): void {
+  if (importBusy.value) return
   detail.value = null
 
   void (async () => {
-    shikiBusy.value = true
-    shikiError.value = ''
+    importBusy.value = true
+    importError.value = ''
 
     try {
       // Ник сохраняется до переноса, а не после: перенос долгий, и уйти с экрана посреди него человек вправе.
-      onShikiNick()
+      onImportNick()
 
-      const done = await pullFromShikimori(shikiNick.value, mode)
+      const nick = importNick.value
+      const provider = source.value
+      const done =
+        provider === 'AniList'
+          ? { nick, lost: 0, lostTitles: [], ...(await pullFromAniListByNick(nick, mode)) }
+          : await pullFromShikimori(nick, mode)
       await readState()
 
-      shikiReport.value = done
+      importReport.value = { source: provider, ...done }
       if (openDoor.value === 'list' && detail.value === null) showReport()
     } catch (e) {
-      shikiError.value = describe(e)
+      importError.value = describe(e)
       if (openDoor.value === 'list' && detail.value === null) detail.value = 'import-error'
     } finally {
-      shikiBusy.value = false
+      importBusy.value = false
     }
   })()
 }
@@ -502,7 +535,20 @@ onMounted(() => {
         <dl class="am-settings-facts">
           <div>
             <dt>Источник</dt>
-            <dd>Шикимори</dd>
+            <dd class="am-settings-actions">
+              <button
+                v-for="name in sources"
+                :key="name"
+                class="am-btn"
+                :class="{ 'am-btn--soft': name !== source }"
+                type="button"
+                :aria-pressed="name === source"
+                :disabled="importBusy"
+                @click="chooseSource(name)"
+              >
+                {{ name }}
+              </button>
+            </dd>
           </div>
           <div>
             <dt>Текущий список</dt>
@@ -512,33 +558,33 @@ onMounted(() => {
 
         <div class="am-settings-form">
           <label class="am-settings-field">
-            <span>Имя пользователя</span>
+            <span>Никнейм {{ source }}</span>
             <input
-              v-model="shikiNick"
+              v-model="importNick"
               class="am-input"
               type="text"
-              :disabled="shikiBusy"
-              @change="onShikiNick"
+              :disabled="importBusy"
+              @change="onImportNick"
             />
           </label>
           <button
-            ref="shikiBtn"
+            ref="importBtn"
             class="am-btn am-btn--soft am-shiki-import"
             type="button"
-            :disabled="shikiBusy || !shikiNick.trim()"
-            :aria-busy="shikiBusy"
-            @click="onShikiAsk"
+            :disabled="importBusy || !importNick.trim()"
+            :aria-busy="importBusy"
+            @click="onImportAsk"
           >
-            <span v-if="shikiBusy" class="am-shiki-import__spin" aria-hidden="true" />
-            {{ shikiBusy ? 'Переносим…' : 'Перенести список' }}
+            <span v-if="importBusy" class="am-shiki-import__spin" aria-hidden="true" />
+            {{ importBusy ? 'Переносим…' : 'Перенести список' }}
           </button>
         </div>
 
-        <p v-if="shikiBusy" class="am-meta" role="status">Идёт перенос, не закрывайте окно.</p>
-        <div v-if="shikiReport || shikiError" class="am-settings-actions">
+        <p v-if="importBusy" class="am-meta" role="status">Идёт перенос, не закрывайте окно.</p>
+        <div v-if="importReport || importError" class="am-settings-actions">
           <button
-            v-if="shikiReport"
-            ref="shikiReportButton"
+            v-if="importReport"
+            ref="importReportButton"
             class="am-btn"
             type="button"
             @click="showReport"
@@ -546,7 +592,7 @@ onMounted(() => {
             Последний отчёт
           </button>
           <button
-            v-if="shikiError"
+            v-if="importError"
             class="am-btn am-settings-danger"
             type="button"
             @click="detail = 'import-error'"
@@ -653,9 +699,7 @@ onMounted(() => {
             :aria-checked="adultMode === mode.value"
             @click="setAdultMode(mode.value)"
           >
-            <span class="am-adult-chip" :class="`am-adult-chip--${mode.chip}`" aria-hidden="true"
-              >18+</span
-            >
+            <AgeBadge :tone="mode.chip" aria-hidden="true" />
             {{ mode.title }}
           </button>
         </div>
@@ -670,15 +714,11 @@ onMounted(() => {
           </p>
           <div class="am-adult-note">
             <p>
-              <span class="am-adult-chip am-adult-chip--red" aria-label="Красная метка 18+"
-                >18+</span
-              >
+              <AgeBadge tone="red" />
               <span>Хентай и сексуальный контент по метке AniList.</span>
             </p>
             <p>
-              <span class="am-adult-chip am-adult-chip--blue" aria-label="Синяя метка 18+"
-                >18+</span
-              >
+              <AgeBadge tone="blue" />
               <span>Теги потенциально неприемлемого контента. Например, нагота.</span>
             </p>
           </div>
@@ -705,11 +745,15 @@ onMounted(() => {
           </div>
           <div>
             <dt>База названий</dt>
-            <dd :class="{ 'am-fact__value--stale': datasetStale }"><DataCheck source="names" @checked="showDatasetStatus">{{ datasetText }}</DataCheck></dd>
+            <dd :class="{ 'am-fact__value--stale': datasetStale }">
+              <DataCheck source="names" @checked="showDatasetStatus">{{ datasetText }}</DataCheck>
+            </dd>
           </div>
           <div>
             <dt>Индекс Kodik</dt>
-            <dd :class="{ 'am-fact__value--stale': kodikStatus.stale }"><DataCheck source="kodik">{{ kodikStatus.text }}</DataCheck></dd>
+            <dd :class="{ 'am-fact__value--stale': kodikStatus.stale }">
+              <DataCheck source="kodik">{{ kodikStatus.text }}</DataCheck>
+            </dd>
           </div>
         </dl>
         <div class="am-settings-actions">
@@ -742,7 +786,7 @@ onMounted(() => {
 
       <SettingsSheet
         :open="detail === 'import'"
-        title="Перенос с Шикимори"
+        :title="`Перенос с ${source}`"
         icon="list"
         initial-focus=".am-settings-cancel"
         detail
@@ -751,7 +795,7 @@ onMounted(() => {
         <dl class="am-settings-facts">
           <div>
             <dt>Профиль</dt>
-            <dd>{{ shikiNick.trim() }}</dd>
+            <dd>{{ importNick.trim() }}</dd>
           </div>
           <div>
             <dt>Текущий список</dt>
@@ -763,10 +807,10 @@ onMounted(() => {
           <button class="am-btn am-settings-cancel" type="button" @click="detail = null">
             Отмена
           </button>
-          <button class="am-btn am-settings-danger" type="button" @click="onShikiPull('replace')">
+          <button class="am-btn am-settings-danger" type="button" @click="onImportPull('replace')">
             Заменить список
           </button>
-          <button class="am-btn am-btn--soft" type="button" @click="onShikiPull('merge')">
+          <button class="am-btn am-btn--soft" type="button" @click="onImportPull('merge')">
             Дополнить список
           </button>
         </template>
@@ -776,37 +820,37 @@ onMounted(() => {
         :open="detail === 'report'"
         v-model:page="reportPage"
         :page-count="reportPages"
-        :return-focus="() => shikiReportButton"
+        :return-focus="() => importReportButton"
         title="Отчёт о переносе"
         icon="list"
         detail
         @close="detail = null"
       >
-        <template v-if="shikiReport">
+        <template v-if="importReport">
           <dl v-if="reportPage === 0" class="am-settings-facts">
             <div>
-              <dt>Профиль Шикимори</dt>
-              <dd>{{ shikiReport.nick }}</dd>
+              <dt>Профиль {{ importReport.source }}</dt>
+              <dd>{{ importReport.nick }}</dd>
             </div>
             <div>
               <dt>Записей в списке</dt>
-              <dd>{{ shikiReport.total }}</dd>
+              <dd>{{ importReport.total }}</dd>
             </div>
-            <div v-if="shikiReport.mode === 'merge'">
+            <div v-if="importReport.mode === 'merge'">
               <dt>Добавлено / обновлено</dt>
-              <dd>{{ shikiReport.added }} / {{ shikiReport.updated }}</dd>
+              <dd>{{ importReport.added }} / {{ importReport.updated }}</dd>
             </div>
             <div v-else>
               <dt>Результат</dt>
               <dd>Список заменён</dd>
             </div>
-            <div>
+            <div v-if="importReport.source === 'Шикимори'">
               <dt>Перенесено дат просмотра</dt>
-              <dd>{{ shikiReport.dated }}</dd>
+              <dd>{{ importReport.dated }}</dd>
             </div>
-            <div>
+            <div v-if="importReport.source === 'Шикимори'">
               <dt>Без соответствия в AniList</dt>
-              <dd>{{ shikiReport.lost }}</dd>
+              <dd>{{ importReport.lost }}</dd>
             </div>
           </dl>
           <template v-else>
@@ -816,12 +860,12 @@ onMounted(() => {
             </ul>
             <p
               v-if="
-                reportPage + 1 === reportPages && shikiReport.lost > shikiReport.lostTitles.length
+                reportPage + 1 === reportPages && importReport.lost > importReport.lostTitles.length
               "
               class="am-meta"
             >
               Других записей без соответствия:
-              {{ shikiReport.lost - shikiReport.lostTitles.length }}
+              {{ importReport.lost - importReport.lostTitles.length }}
             </p>
           </template>
         </template>
@@ -829,13 +873,13 @@ onMounted(() => {
 
       <SettingsSheet
         :open="detail === 'import-error'"
-        :return-focus="() => shikiBtn"
+        :return-focus="() => importBtn"
         title="Ошибка переноса"
         detail
         compact
         @close="detail = null"
       >
-        <p class="am-error" role="alert">{{ shikiError }}</p>
+        <p class="am-error" role="alert">{{ importError }}</p>
       </SettingsSheet>
 
       <SettingsSheet
@@ -886,7 +930,7 @@ onMounted(() => {
         @close="detail = null"
       >
         <p class="am-adult-tag-hint">
-          <span class="am-adult-chip am-adult-chip--blue">18+</span>
+          <AgeBadge tone="blue" />
           <span>Тайтл скрывается, когда доля выбранного тега достигает порога.</span>
         </p>
         <div class="am-adult-tag-list">

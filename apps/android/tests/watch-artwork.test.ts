@@ -2,8 +2,8 @@ import { effectScope } from 'vue'
 import { expect, it, vi } from 'vitest'
 
 import type { WatchRow } from '@/app/screens/player-keep'
-import { useWatchArtwork } from '@/app/screens/watch-artwork'
-import { watchSourceArtwork } from '@/app/screens/watch-history'
+import { useWatchArtwork } from '../../../packages/discovery/shelves/watch-artwork'
+import { watchSourceArtwork } from '../../../packages/discovery/shelves/watch-history'
 
 vi.mock('@/api/episode-previews', () => ({
   exactEpisodePreview: () => null,
@@ -11,7 +11,9 @@ vi.mock('@/api/episode-previews', () => ({
 }))
 vi.mock('@/api/video-sources', () => ({ setupVideoSources: () => {} }))
 vi.mock('@/core/dataset-names', () => ({ datasetMalId: () => 231 }))
-vi.mock('@/app/screens/watch-history', () => ({ watchSourceArtwork: vi.fn() }))
+vi.mock('../../../packages/discovery/shelves/watch-history', () => ({
+  watchSourceArtwork: vi.fn(),
+}))
 
 it('даёт недавней серии только кадр, даже если у её тайтла есть постер', async () => {
   const row: WatchRow = {

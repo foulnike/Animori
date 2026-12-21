@@ -6,16 +6,19 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { fetchMalIds } from '@/api/anilist-media'
 import { fetchAiringSchedules, fetchPopularOngoing, type AiringEntry } from '@/api/anilist-schedule'
 import { adultAllowed, hiddenCount, keepAllowed } from '@/core/adult'
+import { getEntry } from '@/core/collection'
+import { tileProgress, tileScore, type TileRow } from '../tile-row'
 import { dbGet, dbSet } from '@/core/db'
-import { peekLook, warmLooks } from '@/core/media-looks'
+import { peekLook, warmLooks, SOON_STATUS } from '@/core/media-looks'
 import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import {
   onPlayableChange,
   peekPlayable,
+  peekPlayableMark,
   primePlayable,
   requestPlayable,
   type PlayAsk,
-  type PlayState,
+  type PlayMark,
 } from '@/core/playable'
 import { Logger } from '@/utils/logger'
 
@@ -51,6 +54,7 @@ const MONTHS = [
 ] as const
 
 const WEEK_DAYS = 7
+const WINDOW_DAYS = WEEK_DAYS * 2 + 1
 
 /** По скольку имён просить за заход: источники отвечают по одному. */
 const NAME_CHUNK = 6
@@ -72,7 +76,10 @@ export const OWN_STATUSES: readonly string[] = statusList()
   .filter((key) => key !== 'DROPPED')
 
 /** Один выход в строке календаря. Поля названы так, как их зовёт плитка. */
-export interface WeekRow {
+export interface WeekRow extends Pick<
+  TileRow,
+  'score' | 'done' | 'own' | 'listStatus' | 'ongoing' | 'soon' | 'adult' | 'regulated'
+> {
   key: string
   mediaId: number
   episode: number
@@ -87,7 +94,7 @@ export interface WeekRow {
   /** Цвет обложки: подложка, пока картинка едет. */
   color: string | null
   /** Есть ли выход у источников видео. `null` — ещё не спрашивали, и знака не будет. */
-  play: PlayState | null
+  play: PlayMark | null
   aired: boolean
 }
 
@@ -133,9 +140,9 @@ export function hourText(stamp: number): string {
 
 /** Подпись недели: «15 — 21 сентября». Месяц и год появляются, только
     когда они разные: внутри одного месяца они бы только мешали. */
-export function weekText(start: number): string {
+export function weekText(start: number, count = WEEK_DAYS): string {
   const from = new Date(start)
-  const to = new Date(addDays(start, WEEK_DAYS - 1))
+  const to = new Date(addDays(start, count - 1))
 
   const fromMonth = MONTHS[from.getMonth()] ?? ''
   const toMonth = MONTHS[to.getMonth()] ?? ''
@@ -172,6 +179,9 @@ function toRow(entry: AiringEntry, at: number): WeekRow {
   const look = peekLook(entry.mediaId)
   const time = hourText(at)
   const aired = at <= Date.now()
+  const mine = getEntry(entry.mediaId)
+  const status = look?.status ?? entry.poster?.status
+  const soon = !aired && status === SOON_STATUS
 
   return {
     key: `${entry.mediaId}|${entry.airingAt}`,
@@ -181,16 +191,27 @@ function toRow(entry: AiringEntry, at: number): WeekRow {
     time,
     title: titleOf(entry),
     facts: factsOf(entry.episode, time, aired),
-    cover: look?.cover ?? null,
-    color: look?.color ?? null,
-    play: peekPlayable(entry.mediaId),
+    cover: look?.cover ?? entry.poster?.cover ?? null,
+    score: tileScore(look?.averageScore ?? entry.poster?.averageScore ?? null),
+    ...tileProgress(mine, look?.episodes ?? entry.poster?.episodes ?? mine?.episodes ?? null, soon),
+    ongoing: status === 'RELEASING' || look?.airingEpisode != null,
+    soon,
+    adult: entry.isAdult,
+    regulated: !entry.isAdult && entry.regulated,
+    color: look?.color ?? entry.poster?.color ?? null,
+    play: peekPlayableMark(entry.mediaId),
     aired,
   }
 }
 
 /** Раскладывает выходы по семи дням недели, начиная с `start`. Дни строятся всегда, даже пустые:
  *  клетка без выходов говорит «здесь ничего», а пропущенная не говорит ничего. */
-export function buildDays(entries: AiringEntry[], start: number, today: number): WeekDay[] {
+export function buildDays(
+  entries: AiringEntry[],
+  start: number,
+  today: number,
+  count = WEEK_DAYS,
+): WeekDay[] {
   const buckets = new Map<number, WeekRow[]>()
 
   for (const entry of entries) {
@@ -204,17 +225,19 @@ export function buildDays(entries: AiringEntry[], start: number, today: number):
 
   const out: WeekDay[] = []
 
-  for (let i = 0; i < WEEK_DAYS; i += 1) {
+  for (let i = 0; i < count; i += 1) {
     const key = addDays(start, i)
     const date = new Date(key)
+    const weekday = (date.getDay() + 6) % 7
     const rows = buckets.get(key) ?? []
     rows.sort((a, b) => a.at - b.at)
 
     out.push({
       key,
-      word: DAY_SHORT[i] ?? '',
+      word: DAY_SHORT[weekday] ?? '',
       num: String(date.getDate()),
-      title: `${DAY_FULL[i] ?? ''}, ${date.getDate()} ${MONTHS[date.getMonth()] ?? ''}`.trim(),
+      title:
+        `${DAY_FULL[weekday] ?? ''}, ${date.getDate()} ${MONTHS[date.getMonth()] ?? ''}`.trim(),
       today: key === today,
       past: key < today,
       rows,
@@ -225,27 +248,27 @@ export function buildDays(entries: AiringEntry[], start: number, today: number):
 }
 
 /** Ключ кэша расписания в mediaCache: один на все области. */
-const CACHE_KEY = 'schedule:week'
+const CACHE_KEY = 'schedule:tv:15days'
 
 /** Ответ расписания в кэше: сырьё до отбора 18+, неделя и обе области показа. */
 interface CalendarCache {
-  /** Местный понедельник, к которому относится ответ. */
-  monday: number
+  /** Начало окна расписания в местном времени. */
+  start: number
   /** Ответ по областям: «Моё» и «Популярное» спрашиваются разными списками. */
   found: Partial<Record<CalendarScope, AiringEntry[]>>
 }
 
-/** Кэш недели живёт до следующего понедельника: перезагрузка не гоняет сеть. */
+/** Кэш расписания живёт до местной полуночи: перезагрузка не гоняет сеть. */
 async function readCalendarCache(): Promise<CalendarCache | null> {
   const record = await dbGet<{ key: string; data: CalendarCache | null }>('mediaCache', CACHE_KEY)
-  return record?.data?.monday === startKey.value ? record.data : null
+  return record?.data?.start === startKey.value ? record.data : null
 }
 
 /** Кладёт ответ в кэш: неделя и область фиксируются до записи, а не вычитываются на лету. */
 async function writeCalendarCache(found: AiringEntry[]): Promise<void> {
   const area = scope.value
   const known = await readCalendarCache()
-  const data: CalendarCache = known ?? { monday: startKey.value, found: {} }
+  const data: CalendarCache = known ?? { start: startKey.value, found: {} }
   data.found[area] = found
 
   await dbSet('mediaCache', { key: CACHE_KEY, data, ts: Date.now() })
@@ -332,7 +355,9 @@ let popularIds: number[] = []
 
 const days = computed<WeekDay[]>(() => {
   void stamp.value
-  return startKey.value === 0 ? [] : buildDays(entries.value, startKey.value, todayKey.value)
+  return startKey.value === 0
+    ? []
+    : buildDays(entries.value, startKey.value, todayKey.value, WINDOW_DAYS)
 })
 
 /** Показанный день: выбранный, а если его нет в этой неделе — сегодняшний, так смена недели сбрасывает выбор. */
@@ -345,7 +370,9 @@ const shown = computed<WeekDay | null>(() => {
   )
 })
 
-const span = computed<string>(() => (startKey.value === 0 ? '' : weekText(startKey.value)))
+const span = computed<string>(() =>
+  startKey.value === 0 ? '' : weekText(startKey.value, WINDOW_DAYS),
+)
 
 /** Русские имена для выходов показанного дня, а не всей недели: в чужом показе за неделю набирается
  *  восемь десятков тайтлов. Подпись без имени нечитаема, но держать из-за неё экран незачем. */
@@ -487,7 +514,7 @@ async function fetchWeek(mediaIds: number[]): Promise<void> {
     }
 
     const from = Math.floor(startKey.value / 1000) - 1
-    const to = Math.floor(addDays(startKey.value, WEEK_DAYS) / 1000) + 1
+    const to = Math.floor(addDays(startKey.value, WINDOW_DAYS) / 1000) + 1
     const found = await fetchAiringSchedules(ids, from, to)
     if (mine !== run) return
 
@@ -514,7 +541,7 @@ async function fetchWeek(mediaIds: number[]): Promise<void> {
 
 async function load(mediaIds: number[]): Promise<void> {
   const now = Date.now()
-  startKey.value = weekStart(now)
+  startKey.value = addDays(dayStart(now), -WEEK_DAYS)
   todayKey.value = dayStart(now)
   picked.value = 0
 
@@ -535,7 +562,7 @@ async function load(mediaIds: number[]): Promise<void> {
 /** Смена области показа: неделя та же, выбор дня тот же, меняется только наполнение. Повторное нажатие
  *  ничего не делает, только если показ не пуст: пустой — это и «ничего не вышло», и «запрос не дошёл». */
 async function setScope(next: CalendarScope, mediaIds: number[]): Promise<void> {
-  if (startKey.value !== weekStart(Date.now())) {
+  if (todayKey.value !== dayStart(Date.now())) {
     scope.value = next
     await load(mediaIds)
     return
@@ -552,7 +579,7 @@ async function setScope(next: CalendarScope, mediaIds: number[]): Promise<void> 
   // Занято уже на чтение кэша: смена заканчивается либо показом, либо сетью.
   busy.value = true
 
-  // Смена области первым делом смотрит в кэш: ответ у него есть до понедельника.
+  // Смена области первым делом смотрит в кэш: ответ у него есть до полуночи.
   const cache = await readCalendarCache()
   const found = cache?.found[next]
   if (found !== undefined) {

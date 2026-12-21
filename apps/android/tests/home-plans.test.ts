@@ -1,6 +1,6 @@
 import { createApp, h } from 'vue'
 import { expect, it, vi } from 'vitest'
-import HomePlans from '@/app/screens/HomePlans.vue'
+import HomePlans from '../../../packages/discovery/shelves/HomePlans.vue'
 import type { toTileRow } from '@/app/tile-row'
 
 const source = vi.hoisted(() => ({

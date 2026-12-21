@@ -142,24 +142,27 @@
   font-weight: 550;
 }
 
-.am-pill + .am-pill:not(.am-pill--adult, .am-pill--regulated) {
+.am-pill + .am-pill {
   padding-left: 6px;
   border-inline-start: 1px solid rgb(255 255 255 / 22%);
 }
 
-.am-pill--regulated,
-.am-pill--adult {
-  padding: 2px 6px;
-  border-radius: var(--am-poster-radius);
-  background: #254c83;
-}
-
-.am-pill--adult {
-  background: #a82d43;
-}
-
 .am-pill--mine {
-  color: #ffd584;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: #eef3fb;
+  background: color-mix(in srgb, var(--am-veil) 70%, transparent);
+  border: 1px solid rgb(var(--am-accent-rgb) / 0.65);
+  border-radius: 3px;
+}
+.am-pill--mine :deep(.am-tile-mark) {
+  width: 12px;
+  height: 12px;
+  color: inherit;
 }
 
 .am-acts {

@@ -356,7 +356,7 @@ onBeforeUnmount(() => {
 
       <div v-else-if="!asked" class="am-empty am-search__empty">
         <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-        <h2>Поиск по названию аниме</h2>
+        <h2>Начните вводить название</h2>
       </div>
 
       <div v-else-if="trouble && rows.length === 0" class="am-empty am-search__empty">

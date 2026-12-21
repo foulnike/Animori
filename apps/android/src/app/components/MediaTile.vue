@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Плитка аниме. Действия витрины доступны через меню долгого нажатия.
 import { computed } from 'vue'
 
 import type { PlayMark } from '@/core/playable'
 
 import { playMarkLabel, releaseWord, soonHint, soonWord, statusGlyph, statusWord } from '../labels'
-import ArtworkImage from './ArtworkImage.vue'
+import ArtworkImage from '../../../../../packages/discovery/shelves/ArtworkImage.vue'
 import SakuraBloom from './SakuraBloom.vue'
-import TileMark from './TileMark.vue'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 
 interface Props {
   title: string
@@ -90,10 +91,6 @@ const playMark = computed(() => (props.soon ? null : props.play))
 /** Подсказка метки: сам знак без подписи, всё словами говорится здесь. */
 const playHint = computed(() => playMarkLabel(playMark.value))
 
-const ageHint = computed(() =>
-  props.adult ? '18+. Сексуальный контент' : '18+. Потенциально неприемлемые теги',
-)
-
 const listGlyph = computed(() => statusGlyph(props.listStatus))
 const listHint = computed(() => statusWord(props.listStatus))
 </script>
@@ -116,17 +113,12 @@ const listHint = computed(() => statusWord(props.listStatus))
 
         <span class="am-tile__sheen" aria-hidden="true" />
 
-        <span
+        <AgeBadge
           v-if="adult || regulated"
-          v-tip="ageHint"
+          :tone="adult ? 'red' : 'blue'"
           class="am-tile__age"
           :class="{ 'am-tile__age--regulated': !adult }"
-          role="img"
-          :aria-label="ageHint"
-        >
-          <TileMark v-if="!adult" name="tag" />
-          18+
-        </span>
+        />
 
         <span
           v-if="score"
@@ -140,7 +132,12 @@ const listHint = computed(() => statusWord(props.listStatus))
         </span>
 
         <slot name="poster" />
-        <span v-if="listHint || soon || own || playMark !== null" class="am-tile__edge">
+        <span
+          v-if="$slots.rank || listHint || soon || own || playMark !== null"
+          class="am-tile__edge"
+          :class="{ 'am-tile__edge--rank': $slots.rank }"
+        >
+          <slot name="rank" />
           <span v-if="listHint || soon" class="am-tile__states">
             <span
               v-if="listHint"
@@ -282,12 +279,12 @@ const listHint = computed(() => statusWord(props.listStatus))
 .am-tile__age,
 .am-tile__score {
   position: absolute;
-  top: 5px;
+  top: 8px;
   display: inline-flex;
-  gap: 2px;
+  gap: 4px;
   align-items: center;
   min-height: 22px;
-  padding-inline: 4px;
+  padding-inline: 6px;
   border-radius: 3px;
   font-size: 11px;
   font-weight: 700;
@@ -298,16 +295,11 @@ const listHint = computed(() => statusWord(props.listStatus))
 }
 
 .am-tile__age {
-  left: 5px;
-  background: #a82d43;
-}
-
-.am-tile__age--regulated {
-  background: #254c83;
+  left: 8px;
 }
 
 .am-tile__score {
-  right: 5px;
+  right: 8px;
   background: #101725eb;
 }
 
@@ -315,9 +307,9 @@ const listHint = computed(() => statusWord(props.listStatus))
   position: absolute;
   inset: auto 0 0;
   display: flex;
-  gap: 3px;
+  gap: 7px;
   align-items: center;
-  padding: 18px 5px 8px;
+  padding: 18px 8px 8px;
   background: linear-gradient(transparent, #090e19ed 66%);
   color: var(--am-on-art);
   font-size: 11px;
@@ -392,13 +384,13 @@ const listHint = computed(() => statusWord(props.listStatus))
 }
 
 .am-tile__details {
-  gap: 3px;
+  gap: 7px;
   margin-inline-start: auto;
   color: #c5cedd;
   font-variant-numeric: tabular-nums;
 }
 
-.am-tile :is(.am-tile__age, .am-tile__score, .am-tile__soon, .am-tile__extras) .am-tile-mark {
+.am-tile :is(.am-tile__score, .am-tile__soon, .am-tile__extras) .am-tile-mark {
   width: 11px;
   height: 11px;
   color: inherit;
@@ -584,6 +576,27 @@ html[data-am-family='standard'] .am-tile__name {
   display: none;
 }
 
+@container poster (max-width: 156px) {
+  .am-tile__edge {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  .am-tile__details {
+    gap: 3px;
+  }
+  .am-tile__age,
+  .am-tile__score {
+    top: 5px;
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  .am-tile__age {
+    left: 5px;
+  }
+  .am-tile__score {
+    right: 5px;
+  }
+}
 @container poster (max-width: 136px) {
   .am-tile__age,
   .am-tile__score {
@@ -599,7 +612,6 @@ html[data-am-family='standard'] .am-tile__name {
   .am-tile__score {
     right: 4px;
   }
-  .am-tile__age .am-tile-mark,
   .am-tile__full {
     display: none;
   }
@@ -626,8 +638,10 @@ html[data-am-family='standard'] .am-tile__name {
 }
 
 @container poster (max-width: 99px) {
-  .am-tile__score .am-tile-mark {
-    display: none;
+  .am-tile__age + .am-tile__score {
+    top: 25px;
+    right: auto;
+    left: 4px;
   }
   .am-tile__edge {
     flex-wrap: wrap;
@@ -635,5 +649,21 @@ html[data-am-family='standard'] .am-tile__name {
   .am-tile__details {
     min-width: max-content;
   }
+}
+.am-tile__edge--rank {
+  --rank-position: static;
+  flex-wrap: nowrap;
+}
+.am-tile__edge--rank .am-tile__states {
+  position: absolute;
+  bottom: calc(100% - 12px);
+  left: 5px;
+  max-width: calc(100% - 10px);
+  padding: 2px;
+  background: rgb(10 14 23 / 75%);
+  border-radius: 4px;
+}
+.am-tile__edge--rank .am-tile__details {
+  min-width: 0;
 }
 </style>

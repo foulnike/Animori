@@ -216,6 +216,11 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 
+.am-modal__box:has(.am-modal__body:focus-visible) {
+  outline: 2px solid var(--am-accent);
+  outline-offset: -2px;
+}
+
 /* Кегль и полоса — под чтение с трёх метров, а не под сводку карточки: то же описание,
    но заметно крупнее. Остальное — абзацы, ссылки, спойлеры — одето самим RichText. */
 .am-about--zoom {

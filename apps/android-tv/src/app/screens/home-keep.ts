@@ -49,3 +49,5 @@ export async function purgeAdultPick(): Promise<void> {
   homePick.value = { ...pick, genres, tags }
   dropFeed()
 }
+
+export const lastStudio = ref<number>()

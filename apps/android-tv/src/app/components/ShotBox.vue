@@ -30,6 +30,9 @@ const broken = ref(false)
 
 /** Номер кадра в просмотре; −1 — просмотр закрыт. */
 const look = ref(-1)
+const frame = ref<{ index: number; url: string } | null>(null)
+let frameRequest = 0
+const reverseFrame = ref(false)
 
 const reel = ref(false)
 
@@ -82,25 +85,39 @@ const cells = computed<MediaShot[]>(() =>
 /** Показывать ли плитку: без кадров и без трейлера показывать нечего. */
 const empty = computed<boolean>(() => shots.value.length === 0 && reelTrailer.value === null)
 
-const nowShot = computed<MediaShot | null>(() => shots.value[look.value] ?? null)
-
-/** Подпись счётчика кадров: «12 из 55». */
-const lookText = computed<string>(() =>
-  shots.value.length === 0 ? '' : `${look.value + 1} из ${shots.value.length}`,
+const lookText = computed(() =>
+  frame.value ? `${frame.value.index + 1} из ${shots.value.length}` : '',
 )
 
-/** Открывает просмотр на кадре. Номер зажимается по списку: у тайтла с одним кадром
- * стрелки всё равно показываются, и шаг за край вернул бы пустоту. */
 function openLook(at: number): void {
-  if (shots.value.length === 0) return
-  look.value = Math.min(Math.max(at, 0), shots.value.length - 1)
+  const index = Math.min(Math.max(at, 0), shots.value.length - 1)
+  const shot = shots.value[index]
+  if (!shot) return
+  frameRequest++
+  look.value = index
+  frame.value = { index, url: shot.original }
 }
 
-/** Шаг по кадрам с заворотом: с последнего — на первый. */
-function stepLook(by: number): void {
+/** Текущий кадр виден, пока следующий декодируется. */
+async function stepLook(by: number): Promise<void> {
   const count = shots.value.length
-  if (count === 0) return
-  look.value = (look.value + by + count) % count
+  if (count < 2) return
+  const index = (look.value + by + count) % count
+  const shot = shots.value[index]!
+  const request = ++frameRequest
+  look.value = index
+  if (frame.value?.index === index) return
+
+  const image = new Image()
+  image.src = shot.original
+  const url = await image.decode().then(
+    () => shot.original,
+    () => shot.preview,
+  )
+  if (request === frameRequest && look.value === index) {
+    reverseFrame.value = by < 0
+    frame.value = { index, url }
+  }
 }
 
 /** Открывает трейлер: окном, если площадка встраивается, иначе наружу. Встраивание
@@ -170,6 +187,8 @@ function onKey(event: KeyboardEvent): void {
 }
 
 async function load(): Promise<void> {
+  frameRequest++
+  frame.value = null
   const mine = ++run
 
   shots.value = []
@@ -343,11 +362,15 @@ watch(() => [props.mediaId, props.malId], load)
 
   <!-- ПРОСМОТР КАДРА. Один кадр во весь экран, шаг по стрелкам и счёт. Полный кадр грузится только здесь. -->
   <Teleport to="body">
-    <div v-if="look >= 0 && nowShot" class="am-look">
+    <div v-if="look >= 0 && frame" class="am-look">
       <button class="am-look__veil" type="button" aria-label="Закрыть" @click="look = -1" />
 
       <div class="am-look__box" role="dialog" aria-modal="true" aria-label="Кадр">
-        <img class="am-look__art" :src="nowShot.original" alt="" decoding="async" />
+        <div class="am-look__stage" :class="{ 'am-look__stage--reverse': reverseFrame }">
+          <Transition name="am-look-frame">
+            <img :key="frame.index" class="am-look__art" :src="frame.url" alt="" />
+          </Transition>
+        </div>
 
         <div class="am-look__row">
           <button
@@ -694,14 +717,36 @@ watch(() => [props.mediaId, props.malId], load)
   max-height: 100%;
 }
 
-/* Полный кадр вписан, а не обрезан: смотреть пришли на кадр целиком. */
+.am-look__stage {
+  position: relative;
+  width: min(92vw, 1400px, calc((100vh - 144px) * 16 / 9));
+  aspect-ratio: 16/9;
+}
 .am-look__art {
-  display: block;
-  max-width: 100%;
-  max-height: calc(100vh - 130px);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  border-radius: var(--am-r-m);
-  box-shadow: var(--am-sh-2);
+}
+.am-look__stage {
+  overflow: hidden;
+  --shift: calc(100% + 12px);
+}
+.am-look__stage--reverse {
+  --shift: calc(-100% - 12px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .am-look-frame-enter-active,
+  .am-look-frame-leave-active {
+    transition: transform 300ms cubic-bezier(0.22, 0.7, 0.25, 1);
+  }
+  .am-look-frame-enter-from {
+    transform: translateX(var(--shift));
+  }
+  .am-look-frame-leave-to {
+    transform: translateX(calc(-1 * var(--shift)));
+  }
 }
 
 .am-look__row,

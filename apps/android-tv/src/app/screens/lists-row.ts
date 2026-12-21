@@ -40,6 +40,7 @@ export interface Row {
   mediaId: number
   title: string
   facts: string
+  status: string | null
   mark: string | null
   repeat: number
   note: string | null
@@ -164,6 +165,7 @@ export function toRow(entry: SnapshotEntry): Row {
     mediaId: entry.mediaId,
     title: titleOf(entry),
     facts: factsText(look),
+    status: entry.status,
     mark: entry.score10 > 0 ? `★ ${entry.score10.toFixed(1)}` : null,
     repeat: entry.repeat,
     note: entry.notes,

@@ -1,6 +1,11 @@
 <script setup lang="ts">
+import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Строка списка: то же аниме, что на плитке, но в один этаж; два вида — без постера и с миниатюрой.
 // Кнопка правки — сестра строки, а не её содержимое: кнопку в кнопку вложить нельзя, браузер выкидывает её наружу.
+
+import { computed } from 'vue'
+import { statusList } from '../labels'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -8,6 +13,7 @@ const props = withDefaults(
     facts?: string
     cover?: string | null
     color?: string | null
+    status?: string | null
     mark?: string | null
     repeat?: number
     ongoing?: boolean
@@ -16,6 +22,7 @@ const props = withDefaults(
     own?: string | null
     done?: number
     adult?: boolean
+    regulated?: boolean
     /** Показывать ли миниатюру постера слева. */
     art?: boolean
     /** Есть ли что править: вне своих списков записи нет и кнопки тоже. */
@@ -25,6 +32,7 @@ const props = withDefaults(
     facts: '',
     cover: null,
     color: null,
+    status: null,
     mark: null,
     repeat: 0,
     ongoing: false,
@@ -32,6 +40,7 @@ const props = withDefaults(
     own: null,
     done: 0,
     adult: false,
+    regulated: false,
     art: false,
     editable: false,
   },
@@ -52,13 +61,11 @@ function barWidth(): string {
 function barHint(): string {
   return props.own === null ? `Пройдено ${barWidth()}` : `Пройдено: ${props.own}`
 }
+const badge = computed(() => statusList().find((status) => status.key === props.status))
 </script>
 
 <template>
-  <li
-    class="am-row"
-    :class="{ 'am-row--art': art, 'am-row--bar': done > 0, 'am-row--edit': editable }"
-  >
+  <li class="am-row" :class="{ 'am-row--art': art, 'am-row--edit': editable }">
     <button v-tip="title" class="am-row__hit" type="button" @click="emit('open')">
       <img
         v-if="art && cover"
@@ -72,25 +79,29 @@ function barHint(): string {
         {{ title.slice(0, 1) }}
       </span>
 
+      <span v-if="badge" role="img" :aria-label="badge.title" :data-status="badge.key"
+        ><TileMark :name="badge.glyph"
+      /></span>
       <span class="am-row__text">
         <span class="am-row__name">{{ title }}</span>
 
         <span class="am-row__facts">
           <span v-if="facts">{{ facts }}</span>
-          <span v-if="own">{{ own }}</span>
+
           <span v-if="repeat > 0">↻ {{ repeat }}</span>
           <span v-if="ongoing" class="am-row__live">идёт</span>
           <span v-else-if="soon" class="am-row__soon">анонс</span>
-          <span v-if="adult" class="am-row__adult">18+</span>
+          <AgeBadge v-if="adult || regulated" :tone="adult ? 'red' : 'blue'" />
         </span>
       </span>
 
-      <span v-if="mark" class="am-row__mark">{{ mark }}</span>
-
-      <!-- Полоса лежит по нижней кромке строки, а не в колонке текста: шкала во всю ширину сама показывает, где у пройденного конец. -->
-      <span v-if="done > 0" v-tip="barHint()" class="am-line am-row__line">
-        <span class="am-line__fill" :style="{ width: barWidth() }" />
+      <span class="am-row__progress">
+        <span>{{ own }}</span>
+        <span v-if="done > 0" v-tip="barHint()" class="am-line">
+          <span class="am-line__fill" :style="{ width: barWidth() }" />
+        </span>
       </span>
+      <span class="am-row__mark">{{ mark || '—' }}</span>
     </button>
 
     <!-- Знак ползунков, а не карандаш: правятся параметры записи, а не текст. `data-am-beside` говорит
@@ -148,11 +159,6 @@ function barHint(): string {
   min-height: 74px;
   padding: 8px 16px 8px 10px;
   border-radius: var(--am-r-m);
-}
-
-/* Полоса стоит над кромкой, а не на ней: без запаса снизу она легла бы на границу строки и читалась как подчёркивание. */
-.am-row--bar .am-row__hit {
-  padding-bottom: 14px;
 }
 
 /* Отступ под правку держится всегда, а не только под курсором: иначе название с оценкой дёргались при наведении. */
@@ -225,34 +231,6 @@ function barHint(): string {
   color: var(--am-accent);
 }
 
-.am-row__adult {
-  color: var(--am-bad);
-}
-
-/* Полоса пройденного тянется до правого края строки: короткий отрезок посреди не давал
-   шкалы. Поток разметки не трогает — иначе строка с полосой была бы выше. */
-.am-row__line {
-  position: absolute;
-  right: 18px;
-  bottom: 7px;
-  left: 18px;
-  width: auto;
-  height: 4px;
-  border-radius: var(--am-r-cap);
-}
-
-/* В строке с постером полоса начинается от текста, а не из-под обложки: постер выше полосы и перекрывал её левый конец.
-   Край здесь не капсула, а мягкий угол, поэтому справа хватает шестнадцати. */
-.am-row--art .am-row__line {
-  right: 16px;
-  left: 62px;
-}
-
-/* При кнопке правки полоса не дотягивается до края: иначе её конец уходит под круг и сто процентов от девяноста не отличить. */
-.am-row--edit .am-row__line {
-  right: 48px;
-}
-
 .am-row__mark {
   flex: none;
   font-size: 12.5px;
@@ -284,11 +262,6 @@ function barHint(): string {
     border-color var(--am-fast) var(--am-ease),
     opacity var(--am-fast) var(--am-ease);
   transform: translateY(-50%);
-}
-
-/* У строки с полосой середина смещена вниз отступом под шкалу: круг выравнивается по тексту, а не по всей высоте с полосой. */
-.am-row--bar .am-row__edit {
-  top: calc(50% - 4px);
 }
 
 .am-row:hover:where(:not(.am-lite *)) .am-row__edit,

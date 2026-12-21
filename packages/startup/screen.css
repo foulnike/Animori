@@ -105,11 +105,6 @@ body:has(> #boot:not([data-revealing])) > #app {
     calc(12px + var(--am-safe-right, env(safe-area-inset-right, 0px)));
 }
 
-[data-am-start='phone']:not([data-am-family='lain']) .am-start__title {
-  font-family: var(--am-heading-font, Georgia, 'Times New Roman', serif);
-  font-weight: 700;
-}
-
 @media (max-height: 300px) {
   [data-am-start='phone'] .am-start {
     --am-start-mark-size: 18dvh;
@@ -172,13 +167,15 @@ body:has(> #boot:not([data-revealing])) > #app {
 .am-start__title {
   margin: 0;
   font:
-    500 var(--am-start-title-size) / 1.1 system-ui,
-    sans-serif;
+    700 var(--am-start-title-size) / 1.1 Georgia,
+    'Times New Roman',
+    serif;
   letter-spacing: -0.035em;
   animation: am-start-title 530ms cubic-bezier(0.2, 0.72, 0.26, 1) 400ms both;
 }
 
 [data-am-family='lain'] .am-start__title {
+  font-weight: 500;
   font-family: 'Lucida Console', 'Cascadia Mono', ui-monospace, monospace;
   letter-spacing: 0.015em;
   text-shadow: 1px 1px 0 color-mix(in srgb, var(--am-start-signal) 58%, transparent);
@@ -189,6 +186,8 @@ body:has(> #boot:not([data-revealing])) > #app {
   align-items: center;
   gap: 5px;
   margin-block-start: var(--am-start-credit-gap);
+  /* В оптическую ширину подписи входит половина шага тонкого курсора. */
+  margin-inline-end: calc(var(--am-start-signature-size) * -0.05);
   animation: am-start-appear var(--am-start-type-delay) step-end both;
 }
 
@@ -206,42 +205,13 @@ body:has(> #boot:not([data-revealing])) > #app {
   fill: currentColor;
 }
 
-.am-start__letters > g {
-  animation: am-start-appear
-    calc(var(--am-start-type-delay) + var(--am-start-type-step) * var(--am-start-letter)) step-end
-    both;
-}
-
-.am-start__letters > :nth-child(1) {
-  --am-start-letter: 1;
-}
-.am-start__letters > :nth-child(2) {
-  --am-start-letter: 2;
-}
-.am-start__letters > :nth-child(3) {
-  --am-start-letter: 3;
-}
-.am-start__letters > :nth-child(4) {
-  --am-start-letter: 4;
-}
-.am-start__letters > :nth-child(5) {
-  --am-start-letter: 5;
-}
-.am-start__letters > :nth-child(6) {
-  --am-start-letter: 6;
-}
-.am-start__letters > :nth-child(7) {
-  --am-start-letter: 7;
-}
-.am-start__letters > :nth-child(8) {
-  --am-start-letter: 8;
-}
-.am-start__letters > :nth-child(9) {
-  --am-start-letter: 9;
-}
-
 .am-start__cursor {
   fill: var(--am-start-signal, var(--am-start-accent));
+}
+
+/* Одно окно открывает буквы и ровно один участок полосы курсора.
+   Шаг между буквами SVG — 87 единиц, полный ход — 9 × 87. */
+.am-start__type-window {
   transform: translateX(783px);
   animation: am-start-type calc(var(--am-start-type-step) * 9) steps(9, end)
     var(--am-start-type-delay) both;
@@ -355,8 +325,7 @@ body:has(> #boot:not([data-revealing])) > #app {
   .am-start__mark,
   .am-start__title,
   .am-start__credit,
-  .am-start__letters > g,
-  .am-start__cursor,
+  .am-start__type-window,
   .am-start__wait,
   .am-start__wait::before {
     animation: none;

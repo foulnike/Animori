@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Карточка аниме. Состояние списка берётся из памяти — она свежее чужого ответа. Данные в media-card.ts, оформление в media-screen.css. Плиток на доске три, любая может не прийти.
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -99,8 +100,12 @@ function openPlayer(): void {
 }
 
 /** Подсказка метки доступности. Слов на самой метке нет: там только знак. */
-function playHint(state: 'yes' | 'no' | null): string {
-  return state === 'yes' ? 'Можно посмотреть' : 'Нет в каталоге'
+function playHint(state: 'yes' | 'no' | 'checking' | null): string {
+  return state === 'checking'
+    ? 'Проверяем доступность'
+    : state === 'yes'
+      ? 'Можно посмотреть'
+      : 'Нет в каталоге'
 }
 
 /** Клик по описанию раскрывает его окном. Нажатие по ссылке или по спойлеру внутри разметки —
@@ -215,30 +220,38 @@ watch(card, (now) => {
 
               <div class="am-hero__text">
                 <h2 class="am-hero__title">{{ mainTitle }}</h2>
-                <p v-if="card.romaji" class="am-hero__sub">{{ card.romaji }}</p>
-                <p v-if="card.native" class="am-hero__sub">{{ card.native }}</p>
+                <p v-if="card.romaji || card.native" class="am-hero__sub">
+                  {{
+                    [card.romaji, card.native]
+                      .filter((name) => name && name !== mainTitle)
+                      .join(' · ')
+                  }}
+                </p>
 
-                <ul class="am-pills">
+                <ul class="am-pills am-tv-facts">
                   <li v-if="score10 > 0" class="am-pill am-pill--mine">
                     ★ {{ scoreText(score10) }}
                   </li>
-                  <li v-for="item in facts" :key="item" class="am-pill">{{ item }}</li>
-                  <li v-if="card.isAdult" class="am-pill am-pill--adult">18+</li>
+                  <li v-for="item in facts" :key="item">{{ item }}</li>
                   <li
-                    v-if="!card.isAdult && card.tags && regulatedByTags(card.tags)"
-                    class="am-pill am-pill--regulated"
+                    v-if="card.isAdult || (card.tags && regulatedByTags(card.tags))"
+                    class="am-fact-age"
                   >
-                    18+
+                    <AgeBadge :tone="card.isAdult ? 'red' : 'blue'" />
                   </li>
                 </ul>
 
-                <ul v-if="card.genres.length > 0" class="am-pills">
-                  <li v-for="genre in card.genres" :key="genre" class="am-pill am-pill--soft">
+                <ul v-if="card.genres.length > 0" class="am-pills am-tv-genres">
+                  <li v-for="genre in card.genres" :key="genre">
                     {{ genreWord(genre) }}
                   </li>
                 </ul>
 
-                <ul v-if="card.studios.length > 0" class="am-pills">
+                <ul
+                  v-if="card.studios.length > 0"
+                  class="am-pills am-tv-studios"
+                  aria-label="Студии"
+                >
                   <li v-for="studio in card.studios" :key="studio.studioId">
                     <button
                       class="am-pill am-pill--studio"
@@ -359,27 +372,15 @@ watch(card, (now) => {
                 >
                   <span class="am-face__frame">
                     <img
-                      v-if="work.cover"
+                      v-if="work.coverLarge || work.cover"
                       class="am-face__art"
-                      :src="work.cover"
+                      :src="work.coverLarge ?? work.cover ?? undefined"
                       :alt="work.name"
                       loading="lazy"
                       decoding="async"
                     />
                     <span v-else class="am-face__art am-face__art--empty" aria-hidden="true">
                       {{ work.name.slice(0, 1) }}
-                    </span>
-                    <!-- Молчание метки — это «не спрашивали», а не «нет»: пока источники не высказались все, ничего не рисуется. -->
-                    <span
-                      v-if="franchisePlay(work) !== null"
-                      v-tip="playHint(franchisePlay(work))"
-                      class="am-part__play"
-                      :class="{ 'am-part__play--none': franchisePlay(work) === 'no' }"
-                      role="img"
-                      :aria-label="playHint(franchisePlay(work))"
-                    />
-                    <span v-if="franchiseStatus(work)" class="am-face__role">
-                      {{ franchiseStatus(work) }}
                     </span>
                   </span>
                   <span class="am-face__name">{{ franchiseName(work) }}</span>
@@ -388,13 +389,14 @@ watch(card, (now) => {
                   v-else
                   v-tip="franchiseHint(work)"
                   class="am-face__hit am-face__hit--still"
+                  :aria-current="work.mediaId === mediaId ? 'true' : undefined"
                   :class="{ 'am-face__hit--here': work.mediaId === mediaId }"
                 >
                   <span class="am-face__frame">
                     <img
-                      v-if="work.cover"
+                      v-if="work.coverLarge || work.cover"
                       class="am-face__art"
-                      :src="work.cover"
+                      :src="work.coverLarge ?? work.cover ?? undefined"
                       :alt="work.name"
                       loading="lazy"
                       decoding="async"
@@ -402,24 +404,34 @@ watch(card, (now) => {
                     <span v-else class="am-face__art am-face__art--empty" aria-hidden="true">
                       {{ work.name.slice(0, 1) }}
                     </span>
-                    <span
-                      v-if="franchisePlay(work) !== null"
-                      v-tip="playHint(franchisePlay(work))"
-                      class="am-part__play"
-                      :class="{ 'am-part__play--none': franchisePlay(work) === 'no' }"
-                      role="img"
-                      :aria-label="playHint(franchisePlay(work))"
-                    />
-                    <span class="am-face__role am-face__role--here">Текущий</span>
                   </span>
                   <span class="am-face__name">{{ franchiseName(work) }}</span>
                 </div>
 
                 <!-- Год — второй подписью, как озвучка у персонажа: своё место под названием, а не строкой над ним. -->
-                <span class="am-face__voice">{{ work.year ?? '···' }}</span>
+                <span class="am-part__info">
+                  <span>{{ work.year ?? '···' }}</span>
+                  <AgeBadge
+                    v-if="work.isAdult || work.regulated"
+                    :tone="work.isAdult ? 'red' : 'blue'"
+                  />
+                  <span
+                    v-if="franchisePlay(work) !== null"
+                    v-tip="playHint(franchisePlay(work))"
+                    class="am-part__play"
+                    :class="{
+                      'am-part__play--none': franchisePlay(work) === 'no',
+                      'am-checking': franchisePlay(work) === 'checking',
+                    }"
+                    role="img"
+                    :aria-label="playHint(franchisePlay(work))"
+                  />
+                  <span v-if="franchiseStatus(work)" class="am-part__status">{{
+                    franchiseStatus(work)
+                  }}</span>
+                </span>
               </article>
             </div>
-
           </div>
 
           <div class="am-board__folk">
@@ -564,19 +576,6 @@ watch(card, (now) => {
 /* Прокрутка у описания остаётся, но блок больше не занимает всю свободную высоту: растёт до потолка и стоит по центру. */
 .am-hero--told .am-hero__scroll {
   flex: 0 1 auto;
-}
-
-/* Стекло гаснет ко всем трём краям блока, а не только влево: у блока ниже баннера размытие кончалось
-   прямой линией, и сверху и снизу оставались резкие полосы кадра. Масок две, пересечением. */
-.am-hero--told .am-hero__note::before {
-  -webkit-mask-image:
-    linear-gradient(90deg, transparent 0%, #000 34%),
-    linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-  mask-image:
-    linear-gradient(90deg, transparent 0%, #000 34%),
-    linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
 }
 
 /* Плитки доски берут свою высоту, а не тянутся по соседу: растянутая панель оставляет под содержимым

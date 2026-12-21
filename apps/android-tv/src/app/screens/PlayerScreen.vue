@@ -11,6 +11,8 @@ import {
   type FunctionalComponent,
 } from 'vue'
 
+import { useEpisodeQueue } from '../../../../../packages/discovery/shelves/use-episode-queue'
+import EpisodeArtwork from '../../../../../packages/discovery/shelves/EpisodeArtwork.vue'
 import { Logger } from '@/utils/logger'
 
 import { pushBackStop } from '../back-stop'
@@ -226,6 +228,11 @@ const {
   renew,
   openCard,
 } = usePlayer(mediaId)
+const { queue, failedPreviews } = useEpisodeQueue(
+  mediaId,
+  episodes,
+  () => menu.value === 'episodes',
+)
 
 /** Связь с hls.js живёт всю жизнь экрана: буферы тяжёлые. */
 let playback: Playback | null = null
@@ -408,16 +415,25 @@ function takeEpisode(number: number): void {
 
 /** Край списка серий. У длинных тайтлов больше тысячи серий, и дойти до конца стрелками нельзя:
  * одно нажатие — одна строка. Список остаётся открытым: прыжок ещё не выбор серии. */
-function jumpEpisode(side: 'start' | 'end'): void {
+const focusedEpisodeIndex = ref(0)
+function jumpEpisode(side: 'start' | 'end' | number): void {
   const box = rootEl.value?.querySelector<HTMLElement>('[data-zone="menu"]')
   if (box === null || box === undefined) return
 
   const rows = Array.from(box.querySelectorAll<HTMLElement>('button.am-play__opt'))
-  const aim = side === 'start' ? rows[0] : rows[rows.length - 1]
+  const index =
+    typeof side === 'number'
+      ? focusedEpisodeIndex.value + side
+      : side === 'start'
+        ? 0
+        : rows.length - 1
+  const aim = rows[Math.max(0, Math.min(rows.length - 1, index))]
   if (aim === undefined) return
 
-  box.scrollTop = side === 'start' ? 0 : box.scrollHeight
-  aim.focus()
+  if (typeof side === 'number') {
+    focusedEpisodeIndex.value = rows.indexOf(aim)
+  } else aim.focus({ preventScroll: true })
+  aim.scrollIntoView({ block: 'center', inline: 'nearest' })
 }
 
 /** Раскрывает меню панели и запоминает кнопку, которая его раскрыла: строка списка
@@ -458,7 +474,8 @@ watch(menu, (now) => {
     const rows = Array.from(box.querySelectorAll<HTMLElement>('button.am-play__opt'))
     const on = rows.find((row) => row.classList.contains('am-play__opt--on'))
     const aim = on ?? rows[0]
-    aim?.focus()
+    aim?.focus({ preventScroll: true })
+    if (aim) box.scrollTop = aim.offsetTop - (box.clientHeight - aim.offsetHeight) / 2
   })
 })
 
@@ -1392,21 +1409,31 @@ onBeforeUnmount(() => {
                   <!-- Скорость списком, а не ползунком: доли вроде 1,15× на ползунке ловятся только случайно. -->
                   <div class="am-play__pick">
                     <Transition name="am-play-menu">
-                      <ul v-if="menu === 'rate'" class="am-play__menu" data-zone="menu">
-                        <li v-for="value in RATES" :key="value">
-                          <button
-                            class="am-play__opt"
-                            :class="{ 'am-play__opt--on': value === rate }"
-                            type="button"
-                            @click="takeRate(value)"
-                          >
-                            <span class="am-play__opt-tick">
-                              <Icon v-if="value === rate" :line="LINE.tick" />
-                            </span>
-                            <span>{{ value === NORMAL_RATE ? 'Обычная' : rateLabel(value) }}</span>
-                          </button>
-                        </li>
-                      </ul>
+                      <div v-if="menu === 'rate'" class="am-play__pop am-play__pop--rate">
+                        <div class="am-play__pop-head">
+                          Скорость<span>{{ rateLabel(rate) }}</span>
+                        </div>
+                        <div class="am-play__pop-body">
+                          <ul class="am-play__menu" data-zone="menu" aria-label="Скорость">
+                            <li v-for="value in RATES" :key="value">
+                              <button
+                                class="am-play__opt"
+                                :class="{ 'am-play__opt--on': value === rate }"
+                                type="button"
+                                :aria-pressed="value === rate"
+                                @click="takeRate(value)"
+                              >
+                                <span class="am-play__opt-tick">
+                                  <Icon v-if="value === rate" :line="LINE.tick" />
+                                </span>
+                                <span>{{
+                                  value === NORMAL_RATE ? 'Обычная' : rateLabel(value)
+                                }}</span>
+                              </button>
+                            </li>
+                          </ul>
+                        </div>
+                      </div>
                     </Transition>
 
                     <button
@@ -1416,28 +1443,36 @@ onBeforeUnmount(() => {
                       :aria-expanded="menu === 'rate'"
                       @click="openMenu('rate', $event)"
                     >
+                      <small>Скорость</small>
                       {{ rateLabel(rate) }}
                     </button>
                   </div>
 
                   <div v-if="qualities.length > 0" class="am-play__pick">
                     <Transition name="am-play-menu">
-                      <ul v-if="menu === 'quality'" class="am-play__menu" data-zone="menu">
-                        <li v-for="quality in qualities" :key="quality.height">
-                          <button
-                            class="am-play__opt"
-                            :class="{ 'am-play__opt--on': quality.on }"
-                            type="button"
-                            :aria-pressed="quality.on"
-                            @click="takeHeight(quality.height)"
-                          >
-                            <span class="am-play__opt-tick">
-                              <Icon v-if="quality.on" :line="LINE.tick" />
-                            </span>
-                            <span>{{ quality.label }}</span>
-                          </button>
-                        </li>
-                      </ul>
+                      <div v-if="menu === 'quality'" class="am-play__pop am-play__pop--quality">
+                        <div class="am-play__pop-head">
+                          Качество<span>{{ qualityNow }}</span>
+                        </div>
+                        <div class="am-play__pop-body">
+                          <ul class="am-play__menu" data-zone="menu" aria-label="Качество">
+                            <li v-for="quality in qualities" :key="quality.height">
+                              <button
+                                class="am-play__opt"
+                                :class="{ 'am-play__opt--on': quality.on }"
+                                type="button"
+                                :aria-pressed="quality.on"
+                                @click="takeHeight(quality.height)"
+                              >
+                                <span class="am-play__opt-tick">
+                                  <Icon v-if="quality.on" :line="LINE.tick" />
+                                </span>
+                                <span>{{ quality.label }}</span>
+                              </button>
+                            </li>
+                          </ul>
+                        </div>
+                      </div>
                     </Transition>
 
                     <button
@@ -1446,6 +1481,7 @@ onBeforeUnmount(() => {
                       :aria-expanded="menu === 'quality'"
                       @click="openMenu('quality', $event)"
                     >
+                      <small>Качество</small>
                       {{ qualityNow }}
                     </button>
                   </div>
@@ -1454,21 +1490,37 @@ onBeforeUnmount(() => {
      а закрыть его можно было только повторным нажатием. Ящик справа остался компьютеру, где место есть. -->
                   <div v-if="lite && voices.length > 0" class="am-play__pick">
                     <Transition name="am-play-menu">
-                      <ul v-if="menu === 'voices'" class="am-play__menu" data-zone="menu">
-                        <li v-for="voice in voices" :key="voice.key">
-                          <button
-                            class="am-play__opt"
-                            :class="{ 'am-play__opt--on': voice.key === voiceKey }"
-                            type="button"
-                            @click="takeVoice(voice.key)"
-                          >
-                            <span class="am-play__opt-tick">
-                              <Icon v-if="voice.key === voiceKey" :line="LINE.tick" />
-                            </span>
-                            <span>{{ voiceLine(voice) }}</span>
-                          </button>
-                        </li>
-                      </ul>
+                      <div v-if="menu === 'voices'" class="am-play__pop am-play__pop--voices">
+                        <div class="am-play__pop-head">
+                          Озвучка<span>{{ voices.length }}</span>
+                        </div>
+                        <div class="am-play__pop-body">
+                          <ul class="am-play__menu" data-zone="menu" aria-label="Озвучка">
+                            <li v-for="voice in voices" :key="voice.key">
+                              <button
+                                class="am-play__opt"
+                                :class="{ 'am-play__opt--on': voice.key === voiceKey }"
+                                type="button"
+                                :aria-pressed="voice.key === voiceKey"
+                                @click="takeVoice(voice.key)"
+                              >
+                                <span class="am-play__opt-tick">
+                                  <Icon v-if="voice.key === voiceKey" :line="LINE.tick" />
+                                </span>
+                                <span class="am-play__opt-name"
+                                  >{{ voice.label
+                                  }}<small
+                                    >{{ voice.sourceLabel
+                                    }}<template v-if="voice.episodes > 0">
+                                      · {{ voice.episodes }} эп.</template
+                                    ></small
+                                  ></span
+                                >
+                              </button>
+                            </li>
+                          </ul>
+                        </div>
+                      </div>
                     </Transition>
 
                     <button
@@ -1477,51 +1529,86 @@ onBeforeUnmount(() => {
                       :aria-expanded="menu === 'voices'"
                       @click="openMenu('voices', $event)"
                     >
+                      <small>Озвучка</small>
                       <span class="am-play__cut">{{ voiceNow }}</span>
                     </button>
                   </div>
 
-                  <div v-if="lite && episodes.length > 0" class="am-play__pick am-play__pick--jump">
+                  <div v-if="lite && episodes.length > 0" class="am-play__pick">
                     <Transition name="am-play-menu">
-                      <ul v-if="menu === 'episodes'" class="am-play__menu" data-zone="menu">
-                        <li v-for="item in episodes" :key="item.number">
-                          <button
-                            class="am-play__opt"
-                            :class="{ 'am-play__opt--on': item.number === episode }"
-                            type="button"
-                            @click="takeEpisode(item.number)"
-                          >
-                            <span class="am-play__opt-tick">
-                              <Icon v-if="item.number === episode" :line="LINE.tick" />
-                            </span>
-                            <span class="am-play__word-cut">
-                              {{ item.number }}. {{ item.title ?? 'Серия' }}
-                            </span>
-                          </button>
-                        </li>
-                      </ul>
+                      <div v-if="menu === 'episodes'" class="am-play__pop am-play__pop--episodes">
+                        <div class="am-play__pop-head">
+                          Серии<span>{{ episodes.length }}</span>
+                        </div>
+                        <div class="am-play__pop-body">
+                          <ul class="am-play__menu" data-zone="menu" aria-label="Серии">
+                            <li v-for="(item, index) in queue" :key="item.number">
+                              <button
+                                class="am-play__opt"
+                                :class="{
+                                  'am-play__opt--on': item.number === episode,
+                                  'am-play__opt--cursor': index === focusedEpisodeIndex,
+                                }"
+                                :data-episode-cursor="
+                                  index === focusedEpisodeIndex ? '' : undefined
+                                "
+                                type="button"
+                                @focus="focusedEpisodeIndex = index"
+                                :aria-pressed="item.number === episode"
+                                @click="takeEpisode(item.number)"
+                              >
+                                <span class="am-play__opt-tick">
+                                  <Icon v-if="item.number === episode" :line="LINE.tick" />
+                                </span>
+                                <span class="am-play__still"
+                                  ><EpisodeArtwork
+                                    :src="item.still"
+                                    @failed="failedPreviews.add($event)" /></span
+                                ><span class="am-play__episode-number">{{ item.number }}</span
+                                ><span class="am-play__word-cut">{{ item.title || 'Серия' }}</span>
+                              </button>
+                            </li>
+                          </ul>
+                          <div class="am-play__jump" data-zone="jump">
+                            <button
+                              class="am-play__jump-key"
+                              type="button"
+                              aria-label="Первая серия"
+                              @click="jumpEpisode('start')"
+                            >
+                              <Icon :line="LINE.first" />
+                            </button>
+                            <template v-if="episodes.length > 12">
+                              <button
+                                class="am-play__jump-key"
+                                type="button"
+                                aria-label="На десять серий назад"
+                                @click="jumpEpisode(-10)"
+                              >
+                                −10
+                              </button>
+                              <button
+                                class="am-play__jump-key"
+                                type="button"
+                                aria-label="На десять серий вперёд"
+                                @click="jumpEpisode(10)"
+                              >
+                                +10
+                              </button>
+                            </template>
+
+                            <button
+                              class="am-play__jump-key"
+                              type="button"
+                              aria-label="Последняя серия"
+                              @click="jumpEpisode('end')"
+                            >
+                              <Icon :line="LINE.last" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
                     </Transition>
-
-                    <!-- Края списка стоят отдельно, а не строкой внутри: внутри они уезжали бы вместе с прокруткой. -->
-                    <div v-if="menu === 'episodes'" class="am-play__jump" data-zone="jump">
-                      <button
-                        class="am-play__jump-key"
-                        type="button"
-                        aria-label="Первая серия"
-                        @click="jumpEpisode('start')"
-                      >
-                        <Icon :line="LINE.first" />
-                      </button>
-
-                      <button
-                        class="am-play__jump-key"
-                        type="button"
-                        aria-label="Последняя серия"
-                        @click="jumpEpisode('end')"
-                      >
-                        <Icon :line="LINE.last" />
-                      </button>
-                    </div>
 
                     <button
                       class="am-play__key am-play__key--word"
@@ -1529,6 +1616,7 @@ onBeforeUnmount(() => {
                       :aria-expanded="menu === 'episodes'"
                       @click="openMenu('episodes', $event)"
                     >
+                      <small>Серия</small>
                       {{ episode }}
                     </button>
                   </div>

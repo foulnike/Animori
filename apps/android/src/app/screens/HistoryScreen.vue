@@ -10,9 +10,9 @@ import { Logger } from '@/utils/logger'
 
 import SettingsSheet from '../components/SettingsSheet.vue'
 import EmptyMark from '../components/EmptyMark.vue'
-import EpisodeArtwork from '../components/EpisodeArtwork.vue'
+import EpisodeArtwork from '../../../../../packages/discovery/shelves/EpisodeArtwork.vue'
 import ListSearch from '../components/ListSearch.vue'
-import TileMark from '../components/TileMark.vue'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import { historyWord } from '../search-keep'
 import {
   forgetWatch,
@@ -22,8 +22,14 @@ import {
   wipeWatch,
   type WatchRow,
 } from './player-keep'
-import { useWatchArtwork } from './watch-artwork'
-import { openWatch, watchAllowed, watchClockText, watchProgress, watchTitle } from './watch-history'
+import { useWatchArtwork } from '../../../../../packages/discovery/shelves/watch-artwork'
+import {
+  openWatch,
+  watchAllowed,
+  watchClockText,
+  watchProgress,
+  watchTitle,
+} from '../../../../../packages/discovery/shelves/watch-history'
 
 const { requestArtwork, previewFor, voiceFor, markBroken } = useWatchArtwork()
 

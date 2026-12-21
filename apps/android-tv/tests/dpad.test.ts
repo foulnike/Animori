@@ -583,3 +583,90 @@ describe('возврат к постеру главной', () => {
     expect(document.activeElement).toBe(next)
   })
 })
+
+describe('полки на ТВ', () => {
+  it.each(['#/home', '/'])(
+    'при возврате находит тот же тайтл именно на исходной полке',
+    async (homeUrl) => {
+      vi.useFakeTimers()
+      const go = (hash: string) => {
+        window.history.replaceState(null, '', hash)
+        window.dispatchEvent(new HashChangeEvent('hashchange'))
+      }
+      go(homeUrl)
+      const rail = (name: string) =>
+        `<ul class="am-rail" data-am-row aria-label="${name}"><li><button data-test="${name}" data-am-focus-id="7"></button></li></ul>`
+      document.body.innerHTML = rail('Топ')
+      const old = document.querySelector('button')!
+      place(old, 80, 90)
+      old.focus()
+      old.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      go('#/media/7')
+      document.body.innerHTML = ''
+      go(homeUrl)
+      document.body.innerHTML = rail('Планы') + rail('Топ')
+      document.querySelectorAll('button').forEach((el, i) => place(el, 80, 90 + i * 200))
+      await vi.advanceTimersByTimeAsync(100)
+      expect(focused()).toBe('Топ')
+    },
+  )
+
+  it('справа от последней карточки фокус остаётся в ряду', () => {
+    document.body.innerHTML =
+      '<ul class="am-rail" data-am-row><li><button data-test="end"></button></li></ul><button data-test="other"></button>'
+    const [end, other] = document.querySelectorAll('button')
+    place(end!, 300, 100)
+    place(other!, 600, 170)
+    end!.focus()
+    press('ArrowRight')
+    expect(focused()).toBe('end')
+  })
+  it('не пропускает короткую полку серий под правой кнопкой баннера', () => {
+    document.body.innerHTML =
+      '<section class="am-tv-home"><button data-test="search"></button><ul class="am-rail" data-am-row><li><button data-test="episode"></button></li></ul><button data-test="next"></button></section>'
+    const [search, episode, next] = document.querySelectorAll('button')
+    place(search!, 720, 50)
+    place(episode!, 110, 200)
+    place(next!, 720, 390)
+    search!.focus()
+    press('ArrowDown')
+    expect(focused()).toBe('episode')
+    press('ArrowUp')
+    expect(focused()).toBe('search')
+  })
+
+  it('на главной при движении по полке измеряет только текущий и соседний постеры', () => {
+    const shelf =
+      '<section><ul class="am-rail" data-am-row>' +
+      '<li><button></button></li>'.repeat(20) +
+      '</ul></section>'
+    document.body.innerHTML = '<main class="am-tv-home">' + shelf.repeat(12) + '</main>'
+    const buttons = Array.from(document.querySelectorAll('button'))
+    const reads = buttons.map((button, i) => {
+      place(button, 80 + (i % 20) * 160, Math.floor(i / 20) * 260, 145, 220)
+      return vi.spyOn(button, 'getBoundingClientRect')
+    })
+    buttons[23]!.focus()
+    press('ArrowRight')
+    expect(document.activeElement).toBe(buttons[24])
+    expect(reads.filter((read) => read.mock.calls.length)).toHaveLength(2)
+    reads.forEach((read) => read.mockClear())
+    press('ArrowDown')
+    expect(document.activeElement).toBe(buttons[40])
+    expect(reads.slice(60).every((read) => !read.mock.calls.length)).toBe(true)
+    press('ArrowUp')
+    expect(document.activeElement).toBe(buttons[20])
+  })
+
+  it('при движении влево пропускает недоступные карточки и выходит в меню', () => {
+    document.body.innerHTML =
+      '<nav class="am-side"><button class="am-side__item--on" data-test="menu"></button></nav><main class="am-tv-home"><ul class="am-rail" data-am-row><li><button data-test="first"></button></li><li><button disabled></button></li><li><button data-test="last"></button></li></ul></main>'
+    const buttons = document.querySelectorAll('button')
+    buttons.forEach((button, i) => place(button, i * 210, 100))
+    buttons[3]!.focus()
+    press('ArrowLeft')
+    expect(focused()).toBe('first')
+    press('ArrowLeft')
+    expect(focused()).toBe('menu')
+  })
+})

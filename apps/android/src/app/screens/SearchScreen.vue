@@ -356,7 +356,7 @@ onBeforeUnmount(() => {
 
     <div v-else-if="asked === ''" class="am-empty">
       <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-      <span>Поиск по названию или его части.</span>
+      <span>Начните вводить название</span>
     </div>
 
     <div v-else-if="short" class="am-empty">
@@ -385,6 +385,8 @@ onBeforeUnmount(() => {
         :color="row.color"
         :score="row.score"
         :list-status="row.listStatus"
+        :repeat="row.repeat"
+        :note="row.note"
         :own="row.own"
         :done="row.done"
         :soon="row.soon"

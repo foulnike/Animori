@@ -13,6 +13,8 @@ const props = withDefaults(
     closeLabel?: string
     detail?: boolean
     compact?: boolean
+    /** Рейтинг на ТВ сохраняет кнопку выхода с пульта. */
+    hideFooter?: boolean
     page?: number
     pageCount?: number
     returnFocus?: () => HTMLElement | null
@@ -184,7 +186,10 @@ onBeforeUnmount(detach)
       <div
         ref="sheet"
         class="am-settings-window__box"
-        :class="{ 'am-settings-window__box--compact': compact }"
+        :class="{
+          'am-settings-window__box--compact': compact,
+          'am-settings-window__box--ranking': hideFooter,
+        }"
         role="dialog"
         aria-modal="true"
         :aria-label="title"

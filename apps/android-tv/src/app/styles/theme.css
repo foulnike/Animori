@@ -936,13 +936,6 @@ html.am-lite {
   scroll-behavior: smooth;
 }
 
-/* Дальний слой россыпи на плашке (screens/home-spray.ts) идёт с `filter: blur(2px)`. На приставке это
-   самая дорогая часть россыпи: размытие каждого цветка пересчитывается на кадр, а их там десятки.
-   Слой и так самый бледный (opacity 0.1) — без размытия он читается теми же пятнами, кадр выигрывает. */
-.am-lite .am-hey__grain--far {
-  filter: none !important;
-}
-
 /* Отклик на фокусе — обводка, а не тень по коробке: тень ложится ПОД содержимое, и у
    кадра с картинкой во всю площадь кольца не видно вовсе. Обводка повторяет текущее
    скругление и идёт внутрь: наружу она наезжает на соседей, а в галерее просвет пять
@@ -975,13 +968,6 @@ html.am-lite {
 .am-lite .am-face__hit:focus-visible .am-face__frame {
   outline: 2px solid rgb(var(--am-accent-rgb) / 0.9);
   outline-offset: -2px;
-}
-
-/* Кадру кромка снаружи: внутри она шла бы по живописи и терялась. Просвет пять
-   пикселей, кромке нужно два. */
-.am-lite .am-shots__cell:focus-visible,
-.am-lite .am-shots__reel:focus-visible {
-  outline-offset: 2px;
 }
 
 /* Кнопке под цветком сакуры — тем более: форму рисует цветок, и кромка
@@ -1044,7 +1030,7 @@ html.am-lite {
    телевизоре тот снимается с опозданием, и рельс оставался разложенным
    поверх содержимого. Метку ставит dpad. */
 .am-lite .am-side:not(.am-side--open) {
-  width: calc(var(--am-side-slim) - 14px) !important;
+  width: var(--am-side-slim) !important;
 }
 
 /* Служебные пункты рельса переехали сюда с шапки: над содержимым они отбирали
@@ -1117,9 +1103,9 @@ html.am-lite .am-side {
 
 /* Шапка: постер и поля. */
 .am-lite .am-hero {
-  --am-hero-pad-y: 10px !important;
+  --am-hero-pad-y: clamp(18px, 2vw, 36px) !important;
   --am-hero-pad-x: 12px !important;
-  --am-hero-gap: 10px !important;
+  --am-hero-gap: clamp(16px, 1.65vw, 32px) !important;
   box-shadow: none !important;
 }
 
@@ -1141,44 +1127,6 @@ html.am-lite .am-side {
   font-size: 30px !important;
 }
 
-/* Кегли почти не тронуты: см. мерку выше. Подзаголовки (ромадзи и
-   оригинал) урезаны сильнее — это вторая и третья строка названия. */
-.am-lite .am-hero__title {
-  font-size: 17px !important;
-  line-height: 1.15 !important;
-  text-shadow: none !important;
-}
-
-.am-lite .am-hero__sub {
-  font-size: 10.5px !important;
-  line-height: 1.25 !important;
-}
-
-/* Пилюли: та же высота, что у букв вокруг, без лишней обкладки. */
-.am-lite .am-pill {
-  padding: 1px 6px !important;
-  font-size: 10.5px !important;
-  font-weight: 500 !important;
-}
-
-.am-lite .am-pills {
-  gap: 4px !important;
-  margin: 2px 0 0 !important;
-}
-
-.am-lite .am-pill--studio:focus-visible {
-  transform: none !important;
-}
-
-.am-lite .am-pill__logo {
-  height: 10px !important;
-  max-width: 18px !important;
-}
-
-/* Ярлычки оценок площадок: ряд во всю ширину постера, крайние — по его краям. Ряд начинается
-   ровно на нижней грани постера: заходить на обложку ему не даём — подъём на треть ярлычка
-   прятал под стеклом нижнюю кромку постера, и тот читался обрезанным. Переносов нет — три
-   знака укладываются в ряд, а перенос сбил бы расчёт краёв. */
 .am-lite .am-hero__marks {
   flex-wrap: nowrap !important;
   justify-content: space-between !important;
@@ -1277,7 +1225,8 @@ html.am-lite .am-side {
 
 .am-lite .am-panel,
 .am-lite .am-about-box {
-  padding: 8px !important;
+  padding: 14px 16px !important;
+  border-radius: 6px;
 }
 
 .am-lite .am-about {
@@ -1297,13 +1246,11 @@ html.am-lite .am-side {
   line-height: 1.55 !important;
 }
 
-/* Описание раскрывается всей плиткой: цель — панель, и кромка фокуса обходит её контур, а не
-   абзац. Заливку площади снимаем — акцент залил бы весь абзац; своя тень панели при этом
-   остаётся, иначе плитка на фокусе проседала бы. */
-.am-lite .am-about__hit:focus-visible {
-  box-shadow:
-    var(--am-sh-1),
-    inset 0 1px 0 var(--am-edge);
+/* Один контур вокруг всей плитки, без заливки и второй линии сверху. */
+.am-lite .am-tv-ui .am-panel.am-about__hit:focus {
+  outline: none;
+  border-color: transparent;
+  box-shadow: inset 0 0 0 var(--tv-focus) var(--am-accent);
 }
 
 /* Просвет внутри панели франшизы на телевизоре: заголовок и полка встают плотнее. */

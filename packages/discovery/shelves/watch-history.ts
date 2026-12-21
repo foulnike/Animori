@@ -4,8 +4,8 @@ import { peekLook, peekRestricted } from '@/core/media-looks'
 import { peekRussianName } from '@/core/media-title'
 import { getVideoSource, type VideoRequest } from '@/core/video'
 
-import { navigate } from '../router'
-import { peekSpot, resumeWatch, spotKey, type WatchRow } from './player-keep'
+import { navigate } from '@/app/router'
+import { peekSpot, resumeWatch, spotKey, type WatchRow } from '@/app/screens/player-keep'
 
 export function watchAllowed(row: WatchRow): boolean {
   const entry = getEntry(row.mediaId)

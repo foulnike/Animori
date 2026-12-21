@@ -55,13 +55,14 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--am-veil) 30%, transparent) 0%,
-      color-mix(in srgb, var(--am-veil) 78%, transparent) 58%,
-      var(--am-bg-2) 100%
+    radial-gradient(
+      ellipse at 82% 50%,
+      rgb(5 9 18 / 0.62),
+      rgb(5 9 18 / 0.42) 48%,
+      transparent 100%
     ),
-    linear-gradient(90deg, color-mix(in srgb, var(--am-veil) 72%, transparent) 0%, transparent 62%);
+    linear-gradient(90deg, rgb(5 9 18 / 0.62), transparent 86%),
+    linear-gradient(180deg, rgb(5 9 18 / 0.16), transparent 34%, var(--am-bg-2) 100%);
 }
 
 /* Постер с названием стоят по середине баннера. Равные поля плюс center — вся геометрия
@@ -124,7 +125,6 @@
   line-height: 1.12;
   letter-spacing: -0.022em;
   color: var(--am-on-art);
-  text-shadow: 0 2px 18px color-mix(in srgb, var(--am-veil) 70%, transparent);
 }
 
 .am-hero__sub {
@@ -133,8 +133,10 @@
   color: color-mix(in srgb, var(--am-on-art) 62%, transparent);
 }
 
-/* Описание в шапке (только широкое окно): не панель поверх картинки, а правая полоса самого баннера.
-   Рамки сняты намеренно; слой размытия лежит за содержимым блока, поэтому тут свой контекст наложения. */
+.am-hero__title {
+  text-shadow: 0 2px 18px color-mix(in srgb, var(--am-veil) 70%, transparent);
+}
+
 .am-hero__note {
   position: relative;
   display: flex;
@@ -149,22 +151,13 @@
   isolation: isolate;
 }
 
-/* Размытие своим слоем, а не на самом блоке: маска гасит его влево, и стекло растворяется без
-   видимого края. Лёгкая подложка нужна только под буквы: на светлом кадре текст не читался. */
-.am-hero__note::before {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
+.am-hero--told .am-hero__note::before {
   content: '';
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--am-veil) 26%, transparent) 40%,
-    color-mix(in srgb, var(--am-veil) 44%, transparent) 100%
-  );
-  backdrop-filter: blur(var(--am-blur)) saturate(1.1);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 34%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 34%);
+  position: absolute;
+  z-index: -1;
+  inset: -25% -10%;
+  background: radial-gradient(ellipse at center, rgb(5 9 18 / 0.68), transparent 70%);
+  pointer-events: none;
 }
 
 /* Внутри описания разметка чужая: её рисует RichText. Перекрываем не классы, а переменные —
@@ -244,23 +237,6 @@
   backdrop-filter: blur(10px) saturate(1.2);
 }
 
-.am-pill--soft {
-  color: color-mix(in srgb, var(--am-on-art) 74%, transparent);
-  background: color-mix(in srgb, var(--am-veil) 30%, transparent);
-}
-
-.am-pill--regulated {
-  color: var(--am-on-art);
-  background: color-mix(in srgb, var(--am-accent) 34%, transparent);
-  border-color: color-mix(in srgb, var(--am-accent) 52%, transparent);
-}
-.am-pill--adult {
-  color: var(--am-on-art);
-  background: color-mix(in srgb, var(--am-bad) 34%, transparent);
-  border-color: color-mix(in srgb, var(--am-bad) 52%, transparent);
-}
-
-/* Своя оценка — немая пилюля у заголовка: её ищут там, а не в сайдбаре. */
 .am-pill--mine {
   color: var(--am-on-art);
   background: rgb(var(--am-accent-rgb) / 0.3);
@@ -474,30 +450,30 @@
 
 /* Знак доступности лежит поверх обложки в правом нижнем углу (место задаёт .am-face__mark,
    здесь только выравнивание содержимого): размер и цвет знака — из scoped-блока MediaScreen. */
-/* Метка «можно / нельзя смотреть» лежит поверх обложки в правом нижнем углу. Белая, а не
-   акцентная: акцент на тёплой обложке теряется, и пульт переставал видеть, доступна ли эта часть.
-   Тень держит знак на любом кадре — на светлом постре без неё белый на белом не читается. */
-.am-fran__rail .am-part__play {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  color: #fff;
-  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.85));
-}
 
-/* «Нельзя» — та же белая, но на три четверти: чёрки сама по себе слабая, и её не надо тонуть. */
-.am-fran__rail .am-part__play--none {
-  color: rgb(255 255 255 / 0.72);
+.am-part__info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  color: var(--am-dim);
+  font-size: clamp(12px, 0.94vw, 19px);
+  font-variant-numeric: tabular-nums;
 }
-
-/* На подведении знак получает акцентное свечение: карточка и так приподнимается, и знак остаётся
-   главным признаком части. На телевизоре ту же роль играет `:focus-visible` — ховера там нет. */
-.am-fran__rail .am-face__hit:hover:where(:not(.am-lite *)) .am-part__play,
-.am-fran__rail .am-face__hit:focus-visible .am-part__play {
-  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.9))
-    drop-shadow(0 0 7px rgb(var(--am-accent-rgb) / 0.8));
+.am-part__status {
+  padding: 3px 5px;
+  border-radius: 4px;
+  font-size: 0.92em;
+  font-weight: 600;
+  line-height: 1.2;
+  background: var(--am-fill-2);
 }
-
+.am-part__info .am-part__play {
+  color: var(--am-accent);
+}
+.am-part__info .am-part__play--none {
+  color: var(--am-dim);
+}
 @media (max-width: 1180px) {
   .am-hero__cover {
     width: clamp(132px, 30vw, 168px);

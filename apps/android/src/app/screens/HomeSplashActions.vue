@@ -6,7 +6,7 @@ import { Logger } from '@/utils/logger'
 
 import AppMark from '../components/AppMark.vue'
 import SettingsSheet from '../components/SettingsSheet.vue'
-import TileMark from '../components/TileMark.vue'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import HomeInk from './HomeInk.vue'
 
 const props = defineProps<{

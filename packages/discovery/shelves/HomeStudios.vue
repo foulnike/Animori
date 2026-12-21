@@ -11,13 +11,14 @@ import { keepAllowed } from '@/core/adult'
 import { studioLogos } from '@/core/studio-logos'
 import { Logger } from '@/utils/logger'
 
-import ArtworkImage from '../components/ArtworkImage.vue'
-import HomeRail from '../components/HomeRail.vue'
-import { navigate } from '../router'
+import ArtworkImage from './ArtworkImage.vue'
+import HomeRail from '@/app/components/HomeRail.vue'
+import { navigate } from '@/app/router'
 import { useHomeDiscovery } from './home-discovery'
 import HomeDiscoveryTile from './HomeDiscoveryTile.vue'
 
 const emit = defineEmits<{ open: [id: number] }>()
+const studioId = defineModel<number>('studioId')
 const discovery = useHomeDiscovery()
 const worksLimit = 24
 const studios = shallowRef<StudioRef[]>([])
@@ -51,7 +52,8 @@ async function loadStudios(): Promise<void> {
   })
   try {
     studios.value = await fetchFeaturedStudios()
-    selected.value = studios.value[0]
+    selected.value =
+      studios.value.find((studio) => studio.studioId === studioId.value) ?? studios.value[0]
   } catch (error) {
     studiosFailed.value = true
     Logger('WARN', 'Главная: список студий', error)
@@ -103,7 +105,9 @@ function logo(studio: StudioRef): string | undefined {
 }
 
 watch(selected, (studio) => {
-  if (studio) void loadWorks(studio)
+  if (!studio) return
+  studioId.value = studio.studioId
+  void loadWorks(studio)
 })
 </script>
 

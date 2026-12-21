@@ -378,12 +378,12 @@ describe('состояние недели', () => {
     await view.load([])
 
     expect(query).not.toHaveBeenCalled()
-    expect(view.days.value).toHaveLength(7)
+    expect(view.days.value).toHaveLength(15)
     expect(view.busy.value).toBe(false)
     expect(view.failed.value).toBe(false)
   })
 
-  it('просит неделю с расширенным внутрь окном и раскладывает ответ', async () => {
+  it('просит 15 дней с расширенным внутрь окном и раскладывает ответ', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(WEDNESDAY)
 
@@ -402,17 +402,20 @@ describe('состояние недели', () => {
     mine(view)
     await view.load([21, 22])
 
-    const start = cal.weekStart(WEDNESDAY.getTime())
+    const start = at(2026, 8, 9)
 
     // Границы у `airingAt_greater`/`airingAt_lesser` строгие, поэтому окно
     // расширено на секунду внутрь: серия ровно в полночь иначе не попадёт.
     expect(sent.variables?.from).toBe(Math.floor(start / 1000) - 1)
-    expect(sent.variables?.to).toBe(Math.floor(cal.addDays(start, 7) / 1000) + 1)
+    expect(sent.variables?.to).toBe(Math.floor(cal.addDays(start, 15) / 1000) + 1)
     expect(sent.variables?.ids).toEqual([21, 22])
 
     expect(view.failed.value).toBe(false)
     expect(view.busy.value).toBe(false)
-    expect(view.span.value).toBe('14 — 20 сентября')
+    expect(view.span.value).toBe('9 — 23 сентября')
+    expect(view.days.value[7]?.today).toBe(true)
+    expect(view.days.value[0]?.title).toBe('среда, 9 сентября')
+    expect(view.days.value[14]?.title).toBe('среда, 23 сентября')
     expect(view.shown.value?.word).toBe('Ср')
     expect(view.shown.value?.rows.map((row) => row.time)).toEqual(['19:30'])
   })
@@ -429,20 +432,20 @@ describe('состояние недели', () => {
     expect(view.failed.value).toBe(true)
     expect(view.busy.value).toBe(false)
     // Полоса остаётся: дни — это календарь, а не данные с сервера.
-    expect(view.days.value).toHaveLength(7)
+    expect(view.days.value).toHaveLength(15)
   })
 
-  it('берёт расписание из кэша до полуночи воскресенья и обновляет его в понедельник', async () => {
+  it('берёт расписание из кэша до местной полуночи и обновляет на следующий день', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(WEDNESDAY)
 
     const db = await import('@/core/db')
     let saved: Parameters<typeof db.dbSet>[1] | null = null
     vi.spyOn(db, 'dbGet').mockImplementation(async <T>(store: string, key: IDBValidKey) =>
-      store === 'mediaCache' && key === 'schedule:week' ? (saved as T | null) : null,
+      store === 'mediaCache' && key === 'schedule:tv:15days' ? (saved as T | null) : null,
     )
     vi.spyOn(db, 'dbSet').mockImplementation(async (store, record) => {
-      if (store === 'mediaCache' && 'key' in record && record.key === 'schedule:week')
+      if (store === 'mediaCache' && 'key' in record && record.key === 'schedule:tv:15days')
         saved = record
     })
 
@@ -463,14 +466,14 @@ describe('состояние недели', () => {
     await view.load([21])
     await vi.waitFor(() => expect(saved).not.toBeNull())
 
-    vi.setSystemTime(at(2026, 8, 20, 23, 59))
+    vi.setSystemTime(at(2026, 8, 16, 23, 59))
     await view.load([21])
-    expect(queriedWeeks).toEqual([secs(at(2026, 8, 14))])
+    expect(queriedWeeks).toEqual([secs(at(2026, 8, 9))])
     expect(view.days.value.flatMap((day) => day.rows).map((row) => row.episode)).toEqual([1])
 
-    vi.setSystemTime(at(2026, 8, 21))
+    vi.setSystemTime(at(2026, 8, 17))
     await view.setScope('mine', [21])
-    expect(queriedWeeks).toEqual([secs(at(2026, 8, 14)), secs(at(2026, 8, 21))])
+    expect(queriedWeeks).toEqual([secs(at(2026, 8, 9)), secs(at(2026, 8, 10))])
     expect(view.shown.value?.rows.map((row) => row.episode)).toEqual([2])
   })
 
@@ -486,7 +489,7 @@ describe('состояние недели', () => {
 
     expect(view.failed.value).toBe(true)
     expect(view.busy.value).toBe(false)
-    expect(view.days.value).toHaveLength(7)
+    expect(view.days.value).toHaveLength(15)
   })
 
   it('выбор дня переживает перерисовку, а чужой ключ уводит на сегодня', async () => {
@@ -499,7 +502,7 @@ describe('состояние недели', () => {
     mine(view)
     await view.load([21])
 
-    const friday = view.days.value[4]
+    const friday = view.days.value[9]
     expect(friday).toBeDefined()
 
     view.pick(friday?.key ?? 0)
@@ -763,7 +766,7 @@ describe('область показа', () => {
     mine(view)
     await view.load([21])
 
-    const sunday = view.days.value[6]
+    const sunday = view.days.value.find((day) => day.word === 'Вс')
     view.pick(sunday?.key ?? 0)
     expect(view.shown.value?.word).toBe('Вс')
 

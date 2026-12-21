@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import MediaTile from '../components/MediaTile.vue'
-import type { TileRow } from '../tile-row'
+import MediaTile from '@/app/components/MediaTile.vue'
+import type { TileRow } from './tile-row'
 
 const props = defineProps<{
   row: Omit<TileRow, 'score'> & { score?: string | null; ownScore?: string | null }
@@ -17,8 +17,8 @@ const tile = computed(() => {
 </script>
 
 <template>
-  <MediaTile v-bind="tile.fields" @open="emit('open', tile.mediaId)">
-    <template v-if="rank !== undefined" #poster>
+  <MediaTile v-bind="tile.fields" :focus-id="tile.mediaId" @open="emit('open', tile.mediaId)">
+    <template v-if="rank !== undefined" #rank>
       <span class="am-discovery-rank" role="img" :aria-label="`Место ${rank}`">#{{ rank }}</span>
     </template>
   </MediaTile>
@@ -26,9 +26,10 @@ const tile = computed(() => {
 
 <style scoped>
 .am-discovery-rank {
-  position: absolute;
+  position: var(--rank-position, absolute);
+  flex: none;
   z-index: 2;
-  inset: auto auto 27px 7px;
+  inset: auto auto 8px 6px;
   padding: 3px 6px;
   border: 1px solid rgb(255 255 255 / 22%);
   border-radius: 4px;
@@ -41,15 +42,9 @@ const tile = computed(() => {
 }
 @container poster (max-width: 136px) {
   .am-discovery-rank {
-    inset: auto auto 24px 4px;
     font-size: 11px;
     line-height: 1;
     padding: 3px 4px;
-  }
-}
-@container poster (max-width: 99px) {
-  .am-discovery-rank {
-    bottom: 40px;
   }
 }
 </style>

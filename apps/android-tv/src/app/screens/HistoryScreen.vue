@@ -10,6 +10,8 @@ import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import { getEntry } from '@/core/collection'
 import { Logger } from '@/utils/logger'
 
+import EpisodeArtwork from '../../../../../packages/discovery/shelves/EpisodeArtwork.vue'
+import { useWatchArtwork } from '../../../../../packages/discovery/shelves/watch-artwork'
 import EmptyMark from '../components/EmptyMark.vue'
 import { navigate } from '../router'
 
@@ -112,7 +114,6 @@ interface Line {
   key: string
   watch: WatchRow
   title: string
-  cover: string | null
   /** Подпись под названием: серия, озвучка, время в серии. */
   facts: string
   when: string
@@ -168,12 +169,14 @@ function dayTitle(start: number): string {
   return `${date.getDate()} ${word}${year}`
 }
 
-/** Запись истории в строку показа. Обложка и имя добираются со склада. */
+const { requestArtwork, previewFor, voiceFor, markBroken } = useWatchArtwork()
+
 function toLine(row: WatchRow): Line {
   const look = peekLook(row.mediaId)
   const parts = [`Серия ${row.episode}`]
 
-  if (row.voiceLabel !== '') parts.push(row.voiceLabel)
+  const voice = voiceFor(row)
+  if (voice) parts.push(voice)
   if (row.full > 0) parts.push(`${lenText(row.at)} / ${lenText(row.full)}`)
 
   const done = row.full > 0 ? Math.min(1, Math.max(0, row.at / row.full)) : 0
@@ -184,7 +187,6 @@ function toLine(row: WatchRow): Line {
     title:
       peekRussianName(row.mediaId) ??
       (row.title !== '' ? row.title : (look?.romaji ?? `Аниме #${row.mediaId}`)),
-    cover: row.cover ?? look?.cover ?? null,
     facts: parts.join(' · '),
     when: whenText(row.when),
     done,
@@ -377,7 +379,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="am-page">
     <div class="am-hist__top">
-      <h2 class="am-h2">Просмотрено</h2>
+      <h2 class="am-h2">История</h2>
       <span v-if="rows.length > 0" class="am-hist__num">{{ rows.length }}</span>
       <span class="am-bar__gap" />
 
@@ -418,16 +420,12 @@ onBeforeUnmount(() => {
             :class="{ 'am-hist__row--bar': item.done > 0 }"
           >
             <button v-tip="item.title" class="am-hist__hit" type="button" @click="resume(item)">
-              <img
-                v-if="item.cover"
-                class="am-hist__art"
-                :src="item.cover"
-                :alt="item.title"
-                loading="lazy"
-                decoding="async"
-              />
-              <span v-else class="am-hist__art am-hist__art--empty" aria-hidden="true">
-                {{ item.title.slice(0, 1) }}
+              <span v-seen="() => requestArtwork(item.watch)" class="am-hist__art">
+                <EpisodeArtwork
+                  :key="item.watch.voiceKey"
+                  :src="previewFor(item.watch)"
+                  @failed="markBroken"
+                />
               </span>
 
               <span class="am-hist__text">
@@ -576,9 +574,10 @@ onBeforeUnmount(() => {
 
 .am-hist__art {
   flex: none;
-  width: 40px;
-  height: 58px;
-  object-fit: cover;
+  position: relative;
+  overflow: hidden;
+  width: clamp(128px, 12vw, 202px);
+  aspect-ratio: 16 / 9;
   background: var(--am-fill-2);
   border: 1px solid var(--am-line-soft);
   border-radius: var(--am-r-s);

@@ -34,6 +34,7 @@ const broken = ref(false)
 const look = ref(-1)
 const frame = ref<{ index: number; url: string } | null>(null)
 let frameRequest = 0
+const reverseFrame = ref(false)
 
 /** Открыто ли окно трейлера. */
 const reel = ref(false)
@@ -147,7 +148,10 @@ async function stepLook(by: number): Promise<void> {
     () => shot.original,
     () => shot.preview,
   )
-  if (request === frameRequest && look.value === index) frame.value = { index, url }
+  if (request === frameRequest && look.value === index) {
+    reverseFrame.value = by < 0
+    frame.value = { index, url }
+  }
 }
 
 /** Открывает трейлер: окном, если площадка встраивается, иначе наружу;
@@ -428,7 +432,7 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
             <TileMark name="close" />
           </button>
         </div>
-        <div class="am-look__stage">
+        <div class="am-look__stage" :class="{ 'am-look__stage--reverse': reverseFrame }">
           <Transition name="am-look-frame">
             <img :key="frame.index" class="am-look__art" :src="frame.url" alt="" />
           </Transition>
@@ -733,15 +737,23 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
   box-shadow: var(--am-sh-2);
 }
 
+.am-look__stage {
+  overflow: hidden;
+  --shift: calc(100% + 12px);
+}
+.am-look__stage--reverse {
+  --shift: calc(-100% - 12px);
+}
 @media (prefers-reduced-motion: no-preference) {
   .am-look-frame-enter-active,
   .am-look-frame-leave-active {
-    transition: opacity 240ms var(--am-ease);
+    transition: transform 300ms cubic-bezier(0.22, 0.7, 0.25, 1);
   }
-
-  .am-look-frame-enter-from,
+  .am-look-frame-enter-from {
+    transform: translateX(var(--shift));
+  }
   .am-look-frame-leave-to {
-    opacity: 0;
+    transform: translateX(calc(-1 * var(--shift)));
   }
 }
 

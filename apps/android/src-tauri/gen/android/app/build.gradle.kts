@@ -28,12 +28,8 @@ android {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
-            isJniDebuggable = true
+            isJniDebuggable = false
             isMinifyEnabled = false
-            // Отладочные символы в APK не кладём: с ними один файл .so весит
-            // под двести мегабайт, и установка по Wi-Fi занимает минуты.
-            // Правок впереди много, а разбирать падение внутри родного кода
-            // пока незачем — отказывает у нас разметка, а не Rust.
         }
         getByName("release") {
             isMinifyEnabled = true
@@ -50,6 +46,12 @@ android {
     buildFeatures {
         buildConfig = true
     }
+}
+
+// При росте .so инкрементальная упаковка оставляет в APK пустой блок размером
+// со старую библиотеку. Пересобираем только сам APK, сохраняя кэши компиляции.
+tasks.matching { it.name.startsWith("package") && it.name.endsWith("Debug") }.configureEach {
+    outputs.upToDateWhen { false }
 }
 
 rust {

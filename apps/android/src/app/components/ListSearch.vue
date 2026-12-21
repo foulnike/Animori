@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import TileMark from './TileMark.vue'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 
 defineProps<{ label: string; count?: number | string; countHint?: string }>()
 const emit = defineEmits<{ submit: [] }>()

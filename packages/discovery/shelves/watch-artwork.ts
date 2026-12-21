@@ -9,7 +9,7 @@ import { setupVideoSources } from '@/api/video-sources'
 import { datasetMalId } from '@/core/dataset-names'
 import { Logger } from '@/utils/logger'
 
-import { spotKey, type WatchRow } from './player-keep'
+import { spotKey, type WatchRow } from '@/app/screens/player-keep'
 import { watchSourceArtwork } from './watch-history'
 
 interface Artwork {

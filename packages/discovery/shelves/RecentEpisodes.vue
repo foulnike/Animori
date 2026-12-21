@@ -6,10 +6,10 @@ import { peekLook, warmLooks } from '@/core/media-looks'
 import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import { Logger } from '@/utils/logger'
 
-import EpisodeArtwork from '../components/EpisodeArtwork.vue'
-import HomeRail from '../components/HomeRail.vue'
-import { navigate } from '../router'
-import { peekHistory, whenWatchReady, type WatchRow } from './player-keep'
+import EpisodeArtwork from './EpisodeArtwork.vue'
+import HomeRail from '@/app/components/HomeRail.vue'
+import { navigate } from '@/app/router'
+import { peekHistory, whenWatchReady, type WatchRow } from '@/app/screens/player-keep'
 import { useWatchArtwork } from './watch-artwork'
 import {
   openWatch,

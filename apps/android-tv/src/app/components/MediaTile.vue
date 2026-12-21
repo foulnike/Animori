@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Плитка аниме: постер, название и метки. Одна на списки, поиск и полки; своих данных не добывает.
 // Наведение — на всей плитке, не на кнопке открытия: иначе переход на крестик читался уходом с плитки.
 
 import { computed, ref, watch } from 'vue'
 
-import type { PlayState } from '@/core/playable'
+import type { PlayMark } from '@/core/playable'
 
-import { soonHint, soonWord } from '../labels'
+import { soonHint, soonWord, statusList } from '../labels'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import SakuraBloom from './SakuraBloom.vue'
 
 interface Props {
+  listStatus?: string | null
   title: string
   /** Короткая подпись под названием: вид, год, части. */
   facts?: string
@@ -18,18 +21,18 @@ interface Props {
   color?: string | null
   /** Оценка сервера: правый верхний угол постера. */
   score?: string | null
-  /** Своя закладка или своя оценка: левый верхний угол. */
-  mark?: string | null
+  /** Личная оценка рядом с форматом и годом. */
+  ownScore?: string | null
   /** Сколько раз пройдено повторно: знак без цифры, счёт — в подсказке. */
   repeat?: number
   /** Свой комментарий: знак с текстом в подсказке. */
   note?: string | null
-  /** Идёт ли сезон прямо сейчас: тихая точка в углу. */
+  /** Строка «Выходит» под названием. */
   ongoing?: boolean
   /** Ни одной части ещё не вышло: метка анонса. */
   soon?: boolean
   /** Есть ли аниме у источников видео. null — ещё не спрашивали, и метки не будет. */
-  play?: PlayState | null
+  play?: PlayMark | null
   /** Свой счёт частей строкой вида «7 / 12». */
   own?: string | null
   /** Доля пройденного от нуля до единицы: полоса внизу постера. */
@@ -37,8 +40,6 @@ interface Props {
   adult?: boolean
   /** Регулируемое содержимое по тегам: синяя плашка 18+. */
   regulated?: boolean
-  /** Закреплённый угол: слева повторы с заметкой и оценкой, ниже закладка; справа 18+ под рейтингом. */
-  stackTags?: boolean
   /** Крестик «не интересует» поверх постера: только для плиток витрины. */
   hidable?: boolean
   /** Кнопка правки записи: только там, где запись уже есть. */
@@ -48,11 +49,12 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  listStatus: null,
   facts: '',
   cover: null,
   color: null,
   score: null,
-  mark: null,
+  ownScore: null,
   repeat: 0,
   note: null,
   ongoing: false,
@@ -62,7 +64,7 @@ const props = withDefaults(defineProps<Props>(), {
   done: 0,
   adult: false,
   regulated: false,
-  stackTags: false,
+
   hidable: false,
   editable: false,
   focusId: null,
@@ -96,24 +98,17 @@ const repeatHint = computed(() => `Повторных просмотров: ${pr
 
 /** Метка доступности. У анонса её нет: смотреть нечего по природе аниме, и об этом уже сказано меткой анонса.
  * Сидит в правом нижнем углу, а не среди меток слева: доступность — про наш плеер, её место рядом с кнопкой просмотра. */
-const playMark = computed<PlayState | null>(() => (props.soon ? null : props.play))
+const badge = computed(() => statusList().find((status) => status.key === props.listStatus))
+const playMark = computed<PlayMark | null>(() => (props.soon ? null : props.play))
 
 /** Подсказка метки: знак без подписи, всё словами говорится здесь. */
-const playHint = computed(() => (playMark.value === 'yes' ? 'Можно посмотреть' : 'Нет в каталоге'))
-
-/** Есть ли вообще что показывать в левом верхнем углу. */
-const hasTags = computed(
-  () =>
-    props.mark !== null ||
-    props.adult ||
-    props.regulated ||
-    props.soon ||
-    props.repeat > 0 ||
-    props.note !== null,
+const playHint = computed(() =>
+  playMark.value === 'checking'
+    ? 'Проверяем доступность'
+    : playMark.value === 'yes'
+      ? 'Можно посмотреть'
+      : 'Нет в каталоге',
 )
-
-/** Левый угол закреплённой раскладки: 18+ и «Скоро» в нём не участвуют. */
-const hasStackTags = computed(() => props.mark !== null || props.soon || props.ongoing)
 </script>
 
 <template>
@@ -122,7 +117,8 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
     :class="{
       'am-tile--hidable': hidable,
       'am-tile--edit': editable,
-      'am-tile--stack': stackTags,
+
+      'am-tile--ranked': !!$slots.rank,
     }"
   >
     <button
@@ -144,67 +140,59 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
         />
         <span v-else class="am-tile__letter" aria-hidden="true">{{ letter }}</span>
 
-        <span class="am-tile__shade" aria-hidden="true" />
+        <slot name="poster" />
+        <slot name="rank" />
         <span class="am-tile__sheen" aria-hidden="true" />
-
-        <span v-if="stackTags && hasStackTags" class="am-tile__tags">
-          <span v-if="mark" class="am-tile__tag">{{ mark }}</span>
-
-          <span v-if="soon" v-tip="soonHint()" class="am-tile__tag am-tile__tag--soon">
-            {{ soonWord() }}
-          </span>
-
-          <span v-if="ongoing" v-tip="'Сезон идёт: части ещё выходят'" class="am-tile__live" />
-        </span>
-
-        <span v-else-if="!stackTags && hasTags" class="am-tile__tags">
-          <span v-if="soon" v-tip="soonHint()" class="am-tile__tag am-tile__tag--soon">
-            {{ soonWord() }}
-          </span>
-
-          <span v-if="mark" class="am-tile__tag">{{ mark }}</span>
-
-          <span v-if="repeat > 0" v-tip="repeatHint" class="am-tile__tag am-tile__tag--sign">
-            ↻
-          </span>
-
-          <span v-if="note" v-tip="note" class="am-tile__tag am-tile__tag--sign">✎</span>
-
-          <span v-if="adult" class="am-tile__tag am-tile__tag--adult">18+</span>
-          <span v-if="regulated" class="am-tile__tag am-tile__tag--regulated">18+</span>
-        </span>
-
-        <span v-if="stackTags && adult" class="am-tile__tag am-tile__tag--adult am-tile__adult">
-          18+
-        </span>
-        <span
-          v-if="stackTags && regulated"
-          class="am-tile__tag am-tile__tag--regulated am-tile__adult"
-        >
-          18+
-        </span>
-
-        <span v-if="score" class="am-tile__score">{{ score }}</span>
-
-        <span
-          v-if="ongoing"
-          v-tip="'Сезон идёт: части ещё выходят'"
-          class="am-tile__live"
-          :class="{ 'am-tile__live--low': score !== null && !stackTags }"
+        <AgeBadge
+          v-if="adult || regulated"
+          :tone="adult ? 'red' : 'blue'"
+          class="am-tile__age"
+          :class="{ 'am-tile__age--regulated': !adult }"
         />
 
-        <span v-if="own" class="am-tile__own" :class="{ 'am-tile__own--play': playMark !== null }">
-          {{ own }}
-        </span>
-
         <span
-          v-if="playMark !== null"
-          v-tip="playHint"
-          class="am-tile__play"
-          :class="{ 'am-tile__play--none': playMark === 'no' }"
+          v-if="score"
+          v-tip="`Рейтинг AniList: ${score}`"
+          class="am-tile__score"
           role="img"
-          :aria-label="playHint"
-        />
+          :aria-label="`Рейтинг AniList: ${score}`"
+        >
+          <TileMark name="star" />
+          {{ score }}
+        </span>
+
+        <span v-if="badge || soon || own || playMark !== null" class="am-tile__edge">
+          <span v-if="badge || soon" class="am-tile__states">
+            <span
+              v-if="badge"
+              v-tip="badge.title"
+              class="am-tile__list-status"
+              :data-list-status="listStatus"
+              role="img"
+              :aria-label="badge.title"
+            >
+              <TileMark :name="badge.glyph" />
+            </span>
+            <span v-if="soon" v-tip="soonHint()" class="am-tile__soon">
+              <TileMark name="calendar" />
+              <span>{{ soonWord() }}</span>
+            </span>
+          </span>
+          <span v-if="own || playMark !== null" class="am-tile__details">
+            <span v-if="own" class="am-tile__own">{{ own }}</span>
+            <span
+              v-if="playMark !== null"
+              v-tip="playHint"
+              class="am-tile__play"
+              :class="{
+                'am-tile__play--none': playMark === 'no',
+                'am-checking': playMark === 'checking',
+              }"
+              role="img"
+              :aria-label="playHint"
+            />
+          </span>
+        </span>
 
         <span v-if="done > 0" class="am-tile__line">
           <span class="am-tile__fill" :style="{ width: donePart }" />
@@ -212,7 +200,19 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
       </span>
 
       <span class="am-tile__name">{{ title }}</span>
-      <span v-if="facts" class="am-tile__facts">{{ facts }}</span>
+      <span class="am-tile__meta">
+        <span v-if="facts" class="am-tile__facts">{{ facts }}</span>
+        <span v-if="ownScore" v-tip="'Моя оценка'" class="am-tile__my-score">{{ ownScore }}</span>
+        <span v-if="repeat > 0 || note" class="am-tile__extras">
+          <span v-if="repeat > 0" v-tip="repeatHint" role="img" :aria-label="repeatHint">
+            <TileMark name="repeat" />
+          </span>
+          <span v-if="note" v-tip="note" role="img" aria-label="Есть заметка">
+            <TileMark name="note" />
+          </span>
+        </span>
+      </span>
+      <span v-if="ongoing && !soon" class="am-tile__live">Выходит</span>
     </button>
 
     <!-- Знак «✕» спрятан от чтения с экрана, а v-tip рисуется своей плашкой в body и имени кнопке не даёт — отсюда явный aria-label. Подложка — цветок: см. SakuraBloom.vue. -->
@@ -288,13 +288,19 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
     border-radius var(--am-slow) var(--am-ease);
 }
 
-/* Под курсором форма перетекает в «каплю»: движение края заметнее тени. Акцентного ореола под постером нет нарочно — на полке из десятка постеров соседние плитки тонули в чужом свечении. */
-.am-tile:hover:where(:not(.am-lite *)) .am-tile__art,
-.am-tile:has(:focus-visible) .am-tile__art {
-  border-color: color-mix(in srgb, var(--am-accent) 55%, transparent);
-  border-radius: var(--am-r-drop);
-  box-shadow: var(--am-sh-2);
-  transform: translateY(-6px) scale(1.015);
+/* Рамка внутри изображения не срезается краем прокручиваемой полки. */
+.am-tile--key .am-tile__art {
+  border-color: var(--am-accent);
+  transform: translateY(-2px);
+}
+.am-tile--key .am-tile__art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 calc(var(--tv-focus, 2px) - 1px) var(--am-accent);
 }
 
 /* Пульт: название подсвечивается и по фокусу. Рамка заметна, но постеров в ряду много, и какой именно выбран, читается по подписи под ним. */
@@ -320,19 +326,6 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
   color: color-mix(in srgb, var(--am-on-art) 30%, transparent);
 }
 
-/* Завеса сверху и снизу — под метки и счёт, середина обложки свободна. */
-.am-tile__shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--am-veil) 55%, transparent) 0%,
-    transparent 32%,
-    transparent 50%,
-    color-mix(in srgb, var(--am-veil) 92%, transparent) 100%
-  );
-}
-
 /* Блик пробегает по постеру один раз на наведение: постоянное свечение в сетке на сотню плиток было бы рябью. */
 .am-tile__sheen {
   position: absolute;
@@ -352,207 +345,155 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
   transform: translateX(130%);
 }
 
-.am-tile__tags {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  max-width: calc(100% - 46px);
-  transition:
-    opacity var(--am-fast) var(--am-ease),
-    transform var(--am-mid) var(--am-ease);
-}
-
-/* Крестик витрины занимает тот же левый угол, что метки, поэтому на время наведения метки уступают ему место.
-   Уходят они влево, а не вверх: так это читается «метки посторонились», а не «метки улетели». */
-.am-tile--hidable:hover:where(:not(.am-lite *)) .am-tile__tags,
-.am-tile--hidable:has(:focus-visible) .am-tile__tags {
-  opacity: 0;
-  transform: translateX(-6px);
-}
-
-/* Метки — стекло, а не плотные пилюли: на светлых обложках чёрные плашки читались как грязь на картинке. */
-.am-tile__tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  overflow: hidden;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--am-on-art);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: color-mix(in srgb, var(--am-veil) 62%, transparent);
-  border: 1px solid color-mix(in srgb, var(--am-on-art) 14%, transparent);
-  border-radius: var(--am-r-cap);
-  backdrop-filter: blur(8px) saturate(1.2);
-}
-
-/* Метка анонса: единственная цветная в ряду, и только потому, что говорит об аниме главное: смотреть пока нечего. */
-.am-tile__tag--soon {
-  color: var(--am-on-art);
-  background: color-mix(in srgb, var(--am-accent) 58%, transparent);
-  border-color: color-mix(in srgb, var(--am-accent) 66%, transparent);
-}
-
-/* Знаки пересмотра и заметки — круглые монетки без подписей: ряд пилюль разной длины читался как список оценок. Счёт и текст — в подсказке. */
-.am-tile__tag--sign {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  font-size: 11.5px;
-  color: color-mix(in srgb, var(--am-on-art) 78%, transparent);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease),
-    border-radius var(--am-mid) var(--am-ease);
-}
-
-.am-tile:hover:where(:not(.am-lite *)) .am-tile__tag--sign {
-  color: var(--am-on-art);
-  border-color: color-mix(in srgb, var(--am-on-art) 26%, transparent);
-  border-radius: var(--am-r-drop);
-}
-
-.am-tile__tag--adult {
-  color: var(--am-on-art);
-  background: color-mix(in srgb, var(--am-bad) 62%, transparent);
-  border-color: color-mix(in srgb, var(--am-bad) 70%, transparent);
-}
-
-.am-tile__tag--regulated {
-  color: var(--am-on-art);
-  background: color-mix(in srgb, var(--am-accent) 62%, transparent);
-  border-color: color-mix(in srgb, var(--am-accent) 70%, transparent);
-}
-
-/* Студия и поиск: угол закреплён. Левый столбец двумя рядами — сверху повторы,
-   заметка и своя оценка, снизу закладка; пересечений со счётом нет в принципе. */
-.am-tile--stack .am-tile__tags {
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-/* 18+ под рейтингом каталога: правая колонка симметрична левой. */
-.am-tile--stack .am-tile__adult {
-  position: absolute;
-  top: 36px;
-  right: 8px;
-}
-
-/* Точка сезона в колонке меток: под «Анонсом», без absolute-позиции. */
-.am-tile--stack .am-tile__live {
-  position: static;
-  align-self: flex-start;
-}
-
-/* Оценка каталога: стекло с тёплым текстом. Заливка жёлтым кричала громче самого постера. */
+.am-tile__age,
 .am-tile__score {
   position: absolute;
   top: 8px;
-  right: 8px;
-  padding: 3px 9px;
-  font-size: 11px;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 2em;
+  padding-inline: 6px;
+  border-radius: 3px;
+  font-size: clamp(12px, 0.94vw, 19px);
   font-weight: 700;
-  color: var(--am-warn);
+  line-height: 1;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  background: color-mix(in srgb, var(--am-veil) 62%, transparent);
-  border: 1px solid color-mix(in srgb, var(--am-warn) 30%, transparent);
-  border-radius: var(--am-r-cap);
-  backdrop-filter: blur(8px);
-  transition:
-    opacity var(--am-fast) var(--am-ease),
-    transform var(--am-mid) var(--am-ease);
-}
-
-/* Идущий сезон — одна точка в углу: надпись шумела бы на всю сетку. */
-.am-tile__live {
-  position: absolute;
-  top: 11px;
-  right: 11px;
-  width: 8px;
-  height: 8px;
-  background: var(--am-good);
-  border-radius: var(--am-r-cap);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--am-good) 22%, transparent);
-  animation: am-pulse 2.6s var(--am-ease-soft) infinite;
-  transition:
-    opacity var(--am-fast) var(--am-ease),
-    transform var(--am-mid) var(--am-ease);
-}
-
-@keyframes am-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--am-good) 22%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--am-good) 8%, transparent);
-  }
-}
-
-/* Если в том же углу оценка каталога, точка садится под неё. */
-.am-tile__live--low {
-  top: 36px;
-}
-
-/* Правка стоит в том же правом углу, что оценка каталога и точка идущего сезона, и на время наведения те уступают ей место — зеркально меткам слева. */
-.am-tile--edit:hover:where(:not(.am-lite *)) .am-tile__score,
-.am-tile--edit:has(:focus-visible) .am-tile__score,
-.am-tile--edit:hover:where(:not(.am-lite *)) .am-tile__live,
-.am-tile--edit:has(:focus-visible) .am-tile__live {
-  opacity: 0;
-  transform: translateX(6px);
-}
-
-.am-tile__own {
-  position: absolute;
-  right: 10px;
-  bottom: 11px;
-  left: 10px;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 600;
   color: var(--am-on-art);
-  font-variant-numeric: tabular-nums;
+}
+
+.am-tile__age {
+  left: 8px;
+}
+
+.am-tile__score {
+  right: 8px;
+  background: #101725eb;
+}
+
+.am-tile__edge {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 18px 8px 8px;
+  background: linear-gradient(transparent, #090e19ed 66%);
+  color: var(--am-on-art);
+  font-size: clamp(12px, 0.94vw, 19px);
+  line-height: 1.3;
+}
+
+.am-tile__states {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.am-tile__soon,
+.am-tile__details {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+
+.am-tile__list-status {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: #c5cedd;
+}
+
+.am-tile__list-status .am-tile-mark {
+  width: 17px;
+  height: 17px;
+  color: inherit;
+  stroke-width: 2;
+}
+
+.am-tile__list-status[data-list-status='CURRENT'] {
+  color: #8bc5ff;
+}
+
+.am-tile__list-status[data-list-status='REPEATING'] {
+  color: #c6adff;
+}
+
+.am-tile__list-status[data-list-status='PLANNING'] {
+  color: #f5d17b;
+}
+
+.am-tile__list-status[data-list-status='COMPLETED'] {
+  color: #87dcab;
+}
+
+.am-tile__list-status[data-list-status='PAUSED'] {
+  color: #ffad7b;
+}
+
+.am-tile__list-status[data-list-status='DROPPED'] {
+  color: #ff91a4;
+}
+
+.am-tile__soon > span,
+.am-tile__own {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 4px var(--am-veil);
 }
 
-/* Счёт частей и метка доступности стоят в одной строке, поэтому счёт уступает ей полосу справа: иначе «12 / 24» уезжало бы под знак. */
-.am-tile__own--play {
-  right: 28px;
+.am-tile__soon {
+  font-weight: 650;
+  color: #b7c8ff;
 }
 
-/* Метка доступности: маленький Play в правом нижнем углу. Слов нет: треугольник
-   понятен без подписи, а пилюля отняла бы половину верхнего ряда у меток о самом аниме. */
+.am-tile__details {
+  gap: 7px;
+  margin-inline-start: auto;
+  color: #c5cedd;
+  font-variant-numeric: tabular-nums;
+}
+
+.am-tile :is(.am-tile__score, .am-tile__soon, .am-tile__extras) .am-tile-mark {
+  width: 1em;
+  height: 1em;
+  color: inherit;
+}
+
+.am-tile .am-tile__score .am-tile-mark {
+  color: #d7c08d;
+}
+
+/* Метка доступности: голый Play с тенью, без слов и без оправы — объёмная монета перетягивала
+ * взгляд с обложек. */
 .am-tile__play {
   --am-play-shade: drop-shadow(0 1px 3px var(--am-veil));
 
-  position: absolute;
-  right: 10px;
-  bottom: 13px;
   display: grid;
+  flex: none;
   place-items: center;
   width: 12px;
   height: 14px;
   color: color-mix(in srgb, var(--am-on-art) 86%, transparent);
-  filter: var(--am-play-shade);
+  filter: none;
   transition:
     color var(--am-fast) var(--am-ease),
     filter var(--am-mid) var(--am-ease),
     transform var(--am-mid) var(--am-ease);
 }
 
-/* Сам знак. clip-path, а не рамки: так треугольник остаётся ровно в центре своей клетки и поверх него можно положить перечёркивание.
-   Полпикселя вправо — правка оптическая: у треугольника центр тяжести левее середины. */
+/* Сам знак: clip-path держит треугольник в центре и позволяет перечёркивание поверх;
+   полпикселя вправо — оптическая правка центра тяжести. */
 .am-tile__play::before {
+  content: '';
+  grid-area: 1 / 1;
+}
+.am-tile__play:not(.am-checking)::before {
   grid-area: 1 / 1;
   width: 9px;
   height: 11px;
@@ -562,28 +503,26 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
   transform: translateX(0.5px);
 }
 
-.am-tile:hover:where(:not(.am-lite *)) .am-tile__play,
-.am-tile:has(:focus-visible) .am-tile__play {
+.am-tile:has(:focus-visible) .am-tile__play:where(:not(.am-checking)) {
   color: var(--am-on-art);
   filter: var(--am-play-shade) drop-shadow(0 0 7px rgb(var(--am-accent-rgb) / 0.55));
   transform: scale(1.12);
 }
 
-/* «Нет в каталоге»: тот же знак, только погашенный и перечёркнутый. Это отсутствие в нашем плеере, а не свойство аниме:
-   красным здесь кричать не о чем, и в ряду плиток метка обязана молчать — оттого у неё нет ни ореола, ни роста под курсором. */
+/* «Нет в каталоге»: погашенный перечёркнутый знак. Это про наш плеер, а не про аниме,
+   поэтому метка молчит — ни ореола, ни роста под курсором. */
 .am-tile__play--none {
   color: color-mix(in srgb, var(--am-on-art) 40%, transparent);
 }
 
-.am-tile:hover:where(:not(.am-lite *)) .am-tile__play--none,
 .am-tile:has(:focus-visible) .am-tile__play--none {
   color: color-mix(in srgb, var(--am-on-art) 62%, transparent);
-  filter: var(--am-play-shade);
+  filter: none;
   transform: none;
 }
 
-/* Черта идёт по диагонали от края до края: короткий штрих поверх треугольника читался царапиной.
-   Тёмная обводка отделяет её от знака под ней: без оправы два светлых слоя одного цвета слиплись бы в пятно. */
+/* Черта от края до края: короткий штрих читался царапиной. Тёмная обводка
+   отделяет её от знака: два светлых слоя одного цвета слиплись бы в пятно. */
 .am-tile__play--none::after {
   grid-area: 1 / 1;
   width: 17px;
@@ -612,6 +551,76 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
   transition: width var(--am-slow) var(--am-ease);
 }
 
+.am-tile__meta {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+  color: var(--am-dim);
+}
+
+.am-tile__facts {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.am-tile__live,
+.am-tile__extras {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.am-tile__live {
+  color: var(--am-good);
+}
+
+.am-tile__live::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentcolor;
+  content: '';
+}
+
+.am-tile__my-score {
+  color: var(--am-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.am-tile__extras {
+  gap: 7px;
+  margin-inline-start: auto;
+}
+
+.am-tile__extras > span {
+  display: inline-flex;
+}
+
+.am-tile__meta,
+.am-tile__live {
+  font-size: var(--tv-small);
+  line-height: 1.15;
+}
+.am-tile--ranked .am-tile__edge {
+  --rank-width: clamp(58px, 5vw, 84px);
+  padding-left: var(--rank-width);
+  min-height: 42px;
+}
+.am-tile--ranked .am-tile__states {
+  position: absolute;
+  bottom: clamp(35px, 2.8vw, 44px);
+  left: 8px;
+  max-width: calc(100% - 16px);
+  background: #101725eb;
+  border-radius: 3px;
+  padding: 2px 4px;
+}
+
 .am-tile__name {
   display: -webkit-box;
   overflow: hidden;
@@ -621,14 +630,6 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-tile__facts {
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--am-dim);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Крестик «не интересует»: виден под курсором и фокусом, сидит слева — справа закрывал оценку.
@@ -775,12 +776,6 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
   .am-tile:has(:focus-visible) .am-tile__art,
   .am-tile:hover:where(:not(.am-lite *)) .am-tile__play,
   .am-tile:has(:focus-visible) .am-tile__play,
-  .am-tile--hidable:hover:where(:not(.am-lite *)) .am-tile__tags,
-  .am-tile--hidable:has(:focus-visible) .am-tile__tags,
-  .am-tile--edit:hover:where(:not(.am-lite *)) .am-tile__score,
-  .am-tile--edit:has(:focus-visible) .am-tile__score,
-  .am-tile--edit:hover:where(:not(.am-lite *)) .am-tile__live,
-  .am-tile--edit:has(:focus-visible) .am-tile__live,
   .am-tile__hide,
   .am-tile__hide:hover:where(:not(.am-lite *)) > .am-tile__hide-sign,
   .am-tile__hide:focus-visible > .am-tile__hide-sign,
@@ -792,10 +787,6 @@ const hasStackTags = computed(() => props.mark !== null || props.soon || props.o
 
   .am-tile:hover:where(:not(.am-lite *)) .am-tile__sheen {
     transform: translateX(-130%);
-  }
-
-  .am-tile__live {
-    animation: none;
   }
 }
 </style>

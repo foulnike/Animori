@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import ArtworkImage from './ArtworkImage.vue'
-import TileMark from './TileMark.vue'
-import { statusGlyph, statusWord } from '../labels'
+import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
+import ArtworkImage from '../../../../../packages/discovery/shelves/ArtworkImage.vue'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
+import { releaseWord, soonWord, statusGlyph, statusWord } from '../labels'
 
 // Строка списка: то же аниме, что на плитке, но в один этаж; два вида — без постера и с миниатюрой.
 // Кнопка правки — сестра строки, а не её содержимое: кнопку в кнопку вложить нельзя, браузер выкидывает её наружу.
@@ -93,10 +94,15 @@ function barHint(): string {
           /></span>
           <span v-if="facts">{{ facts }}</span>
           <span v-if="own">{{ own }}</span>
-          <span v-if="repeat > 0">↻ {{ repeat }}</span>
-          <span v-if="ongoing" class="am-row__live">идёт</span>
-          <span v-else-if="soon" class="am-row__soon">анонс</span>
-          <span v-if="adult || regulated" class="am-row__adult">18+</span>
+          <span
+            v-if="repeat > 0"
+            class="am-row__repeat"
+            :aria-label="'Повторных просмотров: ' + repeat"
+            ><TileMark name="reload" />{{ repeat }}</span
+          >
+          <span v-if="ongoing" class="am-row__live">{{ releaseWord('RELEASING') }}</span>
+          <span v-else-if="soon" class="am-row__soon">{{ soonWord() }}</span>
+          <AgeBadge v-if="adult || regulated" :tone="adult ? 'red' : 'blue'" />
         </span>
       </span>
 
@@ -214,6 +220,16 @@ function barHint(): string {
   color: var(--am-dim);
 }
 
+.am-row__repeat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.am-row__repeat .am-tile-mark {
+  width: 1em;
+  height: 1em;
+  color: inherit;
+}
 .am-row__live {
   color: var(--am-good);
 }
@@ -221,10 +237,6 @@ function barHint(): string {
 /* Анонс тише идущего сезона: событие будущее, а не сегодняшнее. */
 .am-row__soon {
   color: var(--am-link-text);
-}
-
-.am-row__adult {
-  color: var(--am-bad);
 }
 
 /* Полоса пройденного тянется до правого края строки: короткий отрезок посреди не давал

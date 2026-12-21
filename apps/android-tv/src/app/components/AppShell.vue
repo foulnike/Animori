@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="am-shell">
+  <div class="am-shell" :class="{ 'am-tv-ui': active !== 'player' }">
     <div class="am-body">
       <!-- Шапки на телевизоре нет: «Назад» и «Обновить» переехали в рельс.
      Их кнопки в шапке стояли над баннером карточки и отбирали у него фокус. -->
@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
   padding-left: var(--am-side-slim);
 }
 
-/* Рельс оторван от краёв окна: стекло видно только там, где есть что размывать.
+/* Рельс поверх содержимого.
    Поверх шапки (z-index 6 против 5); overflow держит подписи в сложенном состоянии. */
 .am-side {
   position: fixed;

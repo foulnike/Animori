@@ -1,5 +1,6 @@
 // Управление пультом: фокус ходит по стрелкам сам — в WebView пространственная навигация отключена. Цель ищется по геометрии, а не по порядку в разметке.
 
+import { parseHash } from './router'
 import { hideStaleTip } from './tip'
 
 type Dir = 'left' | 'right' | 'up' | 'down'
@@ -22,17 +23,34 @@ function seen(el: HTMLElement): boolean {
   return getComputedStyle(el).visibility !== 'hidden'
 }
 
-function candidates(scope: ParentNode, origin?: HTMLElement): HTMLElement[] {
+// Координаты действительны только до переноса фокуса и прокрутки.
+type Measure = (el: HTMLElement) => DOMRect
+function measureStep(): Measure {
+  const boxes = new Map<HTMLElement, DOMRect>()
+  return (el) => {
+    const saved = boxes.get(el)
+    if (saved) return saved
+    const box = el.getBoundingClientRect()
+    boxes.set(el, box)
+    return box
+  }
+}
+
+function candidates(
+  scope: ParentNode,
+  origin?: HTMLElement,
+  measure = measureStep(),
+): HTMLElement[] {
   const out: HTMLElement[] = []
   const w = window.innerWidth || 960
   const h = window.innerHeight || 540
-  const anchor = origin?.getBoundingClientRect()
+  const anchor = origin && measure(origin)
 
   scope.querySelectorAll<HTMLElement>(FOCUSABLE).forEach(function (el) {
     if (el.hasAttribute('disabled')) return
     if (el.getAttribute('aria-hidden') === 'true') return
     if (el.tabIndex < 0) return
-    const box = el.getBoundingClientRect()
+    const box = measure(el)
     if (box.width <= 0 || box.height <= 0) return
 
     // Дальше двух экранов не смотрим: на главной фокусируемых под сотню, и мерить геометрию каждого на каждое нажатие для телевизора дорого — это заметно в кадре. Двух экранов запаса хватает до хвоста карусели.
@@ -55,15 +73,52 @@ function candidates(scope: ParentNode, origin?: HTMLElement): HTMLElement[] {
   return out
 }
 
+// У полок главной фиксированный порядок слева направо. Проверяем кнопки
+// своей плитки и ближайшей доступной, в том числе после обновления полки.
+function homeCandidates(from: HTMLElement, dir: Dir, measure: Measure): HTMLElement[] | null {
+  const home = from.closest('.am-tv-home')
+  if (!home) return null
+  const collect = (node: Element) => candidates(node, from, measure)
+  if (dir === 'left' || dir === 'right') {
+    const cell = from.closest('.am-rail[data-am-row] > li')
+    if (!cell) return null
+    const local = collect(cell)
+    const sibling = dir === 'left' ? 'previousElementSibling' : 'nextElementSibling'
+    for (let node = cell[sibling]; node; node = node[sibling]) {
+      const adjacent = collect(node)
+      if (adjacent.length) return local.concat(adjacent)
+    }
+    const menu = dir === 'left' && document.querySelector('.am-side')
+    if (menu) local.push(...collect(menu))
+    return local
+  }
+
+  // Секции идут в одну колонку. По вертикали достаточно текущей
+  // и соседней секции с доступными действиями. Пропускаем скелетоны.
+  const section = from.closest('.am-tv-home > *')
+  if (!section || section === from) return null
+  const local = collect(section)
+  const sibling = dir === 'up' ? 'previousElementSibling' : 'nextElementSibling'
+  for (let node = section[sibling]; node; node = node[sibling]) {
+    if (node.matches(FOCUSABLE)) return null
+    const adjacent = collect(node)
+    if (adjacent.some((el) => !el.hasAttribute(BESIDE) && !el.hasAttribute(SEED))) {
+      return local.concat(adjacent)
+    }
+  }
+  return local
+}
+
 /// Ближайший элемент в сторону `dir`. Два прохода: сперва с перекрытием по поперечной оси, затем любой в нужную сторону. `soft` добавляет третий: в окне панель стоит колонкой, верхние её строки узки, крестик
 /// с ними не перекрывается.
 function nearest(
   from: HTMLElement,
   dir: Dir,
   items: HTMLElement[],
+  measure: Measure,
   soft = false,
 ): HTMLElement | null {
-  const f = from.getBoundingClientRect()
+  const f = measure(from)
   const horiz = dir === 'left' || dir === 'right'
   const sign = dir === 'right' || dir === 'down' ? 1 : -1
   const fx = f.left + f.width / 2
@@ -79,7 +134,7 @@ function nearest(
       // Запасная цель в ходьбе не участвует: это контейнер, а не кнопка, его прямоугольник перекрывает всё
       // содержимое окна, и фокус встал бы на прямоугольник без подсветки.
       if (el.hasAttribute(SEED)) continue
-      const r = el.getBoundingClientRect()
+      const r = measure(el)
       const along = sign * (horiz ? r.left + r.width / 2 - fx : r.top + r.height / 2 - fy)
       if (along <= 1) continue
 
@@ -117,6 +172,27 @@ function nearest(
     return best
   }
 
+  // На главной заголовки с действиями и короткие ряды могут быть
+  // полностью смещены относительно предыдущей полки.
+  if (!horiz && from.closest('.am-tv-home') && !from.closest('[role="dialog"]')) {
+    let next: HTMLElement | null = null
+    let bestDistance = Infinity
+    for (const item of items) {
+      if (!item.closest('.am-tv-home') || item.hasAttribute(BESIDE) || item.hasAttribute(SEED))
+        continue
+      const box = measure(item)
+      const gap = dir === 'down' ? box.top - f.bottom : f.top - box.bottom
+      if (gap < -1) continue
+      const offset = Math.max(0, f.left - box.right, box.left - f.right)
+      const distance = gap + Math.min(12, offset / 10)
+      if (distance < bestDistance) {
+        next = item
+        bestDistance = distance
+      }
+    }
+    if (next) return next
+  }
+
   return walk(true, false) ?? walk(false, false) ?? (soft ? walk(false, true) : null)
 }
 
@@ -135,11 +211,17 @@ function rowStart(
   from: HTMLElement,
   target: HTMLElement,
   items: HTMLElement[],
+  measure: Measure,
 ): HTMLElement | null {
   const row = target.closest<HTMLElement>(`[${ROW}]`)
   if (row === null) return null
   if (row === from.closest(`[${ROW}]`)) return null
 
+  // При входе на ряд логотипов возвращаемся к выбранной студии.
+  if (row.classList.contains('am-home-studios__logos')) {
+    const selected = row.querySelector<HTMLElement>('button[aria-pressed="true"]')
+    if (selected && items.includes(selected)) return selected
+  }
   let first: HTMLElement | null = null
   let at = Infinity
 
@@ -147,7 +229,7 @@ function rowStart(
     if (el.closest(`[${ROW}]`) !== row) continue
     // По левому краю, а не по центру: у спутников (крестик витрины) центр смещён иначе, и ближний к центру обошёл бы
     // постера. Саму найденную цель не выбрасываем: сброс на «самый левый из остальных» уводил на второй постер.
-    const left = el.getBoundingClientRect().left
+    const left = measure(el).left
     if (left < at) {
       at = left
       first = el
@@ -464,6 +546,14 @@ let restoreFocusPending = false
 /// неактивной (`disabled`), и фокусу осталось бы стать ни на чём — а за занавесом его не видно.
 let lastInDialog: HTMLElement | null = null
 
+// Один тайтл может одновременно быть в планах, в студии и в рейтинге.
+function homeFocusKey(el: HTMLElement): string | null {
+  const id = el.closest<HTMLElement>('[data-am-focus-id]')?.dataset.amFocusId
+  if (id === undefined) return null
+  const label = el.closest('[data-am-row]')?.getAttribute('aria-label') ?? ''
+  return label + ':' + id
+}
+
 function rememberFocus(e: FocusEvent): void {
   const el = e.target
   if (!(el instanceof HTMLElement)) return
@@ -473,28 +563,30 @@ function rememberFocus(e: FocusEvent): void {
     lastInDialog = el
     return
   }
-  const focusId = el.closest<HTMLElement>('[data-am-focus-id]')?.dataset.amFocusId
-  if (focusId !== undefined) lastPageFocusId = focusId
+  if (parseHash(location.hash).name === 'home' && !restoreFocusPending) {
+    lastPageFocusId = homeFocusKey(el)
+  }
   beforeDialog = el
 }
 
 function restorePageFocus(): void {
-  if (!location.hash.startsWith('#/home') || lastPageFocusId === null) {
+  if (parseHash(location.hash).name !== 'home' || lastPageFocusId === null) {
     restoreFocusPending = false
     return
   }
   restoreFocusPending = true
   if (restoreFocusTimer !== null) clearTimeout(restoreFocusTimer)
 
-  let left = 50
+  let left = 25
   const attempt = (): void => {
-    if (!location.hash.startsWith('#/home') || lastPageFocusId === null) return
+    if (parseHash(location.hash).name !== 'home' || lastPageFocusId === null) return
     const target = Array.from(document.querySelectorAll<HTMLElement>('[data-am-focus-id]')).find(
-      (el) => el.dataset.amFocusId === lastPageFocusId && !el.hasAttribute('disabled') && seen(el),
+      (el) => homeFocusKey(el) === lastPageFocusId && !el.hasAttribute('disabled') && seen(el),
     )
     if (target) {
       target.focus({ preventScroll: true })
       if (document.activeElement === target) {
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
         markTile(target)
         restoreFocusTimer = null
         restoreFocusPending = false
@@ -621,6 +713,7 @@ export function startDpad(): () => void {
     const fromCard = previousHash.startsWith('#/media/')
     const toCard = location.hash.startsWith('#/media/')
     previousHash = location.hash
+    restoreFocusPending = false
     if (restoreFocusTimer !== null) clearTimeout(restoreFocusTimer)
     restoreFocusTimer = null
     seedDone = false
@@ -630,7 +723,7 @@ export function startDpad(): () => void {
     lastInDialog = null
     planRail()
     if (fromCard && !toCard) restorePageFocus()
-    else if (!toCard && !location.hash.startsWith('#/home')) {
+    else if (!toCard && parseHash(location.hash).name !== 'home') {
       lastPageFocusId = null
       restoreFocusPending = false
     }
@@ -654,10 +747,13 @@ export function startDpad(): () => void {
     if (!dir) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
 
-    if (restoreFocusPending) {
+    // Когда ряд ещё не смонтирован, стрелка с пустой страницы
+    // не должна сбрасывать позицию к первому элементу (баннеру).
+    if (restoreFocusPending && document.activeElement === document.body && !topDialog()) {
       e.preventDefault()
       return
     }
+    restoreFocusPending = false
 
     // Пользователь начал движение раньше, чем полка успела восстановиться:
     // управление остаётся за пультом, отложенный автоповорот фокуса отменяется.
@@ -696,11 +792,15 @@ export function startDpad(): () => void {
       now === document.body && lastPageFocusId !== null
         ? Array.from(document.querySelectorAll<HTMLElement>('[data-am-focus-id]')).find(
             (el) =>
-              el.dataset.amFocusId === lastPageFocusId && !el.hasAttribute('disabled') && seen(el),
+              homeFocusKey(el) === lastPageFocusId && !el.hasAttribute('disabled') && seen(el),
           )
         : null
     const source = restored ?? now
-    const items = candidates(area, source instanceof HTMLElement ? source : undefined)
+    const origin = source instanceof HTMLElement ? source : undefined
+    const measure = measureStep()
+    const local = !root && origin ? homeCandidates(origin, dir, measure) : null
+    const items =
+      local && origin && local.includes(origin) ? local : candidates(area, origin, measure)
     // Пусто — тоже отвечаем сами: отпущенная клавиша досталась бы оболочке WebView, и её пространственная навигация увела бы фокус куда угодно — за занавес окна или в рельс.
     if (items.length === 0) {
       e.preventDefault()
@@ -711,7 +811,16 @@ export function startDpad(): () => void {
     // содержимого, а не разметки: рельс идёт первым, в окне — крестик шапки, и оба предлагают уйти.
     let target: HTMLElement | null
     if (source instanceof HTMLElement && source !== document.body && items.indexOf(source) >= 0) {
-      target = nearest(source, dir, items)
+      // На краю горизонтальной полки не перескакиваем по диагонали
+      // на кнопки соседних секций. Влево с первой карточки — в меню.
+      const rail = source.closest('.am-rail[data-am-row]')
+      if (rail && (dir === 'left' || dir === 'right')) {
+        const neighbours = items.filter((item) => rail.contains(item))
+        target = nearest(source, dir, neighbours, measure)
+        if (!target && dir === 'left' && !root) target = railActive(items)
+      } else {
+        target = nearest(source, dir, items, measure)
+      }
 
       // Прыжок влево с полки встаёт на текущий раздел рельса, а не на ближайший по высоте пункт. Проверяем
       // именно `dir === 'left'` и нахождение цели в рельсе: прыжок вправо и шаги внутри рельса идут обходом.
@@ -722,7 +831,7 @@ export function startDpad(): () => void {
       // Переход между полками вверх-вниз — на крайнюю левую цель новой полки, а на чип по геометрии: зайти на
       // ряд отбора и встать надо на «Фильтры». Внутри одного блока правило молчит само (`rowStart`).
       if (target !== null && (dir === 'up' || dir === 'down')) {
-        target = rowStart(source, target, items) ?? target
+        target = rowStart(source, target, items, measure) ?? target
       }
 
       // Из окна наверх выход есть всегда, и это крестик шапки. Панель стоит колонкой, верхние её строки узки
@@ -737,7 +846,7 @@ export function startDpad(): () => void {
       // Последний проход: в окне вбок идти больше нечем. Без него узкая строка посреди панели оставалась без
       // ответа на стрелку вверх или вниз.
       if (target === null && root !== null && (dir === 'up' || dir === 'down')) {
-        target = nearest(source, dir, items, true)
+        target = nearest(source, dir, items, measure, true)
       }
     } else if (root !== null) {
       // Фокус в окне пуст — WebView его отпустил, панель перерисовалась. Сеем на первую живую цель: шагать

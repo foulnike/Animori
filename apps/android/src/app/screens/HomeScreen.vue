@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Главная — витрина рекомендаций. Своя полка из памяти коллекции, витрина — через core/recs: сети экран не знает. Пустой отбор — витрина из пяти полок, иначе вертикальная лента.
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -69,16 +70,16 @@ import {
   type HomePick,
 } from './home-pick'
 import { rollPlayableAnime } from './home-random'
-import GenreRail from './GenreRail.vue'
+import GenreRail from '../../../../../packages/discovery/shelves/GenreRail.vue'
 import HomeInk from './HomeInk.vue'
-import HomeDiscoveryTile from './HomeDiscoveryTile.vue'
-import HomePlans from './HomePlans.vue'
+import HomeDiscoveryTile from '../../../../../packages/discovery/shelves/HomeDiscoveryTile.vue'
+import HomePlans from '../../../../../packages/discovery/shelves/HomePlans.vue'
 import HomeSplashActions from './HomeSplashActions.vue'
-import HomeStudios from './HomeStudios.vue'
-import HomeTop100 from './HomeTop100.vue'
-import RecentEpisodes from './RecentEpisodes.vue'
-import HomeSectionTabs from '../components/HomeSectionTabs.vue'
-import TileMark from '../components/TileMark.vue'
+import HomeStudios from '../../../../../packages/discovery/shelves/HomeStudios.vue'
+import HomeTop100 from '../../../../../packages/discovery/shelves/HomeTop100.vue'
+import RecentEpisodes from '../../../../../packages/discovery/shelves/RecentEpisodes.vue'
+import HomeSectionTabs from '../../../../../packages/discovery/shelves/HomeSectionTabs.vue'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import HomeRail from '../components/HomeRail.vue'
 
 /** Сколько постеров класть на свою полку. */
@@ -1166,7 +1167,7 @@ watch(feedKey, () => {
               <li v-for="genre in hero.genres" :key="genre">{{ genre }}</li>
             </ul>
             <div class="am-home-hero__facts">
-              <span v-if="regulated" class="am-home-hero__age" aria-label="18+">18+</span>
+              <AgeBadge v-if="regulated" tone="blue" />
               <b>★ {{ hero.score.toFixed(1) }}</b>
               <span>{{ hero.year }}</span>
               <span>{{ formatWord(hero.format) }}</span>
@@ -1230,6 +1231,8 @@ watch(feedKey, () => {
           :list-status="row.listStatus"
           :ongoing="row.ongoing"
           :own-score="row.ownScore"
+          :repeat="row.repeat"
+          :note="row.note"
           :own="row.own"
           :done="row.done"
           :soon="row.soon"
@@ -1620,7 +1623,7 @@ watch(feedKey, () => {
 .am-home-hero__facts {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 2px 7px;
   font-size: clamp(11px, 3vw, 13px);
   line-height: 1.35;
@@ -1956,16 +1959,6 @@ watch(feedKey, () => {
   scroll-snap-type: x proximity;
 }
 
-.am-home-hero__age {
-  display: inline-flex;
-  width: fit-content;
-  padding: 3px 6px;
-  border-radius: 4px;
-  color: #fff;
-  background: #254c83;
-  font-size: 11px;
-  font-weight: 700;
-}
 @media (prefers-reduced-motion: reduce) {
   .am-shelf {
     animation: none;

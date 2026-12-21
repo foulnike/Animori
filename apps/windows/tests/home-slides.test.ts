@@ -11,6 +11,8 @@ it('для каждой замены есть свои локальные изо
     expect(slide.title).toMatch(/[а-яё]/i)
     expect(slide.description).toMatch(/[а-яё]/i)
     expect(slide.description.length).toBeLessThanOrEqual(100)
+    expect(slide.detailedDescription.length).toBeGreaterThan(slide.description.length)
+    expect(slide.detailedDescription.length).toBeLessThanOrEqual(200)
     expect(slide.image).toContain(slide.mediaId + '-art.webp')
     expect(slide.poster).toContain(slide.mediaId + '-cover.webp')
   }

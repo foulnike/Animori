@@ -15,6 +15,7 @@ import EmptyMark from '../components/EmptyMark.vue'
 import EntrySheet from '../components/EntrySheet.vue'
 import MediaRow from '../components/MediaRow.vue'
 import PickBox from '../components/PickBox.vue'
+import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import { statusList } from '../labels'
 import { navigate } from '../router'
 
@@ -101,7 +102,7 @@ const editName = ref('')
 const editStamp = ref(0)
 
 /** Закладки статуса. Список теперь одного вида, и подписи у него одни. */
-const statusTabs = statusList()
+const statusTabs = [{ key: 'ALL', title: 'Всё', glyph: 'grid' as const }, ...statusList()]
 
 const searching = computed(() => word.value.trim() !== '')
 const shown = computed(() =>
@@ -154,7 +155,9 @@ function describe(e: unknown): string {
  * закладка тогда не главная, а слово главное. Потолок отрезается после сортировки. */
 function redraw(): void {
   // Взрослое прячется и здесь: тумблер один на всё приложение. Числа считаются по видимому, а не по всей коллекции: подпись «Закладки: 43» над сорока строками читалась бы пропажей.
-  const raw = searching.value ? foundEntries : selectEntries({ status: [activeStatus.value] })
+  const raw = searching.value
+    ? foundEntries
+    : selectEntries(activeStatus.value === 'ALL' ? {} : { status: [activeStatus.value] })
   const list = keepAllowed(
     raw,
     (entry) => entry.isAdult,
@@ -162,6 +165,10 @@ function redraw(): void {
   )
 
   counts.value = countByStatus({ hideAdult: true })
+  counts.value.set(
+    'ALL',
+    [...counts.value.values()].reduce((sum, n) => sum + n, 0),
+  )
   total.value = countEntries({ hideAdult: true })
   // Поиск считает спрятанное сам: он отсеивает находки ещё до выдачи.
 
@@ -389,9 +396,10 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="am-page">
+    <h1 class="am-h2">Моё</h1>
     <div class="am-lists__top">
       <label class="am-find">
-        <span class="am-find__mark" aria-hidden="true">⌕</span>
+        <span class="am-find__mark" aria-hidden="true"><TileMark name="search" /></span>
         <input
           v-model="word"
           class="am-find__field"
@@ -447,8 +455,10 @@ onBeforeUnmount(() => {
         class="am-chip"
         :class="{ 'am-chip--on': tab.key === activeStatus }"
         type="button"
+        :aria-pressed="tab.key === activeStatus"
         @click="pickStatus(tab.key)"
       >
+        <TileMark :name="tab.glyph" :data-status="tab.key" />
         {{ tab.title }}
         <span class="am-chip__num">{{ counts.get(tab.key) ?? 0 }}</span>
       </button>
@@ -502,6 +512,7 @@ onBeforeUnmount(() => {
         :cover="row.cover"
         :color="row.color"
         :mark="row.mark"
+        :status="row.status"
         :repeat="row.repeat"
         :ongoing="row.ongoing"
         :soon="row.soon"
