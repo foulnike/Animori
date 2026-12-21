@@ -455,7 +455,6 @@ watch(
             <div v-else-if="franchisePending" class="am-fran__hold" aria-hidden="true">
               <span v-for="row in 3" :key="row" class="am-skeleton" />
             </div>
-
           </div>
 
           <div v-settle-layout class="am-board__folk">

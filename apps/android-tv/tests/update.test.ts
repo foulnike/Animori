@@ -252,6 +252,19 @@ describe('фоновая проверка', () => {
   })
 })
 
+function mountUpdateBox(
+  UpdateBox: typeof import('../src/app/components/UpdateBox.vue').default,
+  open = ref(true),
+) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({
+    render: () => h(UpdateBox, { open: open.value, onClose: () => (open.value = false) }),
+  })
+  app.mount(host)
+  return { app, host }
+}
+
 describe('передача файла системе', () => {
   it('моста нет — это не отказ, а ожидаемый первый шаг', () => {
     // Человек ушёл в настройки за правом установки: скачивания не было.
@@ -289,12 +302,7 @@ describe('передача файла системе', () => {
       notes: '### Добавлено\n- Онбординг.',
       url: 'https://example.invalid/a.apk',
     }
-    const host = document.createElement('div')
-    document.body.append(host)
-    const app = createApp({
-      render: () => h(UpdateBox, { open: open.value, onClose: () => (open.value = false) }),
-    })
-    app.mount(host)
+    const { app, host } = mountUpdateBox(UpdateBox, open)
     const action = () => document.querySelector<HTMLButtonElement>('.am-modal__actions .am-up__go')!
 
     try {
@@ -318,7 +326,9 @@ describe('передача файла системе', () => {
       window.dispatchEvent(new Event('animori:update-download'))
       await nextTick()
       expect(action().querySelector('.am-up__spinner')).toBeNull()
-      expect(document.querySelector('.am-up__warn')?.textContent).toContain('Подготовку можно повторить')
+      expect(document.querySelector('.am-up__warn')?.textContent).toContain(
+        'Подготовку можно повторить',
+      )
       action().click()
       expect(install).toHaveBeenCalledTimes(2)
 
@@ -341,10 +351,7 @@ it('прокручивает список изменений с пульта и 
     notes: 'Изменение\n'.repeat(80),
     url: 'https://example.invalid/a.apk',
   }
-  const host = document.createElement('div')
-  document.body.append(host)
-  const app = createApp({ render: () => h(UpdateBox, { open: true }) })
-  app.mount(host)
+  const { app, host } = mountUpdateBox(UpdateBox)
 
   try {
     await nextTick()

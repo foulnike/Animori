@@ -5,6 +5,8 @@ import { filterEntries } from '@/core/collection-view'
 
 import { homePick as catalogPick } from './home-keep'
 
+export const lastStudio = ref<number>()
+
 export const HIDE_STATUS_CHOICES = [
   { key: 'COMPLETED', label: 'Просмотренное', chip: 'Скрыть просмотренное' },
   { key: 'PLANNING', label: 'Запланированное', chip: 'Скрыть запланированное' },

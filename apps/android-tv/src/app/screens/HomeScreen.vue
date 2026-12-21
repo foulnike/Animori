@@ -59,13 +59,14 @@ import {
   useHomeCalendar,
   type CalendarScope,
 } from './home-calendar'
-import { dropFeed, feedKeep, lastStudio } from './home-keep'
+import { dropFeed, feedKeep } from './home-keep'
 import {
   countHomePick,
   emptyHomePick,
   hiddenListIds,
   HIDE_STATUS_CHOICES,
   homePick,
+  lastStudio,
   type HomePick,
 } from './home-pick'
 import HomePlans from '../../../../../packages/discovery/shelves/HomePlans.vue'
@@ -940,17 +941,14 @@ onBeforeUnmount(() => {
 })
 
 // Страж busy не пускает пересборку до подъёма снимка: иначе витрина встанет на пустом списке. Ключ отбора, а не сам объект: копия с теми же условиями не должна гонять сеть заново.
-watch(
-  feedKey,
-  () => {
-    if (busy.value) return
+watch(feedKey, () => {
+  if (busy.value) return
 
-    // Прежняя витрина уходит целиком, и недоспрошенная пачка вместе с ней: новые полки поднимут плитки сами.
-    dropSeen()
-    loadRecs()
-    startFeed()
-  },
-)
+  // Прежняя витрина уходит целиком, и недоспрошенная пачка вместе с ней: новые полки поднимут плитки сами.
+  dropSeen()
+  loadRecs()
+  startFeed()
+})
 </script>
 
 <template>

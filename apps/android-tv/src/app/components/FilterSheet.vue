@@ -9,7 +9,12 @@ import { genreAllowed, tagAllowed } from '@/core/adult'
 import { tagChoices } from '@/core/recs'
 
 import { formatWord, GENRE_CHOICES, genreWord } from '../labels'
-import { countHomePick, emptyHomePick, HIDE_STATUS_CHOICES, type HomePick } from '../screens/home-pick'
+import {
+  countHomePick,
+  emptyHomePick,
+  HIDE_STATUS_CHOICES,
+  type HomePick,
+} from '../screens/home-pick'
 import { tagGroupWord, tagWord } from '../tag-words'
 
 import SakuraBloom from './SakuraBloom.vue'

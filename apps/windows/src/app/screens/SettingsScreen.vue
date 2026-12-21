@@ -189,9 +189,11 @@ const datasetText = ref('')
 const datasetStale = ref(false)
 
 const kodikStatus = ref({ text: '', stale: false })
-onBeforeUnmount(watchKodikStatus((status) => {
-  kodikStatus.value = status
-}))
+onBeforeUnmount(
+  watchKodikStatus((status) => {
+    kodikStatus.value = status
+  }),
+)
 
 /** Порог подсветки возраста датасета — тридцать дней: столько пропускают три подряд упавшие недельные сборки.
  * Сторож в репозитории кричит на десятом дне, но письмо можно пропустить, а этот экран открывают сами. */
@@ -1288,12 +1290,17 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
                 <li class="am-fact">
                   <span class="am-fact__name">Датасет названий</span>
                   <span class="am-fact__value" :class="{ 'am-fact__value--stale': datasetStale }">
-                    <DataCheck source="names" @checked="showDatasetStatus">{{ datasetText }}</DataCheck>
+                    <DataCheck source="names" @checked="showDatasetStatus">{{
+                      datasetText
+                    }}</DataCheck>
                   </span>
                 </li>
                 <li class="am-fact">
                   <span class="am-fact__name">Индекс Kodik</span>
-                  <span class="am-fact__value" :class="{ 'am-fact__value--stale': kodikStatus.stale }">
+                  <span
+                    class="am-fact__value"
+                    :class="{ 'am-fact__value--stale': kodikStatus.stale }"
+                  >
                     <DataCheck source="kodik">{{ kodikStatus.text }}</DataCheck>
                   </span>
                 </li>

@@ -42,5 +42,8 @@ const BOX_H = 36.8
 /** Кадр розетки для viewBox. Пропорцию берут отсюда, а не считают сами. */
 export const SAKURA_ROSETTE_BOX = `${BOX_X} ${BOX_Y} ${BOX_W} ${BOX_H}`
 
+/** Высота кадра к его ширине: столько и есть цветок в пропорциях (россыпь, `home-spray`). */
+export const SAKURA_ROSETTE_RATIO = BOX_H / BOX_W
+
 /** Пропорция кадра словами — для `aspect-ratio` в разметке (плашка приветствия). */
 export const SAKURA_ROSETTE_ASPECT = `${BOX_W} / ${BOX_H}`

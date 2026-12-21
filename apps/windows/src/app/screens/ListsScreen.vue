@@ -582,10 +582,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <p
-      v-if="!searchBusy && !searchFailed && rows.length > 0 && hasMore"
-      class="am-lists__foot"
-    >
+    <p v-if="!searchBusy && !searchFailed && rows.length > 0 && hasMore" class="am-lists__foot">
       <template v-if="hasMore">{{ rows.length }} из {{ picked }}</template>
     </p>
 
