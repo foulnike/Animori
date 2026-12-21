@@ -82,7 +82,62 @@ afterEach(() => {
   resetMockBridge()
 })
 
+it('позволяет скрыть несколько закладок, снять одну и сбросить подбор', async () => {
+  app = mountHome([1])
+  await vi.waitFor(() => expect(document.querySelector('.am-sift__open')).not.toBeNull())
+  button('.am-sift__open').click()
+  await nextTick()
+  const options = Array.from(document.querySelectorAll<HTMLButtonElement>('.am-sheet .am-chip[aria-pressed]'))
+  const statuses = options.filter((item) =>
+    ['Просмотренное', 'Запланированное', 'Брошенное', 'Отложенное'].includes(item.textContent!.trim()),
+  )
+  expect(statuses).toHaveLength(4)
+  statuses[0].click()
+  statuses[2].click()
+  await nextTick()
+  expect(statuses[0].getAttribute('aria-pressed')).toBe('true')
+  button('.am-sheet__foot .am-btn--soft').click()
+  await nextTick()
+  expect(document.querySelector('.am-sift__num')?.textContent).toBe('2')
+  button('.am-now .am-chip').click()
+  await nextTick()
+  expect(document.querySelector('.am-now')?.textContent).toContain('Скрыть брошенное')
+  button('.am-now .am-btn--ghost').click()
+  await nextTick()
+  expect(document.querySelector('.am-now')).toBeNull()
+})
+
 describe('верхний баннер Android TV', () => {
+  it('сохраняет фокус на пункте «Главная» при появлении полок', async () => {
+    const rail = document.createElement('aside')
+    rail.className = 'am-side'
+    const item = document.createElement('button')
+    item.textContent = 'Главная'
+    rail.append(item)
+    document.body.append(rail)
+    item.focus()
+    vi.mocked(shelfFill).mockClear()
+    app = mountHome([1])
+    stopDpad = startDpad()
+    expect(document.activeElement).toBe(item)
+    await vi.waitFor(() => expect(document.querySelector('.am-discovery')).not.toBeNull())
+    expect(document.activeElement).toBe(item)
+  })
+
+  it('отменяет загрузку полок при быстром уходе', async () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    vi.mocked(shelfFill).mockClear()
+    app = mountHome([1])
+    vi.advanceTimersToNextFrame()
+    await nextTick()
+    expect(shelfFill).not.toHaveBeenCalled()
+    app.unmount()
+    app = undefined
+    vi.advanceTimersToNextFrame()
+    await nextTick()
+    expect(shelfFill).not.toHaveBeenCalled()
+  })
+
   it('даёт выбрать стрелки пультом и циклически листает готовые слайды', async () => {
     app = mountHome([1, 3, 4])
     stopDpad = startDpad()

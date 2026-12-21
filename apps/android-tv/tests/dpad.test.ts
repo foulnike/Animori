@@ -544,6 +544,25 @@ describe('возврат к постеру главной', () => {
     expect(document.activeElement).toBe(next)
   })
 
+  it('при выборе главной из рельсы не переводит фокус на сохранённый постер', async () => {
+    vi.useFakeTimers()
+    document.body.innerHTML = `
+      <aside class="am-side"><button>Главная</button></aside>
+      <button data-am-focus-id="42">Постер</button>`
+    const poster = document.querySelector<HTMLElement>('[data-am-focus-id]')!
+    const home = document.querySelector<HTMLElement>('.am-side button')!
+    place(poster, 100, 600)
+    poster.checkVisibility = () => true
+    poster.focus()
+    window.history.replaceState(null, '', '#/media/42')
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    home.focus()
+    window.history.replaceState(null, '', '#/home')
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    await vi.advanceTimersByTimeAsync(500)
+    expect(document.activeElement).toBe(home)
+  })
+
   it('ждёт постер после возврата и продолжает обход по его соседям', async () => {
     vi.useFakeTimers()
     const go = (hash: string): void => {

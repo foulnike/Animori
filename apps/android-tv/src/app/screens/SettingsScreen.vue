@@ -173,6 +173,7 @@ const pendingAdultMode = ref<typeof settings.adultMode | null>(null)
 const adultModes: ReadonlyArray<{
   value: typeof settings.adultMode
   title: string
+  hideTools?: boolean
   chip: 'muted' | 'blue' | 'red'
 }> = [
   { value: 'full', title: 'Скрыто', chip: 'muted' },
@@ -705,26 +706,19 @@ onMounted(() => {
         </div>
 
         <template v-if="ageVerified && adultMode !== 'full'">
-          <p class="am-meta">
-            {{
-              adultMode === 'partial'
-                ? 'Тайтлы с красной меткой скрыты. Для синих тегов действуют выбранные правила и пороги.'
-                : 'Тайтлы с обеими метками доступны.'
-            }}
-          </p>
           <div class="am-adult-note">
             <p>
               <AgeBadge tone="red" />
-              <span>Хентай и сексуальный контент по метке AniList.</span>
+              <span>— Хентай и сексуальный контент по версии AniList.</span>
             </p>
             <p>
               <AgeBadge tone="blue" />
-              <span>Теги потенциально неприемлемого контента. Например, нагота.</span>
+              <span>— Теги, которые могут содержать потенциально неприемлемый контент. Порог скрытия определяется долей тега в тайтле. Можно настроить.</span>
             </p>
           </div>
           <div v-if="adultMode === 'partial'" class="am-settings-actions">
             <button ref="tagButton" class="am-btn" type="button" @click="showTags">
-              Настроить теги
+              Синие теги
             </button>
           </div>
         </template>
@@ -924,14 +918,14 @@ onMounted(() => {
         v-model:page="tagPage"
         :page-count="tagPages"
         :return-focus="() => tagButton"
-        title="Настройка тегов"
+        title="Синие теги"
         icon="adult"
         detail
         @close="detail = null"
       >
         <p class="am-adult-tag-hint">
           <AgeBadge tone="blue" />
-          <span>Тайтл скрывается, когда доля выбранного тега достигает порога.</span>
+          <span>Для каждой категории можно настроить свой порог скрытия.</span>
         </p>
         <div class="am-adult-tag-list">
           <div v-for="[name, rule] in shownTags" :key="name" class="am-adult-tag">
@@ -970,7 +964,7 @@ onMounted(() => {
 
       <SettingsSheet
         :open="detail === 'age'"
-        title="Подтверждение возраста"
+        title="Возрастная группа"
         icon="adult"
         initial-focus="input"
         close-label="Отмена"
@@ -978,7 +972,7 @@ onMounted(() => {
         compact
         @close="closeAge"
       >
-        <DateField :value="birth" title="Дата рождения" @pick="onBirth" />
+        <DateField hide-tools :value="birth" title="Дата рождения" @pick="onBirth" />
         <p v-if="ageError" class="am-error" role="alert">{{ ageError }}</p>
       </SettingsSheet>
     </SettingsSheet>

@@ -819,7 +819,7 @@ function startFeed(): void {
 
   dropFeed()
   feedKeep.key = key
-  feedKeep.run = newFeed({ ...homePick.value })
+  feedKeep.run = newFeed({ ...homePick.value }, { includeListed: picked.value })
   feedRows.value = []
   feedDone.value = false
   void growFeed(mine)

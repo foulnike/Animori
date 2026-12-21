@@ -185,12 +185,13 @@ function lovedIds(): number[] {
 async function visible(
   briefs: MediaBrief[],
   excluded: ReadonlySet<number> = new Set(),
+  includeListed = false,
 ): Promise<MediaBrief[]> {
   const hiddenSet = await loadHidden()
   return keepAllowed(
     briefs.filter(
       (brief) =>
-        getEntry(brief.mediaId) === undefined &&
+        (includeListed || getEntry(brief.mediaId) === undefined) &&
         !hiddenSet.has(brief.mediaId) &&
         !excluded.has(brief.mediaId),
     ),
@@ -403,6 +404,8 @@ export function tagChoices(): Promise<CatalogTag[]> {
  * Состояние ленты подбора: живёт у вызывающего — лент бывает несколько.
  */
 export interface FeedRun {
+  /** В подборе с фильтром закладок исключаются только выбранные статусы. */
+  includeListed?: boolean
   pick: CatalogPick
   page: number
   /** Каталог кончился и остаток роздан: кнопка «Показать ещё» больше не нужна. */
@@ -415,8 +418,8 @@ export interface FeedRun {
 }
 
 /** Новая лента под отбор. Страницы ещё не брали. */
-export function newFeed(pick: CatalogPick): FeedRun {
-  return { pick, page: 0, done: false, over: false, seen: new Set(), rest: [] }
+export function newFeed(pick: CatalogPick, { includeListed = false } = {}): FeedRun {
+  return { pick, includeListed, page: 0, done: false, over: false, seen: new Set(), rest: [] }
 }
 
 /**
@@ -445,7 +448,7 @@ export async function feedMore(
     run.page = page
     if (!reply.hasNext) run.over = true
 
-    for (const brief of await visible(reply.items)) {
+    for (const brief of await visible(reply.items, undefined, run.includeListed)) {
       if (run.seen.has(brief.mediaId) || excluded.has(brief.mediaId)) {
         run.seen.add(brief.mediaId)
         continue

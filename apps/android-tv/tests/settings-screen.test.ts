@@ -54,9 +54,9 @@ async function openSettings(): Promise<void> {
 async function openTagRules(): Promise<HTMLButtonElement> {
   clickButton(host, '.am-door', 'Контент 18+')
   await nextTick()
-  clickButton(dialog('Контент 18+'), 'button', 'Настроить теги')
+  clickButton(dialog('Контент 18+'), 'button', 'Синие теги')
   await nextTick()
-  const increase = dialog('Настройка тегов').querySelector<HTMLButtonElement>(
+  const increase = dialog('Синие теги').querySelector<HTMLButtonElement>(
     '.am-adult-tag__step[aria-label="Увеличить порог: Инцест"]',
   )
   if (!increase) throw new Error('Кнопка изменения порога отсутствует')
@@ -149,7 +149,8 @@ describe('настройки Android TV', () => {
     await openSettings()
     await openTagRules()
 
-    const tags = dialog('Настройка тегов')
+    const tags = dialog('Синие теги')
+    expect(tags.textContent).toContain('Для каждой категории можно настроить свой порог скрытия.')
     expect(tags.querySelectorAll('.am-adult-tag')).toHaveLength(3)
     expect(tags.querySelector('[aria-label="Предыдущая страница"]:disabled svg')).not.toBeNull()
     clickButton(tags, 'button', 'Следующая страница')
@@ -158,8 +159,10 @@ describe('настройки Android TV', () => {
     expect(tags.textContent).not.toContain('Инцест')
 
     await back()
-    expect(document.activeElement?.textContent?.trim()).toBe('Настроить теги')
+    expect(document.activeElement?.textContent?.trim()).toBe('Синие теги')
     const adult = dialog('Контент 18+')
+    expect(adult.textContent).toContain('Хентай и сексуальный контент по версии AniList.')
+    expect(adult.textContent).toContain('Порог скрытия определяется долей тега в тайтле.')
     expect(adult.querySelectorAll('.am-adult-note .am-adult-chip')).toHaveLength(2)
     expect(
       Array.from(
@@ -174,7 +177,7 @@ describe('настройки Android TV', () => {
     clickButton(adult, 'button', 'Скрыто')
     await nextTick()
     expect(adult.querySelector('.am-adult-note')).toBeNull()
-    expect(adult.textContent).not.toContain('Настроить теги')
+    expect(adult.textContent).not.toContain('Синие теги')
 
     await back()
     expect(document.activeElement?.getAttribute('data-door')).toBe('adult')

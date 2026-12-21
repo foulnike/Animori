@@ -4,23 +4,24 @@
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import { emptyPick, type CatalogPick, type CatalogTag, type FeedSort } from '@/api/anilist-catalog'
+import { type CatalogTag, type FeedSort } from '@/api/anilist-catalog'
 import { genreAllowed, tagAllowed } from '@/core/adult'
 import { tagChoices } from '@/core/recs'
 
 import { formatWord, GENRE_CHOICES, genreWord } from '../labels'
+import { countHomePick, emptyHomePick, HIDE_STATUS_CHOICES, type HomePick } from '../screens/home-pick'
 import { tagGroupWord, tagWord } from '../tag-words'
 
 import SakuraBloom from './SakuraBloom.vue'
 
 const props = defineProps<{
   open: boolean
-  pick: CatalogPick
+  pick: HomePick
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'apply', pick: CatalogPick): void
+  (e: 'apply', pick: HomePick): void
 }>()
 
 /** Сколько находок показывать при поиске по тегам. */
@@ -63,7 +64,7 @@ interface TagGroup {
 
 type YearSide = 'from' | 'till'
 
-const draft = ref<CatalogPick>(emptyPick())
+const draft = ref<HomePick>(emptyHomePick())
 const tags = ref<CatalogTag[]>([])
 const tagsBusy = ref(false)
 const hunt = ref('')
@@ -89,13 +90,7 @@ const YEAR_FIELDS: ReadonlyArray<{ side: YearSide; title: string; hint: string }
 ]
 
 /** Сколько условий сейчас в черновике. Порядок не считается отбором. */
-const count = computed(
-  () =>
-    draft.value.genres.length +
-    draft.value.tags.length +
-    draft.value.formats.length +
-    (draft.value.yearFrom !== null || draft.value.yearTo !== null ? 1 : 0),
-)
+const count = computed(() => countHomePick(draft.value))
 
 /** Готовые промежутки: свежее и четыре десятилетия назад от нынешнего. */
 const spans = computed<YearSpan[]>(() => {
@@ -173,7 +168,7 @@ async function loadTags(): Promise<void> {
   }
 }
 
-function toggled(list: string[], value: string): string[] {
+function toggled<T extends string>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 }
 
@@ -272,7 +267,7 @@ function onClose(): void {
 
 /** Сброс чистит черновик, но не закрывает меню: чаще сбрасывают, чтобы собрать другой отбор. */
 function onReset(): void {
-  draft.value = emptyPick()
+  draft.value = emptyHomePick()
   fromText.value = ''
   tillText.value = ''
   hunt.value = ''
@@ -289,6 +284,7 @@ function onApply(): void {
     genres: [...draft.value.genres],
     tags: [...draft.value.tags],
     formats: [...draft.value.formats],
+    hiddenStatuses: [...draft.value.hiddenStatuses],
     yearFrom: swap ? till : from,
     yearTo: swap ? from : till,
     sort: draft.value.sort,
@@ -309,6 +305,7 @@ watch(
         genres: [...props.pick.genres],
         tags: [...props.pick.tags],
         formats: [...props.pick.formats],
+        hiddenStatuses: [...props.pick.hiddenStatuses],
         yearFrom: props.pick.yearFrom,
         yearTo: props.pick.yearTo,
         sort: props.pick.sort,
@@ -468,6 +465,23 @@ onBeforeUnmount(() => {
                   @click="setSort(item.key)"
                 >
                   {{ item.title }}
+                </button>
+              </div>
+            </section>
+
+            <section class="am-part">
+              <h3 class="am-h3">Скрыть в подборе</h3>
+              <div class="am-wrap">
+                <button
+                  v-for="item in HIDE_STATUS_CHOICES"
+                  :key="item.key"
+                  class="am-chip"
+                  :class="{ 'am-chip--on': draft.hiddenStatuses.includes(item.key) }"
+                  type="button"
+                  :aria-pressed="draft.hiddenStatuses.includes(item.key)"
+                  @click="draft.hiddenStatuses = toggled(draft.hiddenStatuses, item.key)"
+                >
+                  {{ item.label }}
                 </button>
               </div>
             </section>

@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { CatalogPick } from '@/api/anilist-catalog'
 import type { MediaBrief } from '@/api/anilist-media'
 
 import { type MockBridgeHandle } from './mocks/bridge-module'
@@ -54,7 +55,7 @@ vi.mock('@/api/anilist-catalog', () => ({
   fetchGenreMap: async () => new Map(),
   fetchRecsFor: async () => [],
   fetchTags: async () => [],
-  fetchFeed: async () => ({ items: [], hasNext: false }),
+  fetchFeed: async (_pick: unknown, page: number) => pageOf('feed', page),
   fetchShelf: async (kind: string, _genres?: string[], page = 1) => pageOf(kind, page),
   fetchShelfPack: async () => ({
     airing: pageOf('airing', 1),
@@ -82,6 +83,35 @@ beforeEach(async () => {
   asked.length = 0
 
   recs = await import('../src/core/recs')
+})
+
+it('в подборе исключает только выбранные закладки, в рекомендациях — весь список', async () => {
+  const collection = await import('../src/core/collection')
+  const entry = vi.spyOn(collection, 'getEntry').mockImplementation((mediaId) =>
+    mediaId <= 2 || mediaId === 4
+      ? ({ mediaId } as NonNullable<ReturnType<typeof collection.getEntry>>)
+      : undefined,
+  )
+  try {
+    pages.feed = [row(1, 3), row(4, 3)]
+    const catalog: CatalogPick = {
+      genres: [], tags: [], formats: [], yearFrom: null, yearTo: null, sort: 'score',
+    }
+    const selected = recs.newFeed(catalog, { includeListed: true })
+    const excluded = new Set([1, 4])
+    const first = await recs.feedMore(selected, 1, excluded)
+    expect(first.map((item) => item.mediaId)).toEqual([2])
+    const more = await recs.feedMore(selected, 3, excluded)
+    expect(more.map((item) => item.mediaId)).toEqual([3, 5, 6])
+
+    const changed = recs.newFeed(catalog, { includeListed: true })
+    const hits = await recs.feedMore(changed, 2, new Set([2, 4]))
+    expect(hits.map((item) => item.mediaId)).toEqual([1, 3])
+    const recommendations = await recs.feedMore(recs.newFeed(catalog), 2)
+    expect(recommendations.map((item) => item.mediaId)).toEqual([3, 5])
+  } finally {
+    entry.mockRestore()
+  }
 })
 
 describe('полка витрины', () => {

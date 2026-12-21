@@ -579,6 +579,12 @@ function restorePageFocus(): void {
 
   let left = 25
   const attempt = (): void => {
+    // Выбор главной в меню имеет приоритет над возвратом к постеру.
+    if (document.activeElement?.closest('.am-side')) {
+      restoreFocusTimer = null
+      restoreFocusPending = false
+      return
+    }
     if (parseHash(location.hash).name !== 'home' || lastPageFocusId === null) return
     const target = Array.from(document.querySelectorAll<HTMLElement>('[data-am-focus-id]')).find(
       (el) => homeFocusKey(el) === lastPageFocusId && !el.hasAttribute('disabled') && seen(el),

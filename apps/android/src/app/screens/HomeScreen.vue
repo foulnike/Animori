@@ -272,7 +272,7 @@ const { hero, heroSlides, changeHero, heroIndex, regulated } = useHomeHero(picke
 const collectionRevision = ref(0)
 const hiddenIds = computed(() => {
   void collectionRevision.value
-  return hiddenListIds(homePick.value.hiddenStatuses)
+  return busy.value ? new Set<number>() : hiddenListIds(homePick.value.hiddenStatuses)
 })
 const feedKey = computed(() =>
   JSON.stringify([pickKey(homePick.value), [...hiddenIds.value], homePick.value.hiddenStatuses]),
@@ -420,7 +420,7 @@ function drawFeed(): void {
     (item) => item.isAdult,
     (item) => item.tags,
   )
-    .filter((item) => !reserved.has(item.mediaId))
+    .filter((item) => !reserved.has(item.mediaId) && !hiddenIds.value.has(item.mediaId))
     .map(toTileRow)
 }
 
@@ -816,7 +816,7 @@ function startFeed(): void {
 
   dropFeed()
   feedKeep.key = key
-  feedKeep.run = newFeed({ ...homePick.value })
+  feedKeep.run = newFeed({ ...homePick.value }, { includeListed: picked.value })
   feedRows.value = []
   feedDone.value = false
   void growFeed(mine)
@@ -1109,8 +1109,8 @@ watch(
 )
 
 // Страж busy не пускает пересборку до подъёма снимка: иначе витрина встанет на пустом списке. Ключ отбора, а не сам объект: копия с теми же условиями не должна гонять сеть заново.
-watch(feedKey, () => {
-  if (busy.value) return
+watch(feedKey, (key) => {
+  if (busy.value || feedKeep.key === key) return
 
   // Прежняя витрина уходит целиком, и недоспрошенная пачка вместе с ней: новые полки поднимут плитки сами.
   dropSeen()

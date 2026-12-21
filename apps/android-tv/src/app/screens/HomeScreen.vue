@@ -4,12 +4,12 @@ import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { emptyPick, pickIsSet, pickKey, type CatalogPick } from '@/api/anilist-catalog'
+import { pickKey, type CatalogPick } from '@/api/anilist-catalog'
 import type { MediaBrief } from '@/api/anilist-media'
 import { HERO_STEP_MS, useHomeHero } from '../../../../../packages/discovery/use-home-hero'
 import { setupVideoSources } from '@/api/video-sources'
 import { genreAllowed, keepAllowed } from '@/core/adult'
-import { initCollection } from '@/core/collection'
+import { initCollection, watchCollection } from '@/core/collection'
 import { selectEntries } from '@/core/collection-view'
 import {
   notOutYet,
@@ -59,7 +59,15 @@ import {
   useHomeCalendar,
   type CalendarScope,
 } from './home-calendar'
-import { dropFeed, feedKeep, homePick, lastStudio } from './home-keep'
+import { dropFeed, feedKeep, lastStudio } from './home-keep'
+import {
+  countHomePick,
+  emptyHomePick,
+  hiddenListIds,
+  HIDE_STATUS_CHOICES,
+  homePick,
+  type HomePick,
+} from './home-pick'
 import HomePlans from '../../../../../packages/discovery/shelves/HomePlans.vue'
 import HomeDiscoveryTile from '../../../../../packages/discovery/shelves/HomeDiscoveryTile.vue'
 import HomeStudios from '../../../../../packages/discovery/shelves/HomeStudios.vue'
@@ -138,7 +146,7 @@ interface ShelfDef {
 interface PickChip {
   key: string
   title: string
-  kind: 'genre' | 'tag' | 'format' | 'years'
+  kind: 'genre' | 'tag' | 'format' | 'years' | 'status'
   value: string
 }
 
@@ -218,16 +226,21 @@ let seenTimer: ReturnType<typeof setTimeout> | null = null
 let priming: Promise<void> = Promise.resolve()
 
 /** Стоит ли сейчас хоть одно условие отбора. */
-const picked = computed(() => pickIsSet(homePick.value))
+const pickCount = computed(() => countHomePick(homePick.value))
+const picked = computed(() => pickCount.value > 0)
 const { hero, heroSlides, changeHero, regulated } = useHomeHero(picked)
 
-/** Сколько условий в отборе: число на кнопке «Фильтры». */
-const pickCount = computed(
-  () =>
-    homePick.value.genres.length +
-    homePick.value.tags.length +
-    homePick.value.formats.length +
-    (homePick.value.yearFrom !== null || homePick.value.yearTo !== null ? 1 : 0),
+const collectionRevision = ref(0)
+const stopCollection = watchCollection(() => {
+  collectionRevision.value++
+})
+const hiddenIds = computed(() => {
+  if (!homePick.value.hiddenStatuses.length) return new Set<number>()
+  void collectionRevision.value
+  return hiddenListIds(homePick.value.hiddenStatuses)
+})
+const feedKey = computed(() =>
+  JSON.stringify([pickKey(homePick.value), homePick.value.hiddenStatuses, [...hiddenIds.value]]),
 )
 
 /** Быстрые жанры под политикой показа взрослого: при выключенном 18+ «Хентая» нет и в быстрой ленте. */
@@ -274,6 +287,11 @@ const pickChips = computed<PickChip[]>(() => {
       kind: 'format',
       value: format,
     })
+  }
+  for (const option of HIDE_STATUS_CHOICES) {
+    if (pick.hiddenStatuses.includes(option.key)) {
+      out.push({ key: `s:${option.key}`, title: option.chip, kind: 'status', value: option.key })
+    }
   }
   if (pick.yearFrom !== null || pick.yearTo !== null) {
     out.push({ key: 'y', title: yearsWord(pick), kind: 'years', value: '' })
@@ -434,7 +452,7 @@ function loadOwnMarks(): void {
   const mine = ++playRun
   const job = primePlayable(ownEntries.map((entry) => entry.mediaId))
     .then((primed) => {
-      if (mine === playRun && primed > 0) redrawOwn()
+      if (mine === playRun && primed > 0) scheduleMarks()
     })
     .catch((e) => {
       Logger('WARN', 'Главная: склад доступности своей полки не поднялся', e)
@@ -516,12 +534,24 @@ async function waitForRecs(): Promise<void> {
   })
 }
 
-// Очередь доступности отвечает вразброд и по одному аниме, причём один ответ часто касается разом и своей полки, и витрины, и ленты: рисуем всё три.
-const stopPlayWatch = onPlayableChange(() => {
-  redrawOwn()
-  publish()
-  drawFeed()
-})
+// Ответы приходят по одному. За кадр обновляем только метки, без пересборки полок.
+let marksFrame = 0
+function scheduleMarks(): void {
+  if (marksFrame || disposed) return
+  marksFrame = requestAnimationFrame(() => {
+    marksFrame = 0
+    function update(rows: Pick<Row, 'mediaId' | 'play'>[]) {
+      for (const row of rows) {
+        const mark = peekPlayableMark(row.mediaId)
+        if (row.play !== mark) row.play = mark
+      }
+    }
+    update(ownRows.value)
+    for (const shelf of recs.value) update(shelf.rows)
+    update(feedRows.value)
+  })
+}
+const stopPlayWatch = onPlayableChange(scheduleMarks)
 
 /** Вопрос об источниках по номеру показанной плитки. У своей полки есть номер MAL из снимка, у каталога —
  * заголовки брифа. Анонс не спрашивается вовсе: у него не вышло ни одной части. */
@@ -584,9 +614,7 @@ async function askSeen(): Promise<void> {
     await requestPlayable(wanted)
     if (mine !== askRun) return
 
-    redrawOwn()
-    publish()
-    drawFeed()
+    scheduleMarks()
   } catch (e) {
     // Без ответа плитка останется без метки, а не с ложной: так и задумано.
     Logger('WARN', 'Главная: метки доступности не доехали', e)
@@ -622,7 +650,7 @@ async function warmRecTitles(mine: number, key: string): Promise<void> {
       await prefetchRussianNames(wanted.slice(from, from + TITLE_CHUNK))
       if (mine !== recsRun) return
 
-      publish()
+      queuePublish(mine)
     }
   } catch (e) {
     Logger('WARN', 'Главная: названия витрины добрать не вышло', e)
@@ -637,7 +665,7 @@ function primeShelfMarks(mine: number, key: string): void {
 
   const job = primePlayable(items.map((brief) => brief.mediaId))
     .then((primed) => {
-      if (mine === recsRun && primed > 0) publish()
+      if (mine === recsRun && primed > 0) scheduleMarks()
     })
     .catch((e) => {
       Logger('WARN', 'Главная: склад доступности витрины не поднялся', e)
@@ -656,7 +684,7 @@ async function warmRecShelf(mine: number, key: string): Promise<void> {
 async function warmFeed(mine: number, items: MediaBrief[]): Promise<void> {
   const job = primePlayable(items.map((brief) => brief.mediaId))
     .then((primed) => {
-      if (mine === feedRun && primed > 0) drawFeed()
+      if (mine === feedRun && primed > 0) scheduleMarks()
     })
     .catch((e) => {
       Logger('WARN', 'Главная: склад доступности ленты не поднялся', e)
@@ -683,6 +711,17 @@ async function warmFeed(mine: number, items: MediaBrief[]): Promise<void> {
 }
 
 /** Полки витрины: каждая встаёт сама по готовности. Три полки каталога делят один запрос и приезжают вместе. */
+let queuedRun = -1
+function queuePublish(mine: number): void {
+  if (queuedRun === mine) return
+  queuedRun = mine
+  queueMicrotask(() => {
+    if (mine !== recsRun) return
+    queuedRun = -1
+    publish()
+  })
+}
+
 function loadRecs(): void {
   const mine = ++recsRun
   staged.clear()
@@ -695,7 +734,7 @@ function loadRecs(): void {
       .then((items) => {
         if (mine !== recsRun || items.length === 0) return
         staged.set(def.key, items)
-        publish()
+        queuePublish(mine)
         void warmRecShelf(mine, def.key)
       })
       .catch((e) => {
@@ -724,6 +763,7 @@ async function growFeed(mine: number): Promise<void> {
     await waitForRecs()
     if (mine !== feedRun) return
     const reserved = new Set(recs.value.flatMap((shelf) => shelf.rows.map((row) => row.mediaId)))
+    for (const id of hiddenIds.value) reserved.add(id)
     const got = await feedMore(run, want, reserved)
     if (mine !== feedRun) return
 
@@ -745,7 +785,8 @@ async function growFeed(mine: number): Promise<void> {
 /** Заводит ленту под нынешний отбор. Набранное переживает уход на карточку: возврат не должен начинаться с первой страницы. */
 function startFeed(): void {
   const mine = ++feedRun
-  const key = pickKey(homePick.value)
+  feedBusy.value = false
+  const key = feedKey.value
 
   if (feedKeep.key === key && feedKeep.run !== null && feedKeep.items.length > 0) {
     feedDone.value = feedKeep.run.done
@@ -755,7 +796,7 @@ function startFeed(): void {
 
   dropFeed()
   feedKeep.key = key
-  feedKeep.run = newFeed({ ...homePick.value })
+  feedKeep.run = newFeed({ ...homePick.value }, { includeListed: picked.value })
   feedRows.value = []
   feedDone.value = false
   void growFeed(mine)
@@ -796,6 +837,13 @@ function toggleGenre(genre: string): void {
 function dropChip(chip: PickChip): void {
   const pick = homePick.value
 
+  if (chip.kind === 'status') {
+    homePick.value = {
+      ...pick,
+      hiddenStatuses: pick.hiddenStatuses.filter((status) => status !== chip.value),
+    }
+    return
+  }
   if (chip.kind === 'genre') {
     homePick.value = { ...pick, genres: pick.genres.filter((item) => item !== chip.value) }
     return
@@ -814,11 +862,11 @@ function dropChip(chip: PickChip): void {
 
 /** Сброс отбора: витрина возвращается к пяти полкам. */
 function resetPick(): void {
-  homePick.value = emptyPick()
+  homePick.value = emptyHomePick()
 }
 
 /** Меню отдало готовый отбор целиком. */
-function onApply(pick: CatalogPick): void {
+function onApply(pick: HomePick): void {
   homePick.value = pick
   sheetOpen.value = false
 }
@@ -839,25 +887,46 @@ function toSettings(): void {
   navigate('settings')
 }
 
-onMounted(() => {
-  void (async () => {
-    try {
-      // Подъём снимка без сети: главная должна открываться и при лежащем API.
-      await initCollection()
-    } catch (e) {
-      trouble.value = describe(e)
-      busy.value = false
-      return
-    }
+// Дадим WebView показать шапку и обработать ввод с пульта до создания тяжёлых полок.
+const stage = ref(0)
+let disposed = false
+let mountFrame = 0
+function advanceHome(): void {
+  stage.value++
+  if (stage.value === 1) void prepareHome()
+  if (stage.value < 6 + activeDefs.length) {
+    mountFrame = requestAnimationFrame(advanceHome)
+  } else {
+    stage.value = Infinity
+  }
+}
 
+async function prepareHome(): Promise<void> {
+  try {
+    await initCollection()
+  } catch (e) {
+    if (disposed) return
+    trouble.value = describe(e)
     busy.value = false
-    buildOwn()
-    loadRecs()
-    startFeed()
-  })()
+    return
+  }
+  if (disposed) return
+  busy.value = false
+  buildOwn()
+  loadRecs()
+  startFeed()
+}
+
+onMounted(() => {
+  mountFrame = requestAnimationFrame(() => {
+    mountFrame = requestAnimationFrame(advanceHome)
+  })
 })
 
 onBeforeUnmount(() => {
+  disposed = true
+  cancelAnimationFrame(mountFrame)
+  cancelAnimationFrame(marksFrame)
   lookRun++
   titleRun++
   playRun++
@@ -866,12 +935,13 @@ onBeforeUnmount(() => {
   dropSeen()
 
   // Очередь живёт дольше экрана: неснятая подписка держала бы всю витрину в памяти и пересобирала её на каждый ответ.
+  stopCollection()
   stopPlayWatch()
 })
 
 // Страж busy не пускает пересборку до подъёма снимка: иначе витрина встанет на пустом списке. Ключ отбора, а не сам объект: копия с теми же условиями не должна гонять сеть заново.
 watch(
-  () => pickKey(homePick.value),
+  feedKey,
   () => {
     if (busy.value) return
 
@@ -981,7 +1051,7 @@ watch(
         </button>
       </div>
     </div>
-    <RecentEpisodes v-if="!picked" />
+    <RecentEpisodes v-if="!picked && stage >= 1" />
     <section v-if="!picked && ownRows.length > 0" class="am-shelf am-shelf--mine">
       <div class="am-bar">
         <h2 class="am-h2 am-shelf__head">Продолжаю смотреть</h2>
@@ -1016,7 +1086,7 @@ watch(
     </section>
 
     <HomePlans
-      v-if="!picked && !busy"
+      v-if="!picked && !busy && stage >= 2"
       v-slot="{ row }"
       :to-row="planRow"
       :to-ask="playAskOf"
@@ -1024,7 +1094,7 @@ watch(
     >
       <HomeDiscoveryTile :row="row" @open="open(row.mediaId)" />
     </HomePlans>
-    <section v-if="!picked && calendarDays.length > 0" class="am-cal">
+    <section v-if="!picked && stage >= 2 && calendarDays.length > 0" class="am-cal">
       <div class="am-cal__bar">
         <h2 class="am-h2">Выход серий</h2>
 
@@ -1125,8 +1195,8 @@ watch(
         <span>В этот день ничего не выходит</span>
       </p>
     </section>
-    <HomeStudios v-if="!picked" v-model:studio-id="lastStudio" @open="open" />
-    <section class="am-discovery">
+    <HomeStudios v-if="!picked && stage >= 3" v-model:studio-id="lastStudio" @open="open" />
+    <section v-if="picked || stage >= 4" class="am-discovery">
       <div class="am-bar">
         <h2 class="am-h2">Жанры</h2>
         <button
@@ -1156,7 +1226,7 @@ watch(
       </div>
       <GenreRail :genres="genreList" :selected="homePick.genres" @toggle="toggleGenre" />
     </section>
-    <HomeTop100 v-if="!picked" @open="open" />
+    <HomeTop100 v-if="!picked && stage >= 5" @open="open" />
 
     <div v-if="picked" class="am-now">
       <button
@@ -1173,7 +1243,7 @@ watch(
       <button class="am-btn am-btn--ghost" type="button" @click="resetPick">Сбросить</button>
     </div>
 
-    <div v-if="busy" class="am-shelf">
+    <div v-if="busy || stage < 6" class="am-shelf">
       <ul class="am-rail">
         <li v-for="n in HOLD_COUNT" :key="n" class="am-hold">
           <span class="am-skeleton am-hold__art" />
@@ -1185,7 +1255,7 @@ watch(
     <template v-else>
       <!-- v-seen на плитке: метку доступности спрашиваем только про то, что попало в окно.
      Карусель едет вбок, и её хвост не виден вовсе, пока туда не прокрутят. -->
-      <section v-for="shelf in recs" :key="shelf.key" class="am-shelf">
+      <section v-for="shelf in recs.slice(0, stage - 5)" :key="shelf.key" class="am-shelf">
         <div class="am-bar">
           <h2 class="am-h2">{{ shelf.title }}</h2>
         </div>
@@ -1219,7 +1289,7 @@ watch(
       </section>
 
       <!-- Лента подбора: тот же вид плиток, но сеткой и без конца. -->
-      <section v-if="feedShown" class="am-shelf">
+      <section v-if="feedShown && stage >= 6 + recs.length" class="am-shelf">
         <div class="am-bar">
           <h2 class="am-h2">{{ feedTitle }}</h2>
         </div>

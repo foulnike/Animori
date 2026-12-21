@@ -34,6 +34,7 @@ const props = defineProps<{
   value: string | null
   /** Имя поля: уходит в подпись для чтецов с экрана. */
   title: string
+  hideTools?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -158,7 +159,7 @@ watch(
       />
     </div>
 
-    <div class="am-date__acts">
+    <div v-if="!hideTools" class="am-date__acts">
       <button class="am-btn am-btn--ghost am-date__today" type="button" @click="today">
         Сегодня
       </button>
