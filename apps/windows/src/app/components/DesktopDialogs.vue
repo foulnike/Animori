@@ -114,7 +114,7 @@ onMounted(() => void checkUpdate())
 
 <template>
   <ActionDialog
-    v-if="externalPrompt"
+    :open="!!externalPrompt"
     title="Открыть сторонний сайт?"
     compact
     @close="answerExternalLink(false)"
@@ -134,7 +134,7 @@ onMounted(() => void checkUpdate())
         <ellipse cx="12" cy="12" rx="4" ry="9" />
         <path d="M3 12h18" />
       </svg>
-      <span>{{ externalPrompt.origin }}</span>
+      <span>{{ externalPrompt?.origin }}</span>
     </p>
     <template #actions>
       <button
@@ -155,9 +155,9 @@ onMounted(() => void checkUpdate())
     </template>
   </ActionDialog>
 
-  <ActionDialog v-else-if="offer" title="Обновление AniMori" @close="deferUpdate">
+  <ActionDialog :open="!!offer && !externalPrompt" title="Обновление AniMori" @close="deferUpdate">
     <template #summary>
-      <p class="am-desktop-dialog__summary is-version">{{ offer.version }}</p>
+      <p class="am-desktop-dialog__summary is-version">{{ offer?.version }}</p>
     </template>
 
     <section

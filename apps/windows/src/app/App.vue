@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../packages/discovery/DialogMotion.vue'
 // Корень приложения — только выбор экрана по адресу; разметка рамки в AppShell. Окошко человека живёт здесь: его открывают и состав тайтла, и ссылка из любого описания.
 import {
   computed,
@@ -105,10 +106,9 @@ onBeforeUnmount(() => {
   <!-- Вне рамки: плашка лежит поверх всего окна и не должна попадать под блюр рельса. -->
   <NetToast />
   <DesktopDialogs v-if="appReady" />
-
   <Teleport to="body">
-    <Transition name="am-card-window">
+    <DialogMotion>
       <PersonSheet v-if="shownPerson" :start="shownPerson" @close="closePerson" />
-    </Transition>
+    </DialogMotion>
   </Teleport>
 </template>

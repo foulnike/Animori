@@ -5,7 +5,9 @@ import { Bridge } from '@/bridge'
 import type { MediaBrief } from '../api/anilist-media'
 import {
   fetchFeed,
-  fetchGenreMap,
+  fetchTasteMap,
+  emptyPick,
+  pickIsSet,
   fetchRecsFor,
   fetchShelf,
   fetchShelfPack,
@@ -17,24 +19,12 @@ import {
   type ShelfPack,
 } from '../api/anilist-catalog'
 import { Logger } from '../utils/logger'
-import { keepAllowed } from './adult'
+import { adultAllowed, adultMode, keepAllowed } from './adult'
+import { buildTaste, families, sampleTaste, type Taste } from './preferences'
 import { getEntry } from './collection'
 import { selectEntries } from './collection-view'
 
-/** Сколько любимых записей участвуют в профиле вкуса. */
-const TASTE_DEPTH = 30
-
-/** Сколько жанров вкуса идёт в подбор: один шумит, четыре размывают. */
-const TASTE_GENRES = 2
-
-/** Сколько семян «по мотивам» опрашивается за круг: советы пары склеиваются. */
 const SEED_COUNT = 2
-
-/** Сколько любимых идёт в семена: по паре на круг, каждый запуск в новом порядке. */
-const SEED_POOL = 8
-
-/** Оценка, с которой запись считается любимой. */
-const LOVED_SCORE = 8
 
 /** Сколько страниц берётся за один «Показать ещё». Потолок обязателен:
     узкий отбор вроде «меха до 1990» иначе уведёт в десятки запросов подряд. */
@@ -57,8 +47,7 @@ const HIDE_LIMIT = 500
 /** Скрытые номера. Пустота до подъёма значит «ещё не читали». */
 let hidden: Set<number> | null = null
 
-/** Профиль вкуса запуска. null значит «ещё не считали», пустота — «считали, нету». */
-let taste: string[] | null = null
+let profile: { key: string; pending: Promise<Taste> } | undefined
 
 /** Общее обещание пачки полок: три полки ждут один и тот же ответ. */
 let packRun: Promise<ShelfPack> | null = null
@@ -73,6 +62,7 @@ export type ShelfName = 'taste' | 'motif' | 'airing' | 'trending' | 'top'
  * Запас полки: сырые плитки взятых страниц; отбор показа — на выдаче, поэтому запас не устаревает.
  */
 interface Stock {
+  bonus?: Map<number, number>
   raw: MediaBrief[]
   /** Сколько страниц выборки уже взято. */
   page: number
@@ -128,57 +118,95 @@ export async function clearHidden(): Promise<void> {
   }
 }
 
-/** Любимые жанры хозяина: взвешены оценкой, плоский счёт хвалил бы мусор. */
-async function tasteGenres(): Promise<string[]> {
-  if (taste !== null) return taste
-
-  let genres: string[] = []
-  const loved = selectEntries(
-    { onlyRated: true, minScore: LOVED_SCORE },
-    { key: 'score' },
-    { limit: TASTE_DEPTH },
-  )
-
-  if (loved.length > 0) {
-    try {
-      const map = await fetchGenreMap(loved.map((entry) => entry.mediaId))
-      const weight = new Map<string, number>()
-      for (const entry of loved) {
-        for (const genre of map.get(entry.mediaId) ?? []) {
-          weight.set(genre, (weight.get(genre) ?? 0) + entry.score10)
-        }
-      }
-      genres = Array.from(weight.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, TASTE_GENRES)
-        .map(([name]) => name)
-    } catch (e) {
-      Logger('WARN', 'Рекомендации: жанры вкуса не доехали', e)
-    }
-  }
-
-  taste = genres
-  return genres
+function completed(id: number) {
+  const entry = getEntry(id)
+  return entry?.status === 'COMPLETED' || entry?.status === 'REPEATING'
 }
 
-/** Любимые для семян «по мотивам»: порядок случаен и запоминается на запуск, пары не повторяются. */
-let seedPool: number[] | null = null
-
-function lovedIds(): number[] {
-  if (seedPool !== null) return seedPool
-
-  const loved = selectEntries(
-    { onlyRated: true, minScore: LOVED_SCORE },
-    { key: 'score' },
-    { limit: SEED_POOL },
+export function recommendationKey() {
+  return (
+    adultMode() +
+    JSON.stringify(
+      selectEntries({ hideAdult: true }).map((e) => [
+        e.mediaId,
+        e.status,
+        e.score10,
+        e.repeat,
+        e.progress > 0,
+        e.updatedAt,
+      ]),
+    )
   )
+}
 
-  seedPool = loved
-    .slice()
-    .sort(() => Math.random() - 0.5)
-    .map((entry) => entry.mediaId)
+// Полки, планы и лента делят один запрос. При смене списка старые страницы советов
+// не смешиваются с новым профилем, а общие полки остаются в кэше.
+function preferences() {
+  const key = recommendationKey()
+  if (profile?.key === key) return profile.pending
+  stocks.delete('taste')
+  stocks.delete('motif')
+  const sample = sampleTaste(selectEntries({ hideAdult: true }))
+  const pending = (async () => {
+    if (!sample.length) return buildTaste([], new Map())
+    const info = await fetchTasteMap(sample.map((e) => e.mediaId))
+    if (!info.size) throw new Error('Пустой ответ AniList')
+    return buildTaste(
+      sample.filter((e) => {
+        const t = info.get(e.mediaId)
+        return !t || adultAllowed(t.isAdult, t.tags)
+      }),
+      info,
+    )
+  })().catch((e) => {
+    Logger('WARN', 'Не удалось получить признаки любимых аниме', e)
+    if (profile?.pending === pending) profile = undefined
+    return buildTaste(sample, new Map())
+  })
+  profile = { key, pending }
+  return pending
+}
 
-  return seedPool
+// Не исключаем записи из планов. При равной близости сохраняем порядок добавления.
+export async function planOrder(ids: number[]) {
+  const taste = await preferences()
+  if (!taste.genres.length || ids.length < 2) return ids
+  const head = ids.slice(0, 50)
+  const info = await fetchTasteMap(head)
+  const family = families(
+    head.map((mediaId) => ({ mediaId, franchiseIds: info.get(mediaId)?.franchiseIds })),
+  )
+  const used = new Set<number>()
+  const sorted = head
+    .map((id, index) => {
+      const t = info.get(id)
+      return { id, points: (t ? taste.score(t, completed) : 0) - index / 20 }
+    })
+    .sort((a, b) => b.points - a.points)
+  const first: number[] = [],
+    rest: number[] = []
+  for (const { id } of sorted) {
+    const key = family(id)
+    if (used.has(key)) rest.push(id)
+    else first.push(id)
+    used.add(key)
+  }
+  return [...first, ...rest, ...ids.slice(head.length)]
+}
+
+function ranked(items: MediaBrief[], taste: Taste, bonus?: Map<number, number>) {
+  const family = families(items)
+  const used = new Set<number>()
+  return items
+    .filter((t) => t.status !== 'NOT_YET_RELEASED')
+    .map((t) => ({ t, score: taste.score(t, completed) + (bonus?.get(t.mediaId) ?? 0) }))
+    .sort((a, b) => b.score - a.score)
+    .flatMap(({ t }) => {
+      const id = family(t.mediaId)
+      if (used.has(id)) return []
+      used.add(id)
+      return [t]
+    })
 }
 
 /** Что не показываем: своё, скрытое и взрослое при выключенном показе. */
@@ -235,69 +263,70 @@ function catalogStock(kind: PackKind): Stock {
   }
 }
 
-/** Запас для полки «Рекомендации». Без оценок 8+ добирать нечего. */
-function tasteStock(): Stock {
+function tasteStock(taste: Taste): Stock {
   return {
     raw: [],
     page: 0,
     over: false,
     async more(page) {
-      const genres = await tasteGenres()
-      if (genres.length === 0) return { items: [], hasNext: false }
-      return await fetchShelf('genre', genres, page)
+      if (!taste.genres.length) return { items: [], hasNext: false }
+      const sources = [fetchShelf('genre', taste.genres, page)]
+      if (taste.tags.length)
+        sources.push(fetchFeed({ ...emptyPick(), tags: taste.tags, sort: 'popular' }, page))
+      const pages = await Promise.allSettled(sources)
+      const good = pages.flatMap((p) => (p.status === 'fulfilled' ? [p.value] : []))
+      if (!good.length) throw new Error('Нет ответа каталога')
+      return { items: good.flatMap((p) => p.items), hasNext: good.some((p) => p.hasNext) }
     },
   }
 }
 
-/**
- * Запас «по мотивам»: повторы склеиваются суммой весов, каждый круг — новая пара семян.
- */
-function motifStock(): Stock {
+function motifStock(taste: Taste): Stock {
+  const bonus = new Map<number, number>()
   return {
     raw: [],
     page: 0,
     over: false,
+    bonus,
     async more(page) {
-      const seeds = lovedIds().slice((page - 1) * SEED_COUNT, page * SEED_COUNT)
-      if (seeds.length === 0) return { items: [], hasNext: false }
-
+      const seeds = taste.seeds.slice((page - 1) * SEED_COUNT, page * SEED_COUNT)
       const packs = await Promise.all(
         seeds.map(async (seed) => {
           try {
-            return await fetchRecsFor(seed)
+            return await fetchRecsFor(seed.id)
           } catch (e) {
-            Logger('WARN', `Рекомендации: советы для ${seed} не доехали`, e)
+            Logger('WARN', 'Не удалось получить похожие аниме', e)
             return []
           }
         }),
       )
-
-      const weight = new Map<number, { brief: MediaBrief; rating: number }>()
-      for (const recs of packs) {
-        for (const rec of recs) {
-          const known = weight.get(rec.brief.mediaId)
-          if (known !== undefined) known.rating += rec.rating
-          else weight.set(rec.brief.mediaId, { brief: rec.brief, rating: rec.rating })
+      const items: MediaBrief[] = []
+      packs.forEach((pack, index) => {
+        const weight = seeds[index]!.weight
+        for (const { brief, rating } of pack) {
+          if (rating <= 0) continue
+          const prior = bonus.get(brief.mediaId) ?? 0
+          // Голоса у популярных тайтлов исчисляются сотнями. Важнее несколько независимых совпадений.
+          const evidence = Math.min(4, Math.log1p(rating)) * Math.min(1.5, 0.6 + weight / 3)
+          bonus.set(brief.mediaId, Math.min(9, prior + evidence))
+          items.push(brief)
         }
-      }
-
-      return {
-        items: Array.from(weight.values())
-          .sort((a, b) => b.rating - a.rating)
-          .map((rec) => rec.brief),
-        hasNext: page < SEED_ROUNDS,
-      }
+      })
+      return { items, hasNext: page < SEED_ROUNDS && page * SEED_COUNT < taste.seeds.length }
     },
   }
 }
 
-/** Запас полки запуска: создаётся один раз, дальше только пополняется. */
-function stockOf(name: ShelfName): Stock {
+function stockOf(name: ShelfName, taste?: Taste): Stock {
   const known = stocks.get(name)
   if (known !== undefined) return known
 
   const stock =
-    name === 'motif' ? motifStock() : name === 'taste' ? tasteStock() : catalogStock(name)
+    name === 'motif'
+      ? motifStock(taste!)
+      : name === 'taste'
+        ? tasteStock(taste!)
+        : catalogStock(name)
 
   stocks.set(name, stock)
   return stock
@@ -321,7 +350,7 @@ async function grow(stock: Stock): Promise<boolean> {
       stock.raw.push(brief)
     }
 
-    return got.items.length > 0
+    return got.items.length > 0 || got.hasNext
   } catch (e) {
     // Страница не засчитана: следующий добор возьмёт её же.
     Logger('WARN', 'Рекомендации: полку добрать не вышло', e)
@@ -337,12 +366,18 @@ export async function shelfFill(
   want: number,
   excluded: ReadonlySet<number> = new Set(),
 ): Promise<MediaBrief[]> {
-  const stock = stockOf(name)
-
-  let out = await visible(stock.raw, excluded)
+  const pending = name === 'taste' || name === 'motif' ? preferences() : undefined
+  const taste = pending ? await pending : undefined
+  if (pending && profile && pending !== profile.pending) return []
+  const stock = stockOf(name, taste)
+  async function candidates() {
+    const items = await visible(stock.raw, excluded)
+    return taste ? ranked(items, taste, stock.bonus) : items
+  }
+  let out = await candidates()
   for (let attempt = 0; out.length < want && attempt < SHELF_TRIES; attempt++) {
     if (!(await grow(stock))) break
-    out = await visible(stock.raw, excluded)
+    out = await candidates()
   }
 
   return out.slice(0, want)
@@ -404,6 +439,7 @@ export function tagChoices(): Promise<CatalogTag[]> {
  * Состояние ленты подбора: живёт у вызывающего — лент бывает несколько.
  */
 export interface FeedRun {
+  profileKey?: string
   /** В подборе с фильтром закладок исключаются только выбранные статусы. */
   includeListed?: boolean
   pick: CatalogPick
@@ -419,7 +455,16 @@ export interface FeedRun {
 
 /** Новая лента под отбор. Страницы ещё не брали. */
 export function newFeed(pick: CatalogPick, { includeListed = false } = {}): FeedRun {
-  return { pick, includeListed, page: 0, done: false, over: false, seen: new Set(), rest: [] }
+  return {
+    pick,
+    includeListed,
+    profileKey: includeListed ? undefined : recommendationKey(),
+    page: 0,
+    done: false,
+    over: false,
+    seen: new Set(),
+    rest: [],
+  }
 }
 
 /**
@@ -431,34 +476,46 @@ export async function feedMore(
   excluded: ReadonlySet<number> = new Set(),
 ): Promise<MediaBrief[]> {
   // Остаток прежнего захода идёт вперед сети: он уже отобран и проверен.
-  const out: MediaBrief[] = run.rest.splice(0, want)
+  const profile =
+    run.includeListed || run.pick.sort !== 'score' || pickIsSet(run.pick)
+      ? undefined
+      : await preferences()
+  const taste = profile?.seeds.length ? profile : undefined
+  const remaining = await visible(run.rest, excluded, run.includeListed)
+  const out = remaining.splice(0, want)
+  run.rest = remaining
 
+  async function append(items: MediaBrief[]) {
+    const visibleItems = await visible(items, excluded, run.includeListed)
+    const ordered = taste ? ranked(visibleItems, taste) : visibleItems
+    for (const t of ordered) {
+      if (run.seen.has(t.mediaId)) continue
+      if (taste) {
+        if (t.prerequisiteIds?.some((id) => !completed(id))) continue
+        if (t.franchiseIds?.some((id) => run.seen.has(id) || excluded.has(id))) continue
+        for (const id of t.franchiseIds ?? []) run.seen.add(id)
+      }
+      run.seen.add(t.mediaId)
+      if (out.length < want) out.push(t)
+      else run.rest.push(t)
+    }
+  }
+
+  // У персональных полок остаются проверенные кандидаты за пределами видимого ряда.
+  if (taste && run.page === 0 && !run.seen.size) {
+    const spare = [...(stocks.get('taste')?.raw ?? []), ...(stocks.get('motif')?.raw ?? [])]
+    await append(spare.filter((t) => (t.averageScore ?? 0) >= 72))
+  }
   for (let attempt = 0; attempt < FEED_TRIES && !run.over && out.length < want; attempt++) {
     const page = run.page + 1
-
-    let reply: BriefPage
     try {
-      reply = await fetchFeed(run.pick, page)
+      const reply = await fetchFeed(taste ? { ...run.pick, sort: 'popular' } : run.pick, page)
+      await append(reply.items)
+      run.page = page
+      run.over = !reply.hasNext
     } catch (e) {
-      // Отказ сети не закрывает ленту: страница не засчитана, берём её же потом.
       Logger('WARN', `Лента подбора: страница ${page} не доехала`, e)
       break
-    }
-
-    run.page = page
-    if (!reply.hasNext) run.over = true
-
-    for (const brief of await visible(reply.items, undefined, run.includeListed)) {
-      if (run.seen.has(brief.mediaId) || excluded.has(brief.mediaId)) {
-        run.seen.add(brief.mediaId)
-        continue
-      }
-      run.seen.add(brief.mediaId)
-
-      // Сверх порции — в остаток. В виденные оно уже записано: иначе
-      // следующая страница привезла бы то же вторым плитками.
-      if (out.length < want) out.push(brief)
-      else run.rest.push(brief)
     }
   }
 

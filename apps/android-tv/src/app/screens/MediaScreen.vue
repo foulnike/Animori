@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Карточка аниме. Состояние списка берётся из памяти — она свежее чужого ответа. Данные в media-card.ts, оформление в media-screen.css. Плиток на доске три, любая может не прийти.
 
@@ -444,30 +445,32 @@ watch(card, (now) => {
 
         <!-- Признак онгоинга окну нужен для автозакладки: у идущего сезона потолок счёта — последняя
      вышедшая серия, и дошёдший до края счёт ещё не значит «просмотрено». -->
-        <Transition name="am-sheet">
-          <EntrySheet
-            v-if="sheetOpen"
-            :title="mainTitle"
-            :status="status"
-            :score10="score10"
-            :progress="progress"
-            :parts-total="partsTotal"
-            :ongoing="card.airingEpisode !== null"
-            :repeat="repeat"
-            :started-at="startedAt"
-            :completed-at="completedAt"
-            :notes="notes"
-            @close="sheetOpen = false"
-            @status="onPickStatus"
-            @score="onPickScore"
-            @progress="onPickProgress"
-            @repeat="onPickRepeat"
-            @started-at="onPickStarted"
-            @completed-at="onPickCompleted"
-            @notes="onPickNotes"
-            @remove="onPickRemove"
-          />
-        </Transition>
+        <Teleport to="body">
+          <DialogMotion>
+            <EntrySheet
+              v-if="sheetOpen"
+              :title="mainTitle"
+              :status="status"
+              :score10="score10"
+              :progress="progress"
+              :parts-total="partsTotal"
+              :ongoing="card.airingEpisode !== null"
+              :repeat="repeat"
+              :started-at="startedAt"
+              :completed-at="completedAt"
+              :notes="notes"
+              @close="sheetOpen = false"
+              @status="onPickStatus"
+              @score="onPickScore"
+              @progress="onPickProgress"
+              @repeat="onPickRepeat"
+              @started-at="onPickStarted"
+              @completed-at="onPickCompleted"
+              @notes="onPickNotes"
+              @remove="onPickRemove"
+            />
+          </DialogMotion>
+        </Teleport>
       </template>
     </template>
   </section>

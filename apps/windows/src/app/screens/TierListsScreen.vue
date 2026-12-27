@@ -867,13 +867,11 @@ onMounted(() => {
           </div>
           <button
             type="button"
-            class="am-btn am-btn--ghost am-tier-lists__icon"
+            class="am-dialog-close"
             aria-label="Закрыть"
             v-tip="'Закрыть'"
             @click="closeDialog"
-          >
-            <TileMark name="close" />
-          </button>
+          ></button>
         </header>
       </template>
       <form id="am-tier-lists-form" class="am-tier-lists__form" @submit.prevent="saveDialog">

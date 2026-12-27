@@ -165,9 +165,6 @@ onMounted(() => {
     <button v-if="failed" class="am-btn am-btn--text" type="button" @click="load(2)">
       Загрузить остальные места
     </button>
-    <template #actions>
-      <button class="am-btn am-btn--ghost" type="button" @click="opened = false">Закрыть</button>
-    </template>
   </ActionDialog>
 </template>
 

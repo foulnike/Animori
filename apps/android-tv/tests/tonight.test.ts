@@ -44,7 +44,7 @@ it('ставит фокус на ответы и возвращает его к�
     await nextTick()
     expect(button('.modes button')).toBeTruthy()
     expect(runBackStop()).toBe(true)
-    expect(close).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
   } finally {
     app.unmount()
     opener.remove()

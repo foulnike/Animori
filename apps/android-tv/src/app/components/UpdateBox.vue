@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Окно обновления на приставке. Своего апдейтера у Tauri на Android нет: версию сверяем по
 // выпускам GitHub, установку отдаёт система. Состояния «проверено» нет: спрашивает при открытии.
 
@@ -209,26 +210,24 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <Transition name="am-modal">
+    <DialogMotion>
       <div v-if="open" class="am-modal" role="dialog" aria-modal="true" aria-label="Обновление">
         <!-- Клик мимо закрывает: окно не держит человека силой, обновление можно отложить. -->
         <div class="am-modal__veil" @click="onClose" />
 
-        <div class="am-modal__box">
+        <div class="am-modal__box am-dialog-panel">
           <div class="am-modal__head">
             <h3 class="am-modal__title">
               {{ updateOffer ? `Обновление до ${updateOffer.version}` : 'Обновление' }}
             </h3>
             <button
               ref="closeButton"
-              class="am-modal__x"
+              class="am-dialog-close"
               type="button"
               aria-label="Закрыть"
               data-am-last
               @click="onClose"
-            >
-              ✕
-            </button>
+            ></button>
           </div>
 
           <div class="am-modal__reading">
@@ -259,7 +258,7 @@ onBeforeUnmount(() => {
             >
               <button
                 ref="scrollUp"
-                class="am-modal__x"
+                class="am-up__arrow"
                 type="button"
                 aria-label="Прокрутить вверх"
                 aria-controls="am-tv-update-notes"
@@ -281,7 +280,7 @@ onBeforeUnmount(() => {
               </span>
               <button
                 ref="scrollDown"
-                class="am-modal__x"
+                class="am-up__arrow"
                 type="button"
                 aria-label="Прокрутить вниз"
                 aria-controls="am-tv-update-notes"
@@ -340,7 +339,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-    </Transition>
+    </DialogMotion>
   </Teleport>
 </template>
 
@@ -378,18 +377,6 @@ onBeforeUnmount(() => {
   border: 1px solid var(--am-line);
   border-radius: var(--am-r-m);
   box-shadow: var(--am-sh-2);
-  animation: am-modal-in var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .am-modal__head {
@@ -408,32 +395,6 @@ onBeforeUnmount(() => {
   font-size: 15px;
   font-weight: 700;
   color: var(--am-text);
-}
-
-.am-modal__x {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
-}
-
-.am-modal__x:hover:where(:not(.am-lite *)) {
-  color: var(--am-text);
-  background: var(--am-hover);
-  border-color: rgb(var(--am-accent-rgb) / 0.45);
 }
 
 .am-modal__reading {
@@ -464,11 +425,6 @@ onBeforeUnmount(() => {
   justify-items: center;
   gap: 7px;
   padding: 16px 18px 16px 0;
-}
-
-.am-up__scroll .am-modal__x {
-  width: 42px;
-  height: 42px;
 }
 
 .am-up__scroll svg {
@@ -572,5 +528,33 @@ onBeforeUnmount(() => {
   .am-up__spinner {
     animation: none;
   }
+}
+.am-up__arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--am-dim);
+  cursor: pointer;
+  background: var(--am-fill-1);
+  border: 1px solid var(--am-line-soft);
+  border-radius: var(--am-r-cap);
+  transition:
+    color var(--am-fast) var(--am-ease),
+    background-color var(--am-fast) var(--am-ease),
+    border-color var(--am-fast) var(--am-ease);
+}
+.am-up__arrow:hover:where(:not(.am-lite *)) {
+  color: var(--am-text);
+  background: var(--am-hover);
+  border-color: rgb(var(--am-accent-rgb) / 0.45);
+}
+.am-up__scroll .am-up__arrow {
+  width: 42px;
+  height: 42px;
 }
 </style>

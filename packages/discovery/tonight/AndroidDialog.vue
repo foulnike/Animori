@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import DialogMotion from '../DialogMotion.vue'
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { pushBackStop } from '@/app/back-stop'
 
-defineProps<{ title: string; tv?: boolean; wide?: boolean }>()
-const emit = defineEmits<{ close: []; back: [] }>()
+defineProps<{ open: boolean; title: string; tv?: boolean; wide?: boolean }>()
+const emit = defineEmits<{ closed: []; close: []; back: [] }>()
 const root = ref<HTMLElement>()
 let release: (() => void) | undefined
 const opener = document.activeElement
@@ -21,19 +22,22 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Teleport to="body">
-    <div
-      ref="root"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="title"
-      tabindex="-1"
-      class="picker-overlay"
-      :class="tv ? 'picker-tv' : 'picker-phone'"
-      @keydown.esc.stop.prevent="emit('back')"
-      @click.self="emit('close')"
-    >
-      <div class="picker-panel"><slot name="header" /><slot /></div>
-    </div>
+    <DialogMotion @after-leave="emit('closed')">
+      <div
+        v-if="open"
+        ref="root"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="title"
+        tabindex="-1"
+        class="picker-overlay"
+        :class="tv ? 'picker-tv' : 'picker-phone'"
+        @keydown.esc.stop.prevent="emit('back')"
+        @click.self="emit('close')"
+      >
+        <div class="picker-panel am-dialog-panel"><slot name="header" /><slot /></div>
+      </div>
+    </DialogMotion>
   </Teleport>
 </template>
 <style scoped>

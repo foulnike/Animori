@@ -35,7 +35,6 @@ import { holdDialog } from '../dialog-focus'
 
 import PersonSummary from './PersonSummary.vue'
 import RichText from './RichText.vue'
-import SakuraBloom from './SakuraBloom.vue'
 import TileMark from './TileMark.vue'
 
 const props = defineProps<{ start: PersonTarget }>()
@@ -454,7 +453,7 @@ onBeforeUnmount(() => {
     :aria-label="current.kind === 'character' ? 'Персонаж' : 'Автор'"
     @click.self="emit('close')"
   >
-    <div class="am-card-window__panel">
+    <div class="am-card-window__panel am-dialog-panel">
       <header class="am-card-window__bar">
         <span class="am-ps-kind">{{ current.kind === 'character' ? 'Персонаж' : 'Автор' }}</span>
         <div class="am-ps-acts">
@@ -468,10 +467,12 @@ onBeforeUnmount(() => {
           >
             <TileMark name="chevron" />
           </button>
-          <button class="am-ps-close" type="button" aria-label="Закрыть" @click="emit('close')">
-            <SakuraBloom />
-            <TileMark name="close" />
-          </button>
+          <button
+            class="am-dialog-close"
+            type="button"
+            aria-label="Закрыть"
+            @click="emit('close')"
+          ></button>
         </div>
       </header>
 
@@ -759,33 +760,6 @@ onBeforeUnmount(() => {
   gap: 8px;
   align-items: center;
   margin-left: auto;
-}
-
-.am-ps-close {
-  --am-bloom-deep: var(--am-bloom-base);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-bloom-base));
-
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: 50%;
-}
-
-.am-ps-close :deep(.am-tile-mark) {
-  position: relative;
-  color: inherit;
-}
-
-.am-ps-close:is(:hover, :focus-visible) {
-  color: var(--am-text);
 }
 
 .am-ps-back :deep(.am-tile-mark) {

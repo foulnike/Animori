@@ -305,9 +305,6 @@ async function save() {
     </div>
 
     <template #actions>
-      <button class="am-btn am-btn--ghost" type="button" :disabled="saving" @click="close">
-        Закрыть
-      </button>
       <button
         class="am-btn am-btn--soft am-stats-export__save"
         type="button"

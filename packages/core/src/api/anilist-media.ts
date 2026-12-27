@@ -466,6 +466,8 @@ export interface MediaBrief {
   franchiseKey?: number | null
   /** Direct relation graph nodes used to keep connected franchise chains together. */
   franchiseIds?: number[]
+  genres?: string[]
+  prerequisiteIds?: number[]
 }
 
 /**

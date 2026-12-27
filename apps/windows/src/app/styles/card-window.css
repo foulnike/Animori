@@ -100,20 +100,3 @@ html[data-am-family='standard'] .am-card-window__title {
   align-self: flex-start;
   margin-inline-start: auto;
 }
-
-.am-card-window-enter-active,
-.am-card-window-leave-active {
-  transition: opacity var(--am-fast) var(--am-ease);
-}
-
-.am-card-window-enter-from,
-.am-card-window-leave-to {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .am-card-window-enter-active,
-  .am-card-window-leave-active {
-    transition: none;
-  }
-}

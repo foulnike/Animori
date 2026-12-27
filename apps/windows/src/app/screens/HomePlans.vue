@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { setupVideoSources } from '@/api/video-sources'
+import { usePlanOrder } from '../../../../../packages/discovery/shelves/plan-order'
 import { adultAllowed } from '@/core/adult'
-import { watchCollection } from '@/core/collection'
-import { selectEntries } from '@/core/collection-view'
 import { notOutYet, peekLook, warmLooks } from '@/core/media-looks'
 import { prefetchRussianNames } from '@/core/media-title'
 import {
@@ -43,16 +42,10 @@ const mode = ref<Mode>('all')
 const limit = ref(batchSize)
 const busy = ref(false)
 const revision = ref(0)
-const readPlans = () => selectEntries({ status: ['PLANNING'], hideAdult: true }, { key: 'updated' })
-const plans = shallowRef(readPlans())
-
-const stopCollection = watchCollection(() => {
-  plans.value = readPlans()
-})
+const { plans, interacted } = usePlanOrder()
 const stopPlayable = onPlayableChange(() => {
   revision.value++
 })
-onScopeDispose(stopCollection)
 onScopeDispose(stopPlayable)
 
 function matches(entry: SnapshotEntry, unknown: boolean): boolean {
@@ -130,7 +123,14 @@ watch(
 </script>
 
 <template>
-  <section v-if="plans.length" class="am-discovery" aria-labelledby="am-home-plans">
+  <section
+    @focusin="interacted = true"
+    @pointerdown="interacted = true"
+    @wheel.passive="interacted = true"
+    v-if="plans.length"
+    class="am-discovery"
+    aria-labelledby="am-home-plans"
+  >
     <div class="am-bar">
       <h2 id="am-home-plans" class="am-h2">В моих планах</h2>
       <HomeSectionTabs

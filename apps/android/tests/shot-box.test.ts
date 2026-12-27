@@ -59,7 +59,7 @@ it('сохраняет текущий кадр до загрузки следу�
 
     expect(runBackStop()).toBe(true)
     await nextTick()
-    expect(document.querySelector('.am-look')).toBeNull()
+    await vi.waitFor(() => expect(document.querySelector('.am-look')).toBeNull())
     expect(document.querySelector('.am-shots__wall')).not.toBeNull()
   } finally {
     app.unmount()

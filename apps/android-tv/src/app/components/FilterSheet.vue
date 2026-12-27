@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Меню отбора подбора для главной: жанры, годы, форматы, порядок, теги. Правит черновик и
 // отдаёт его одним «Готово»: иначе каждое нажатие чипа било бы в сеть. Взрослого нет.
 
@@ -16,8 +17,6 @@ import {
   type HomePick,
 } from '../screens/home-pick'
 import { tagGroupWord, tagWord } from '../tag-words'
-
-import SakuraBloom from './SakuraBloom.vue'
 
 const props = defineProps<{
   open: boolean
@@ -340,11 +339,16 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <Transition name="am-sheet">
+    <DialogMotion>
       <div v-if="open" class="am-sheet">
         <button class="am-sheet__veil" type="button" aria-label="Закрыть" @click="onClose" />
 
-        <div class="am-sheet__box" role="dialog" aria-modal="true" aria-label="Настройка подбора">
+        <div
+          class="am-sheet__box am-dialog-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Настройка подбора"
+        >
           <header class="am-sheet__top">
             <h2 class="am-h2">Подбор</h2>
             <span v-if="count > 0" v-tip="'Условий в отборе'" class="am-sheet__num">{{
@@ -352,18 +356,13 @@ onBeforeUnmount(() => {
             }}</span>
             <span class="am-bar__gap" />
 
-            <!-- Закрытие знаком, как в остальных окнах: слово «Закрыть» рядом с «Готово» читалось
-     как второе действие. Имя кнопке даёт aria-label — знак спрятан от чтецов. -->
             <button
               v-tip="'Закрыть'"
-              class="am-sheet__close"
+              class="am-dialog-close am-dialog-close--end"
               type="button"
               aria-label="Закрыть"
               @click="onClose"
-            >
-              <SakuraBloom />
-              <span aria-hidden="true">×</span>
-            </button>
+            ></button>
           </header>
 
           <div class="am-sheet__body">
@@ -583,7 +582,7 @@ onBeforeUnmount(() => {
           </footer>
         </div>
       </div>
-    </Transition>
+    </DialogMotion>
   </Teleport>
 </template>
 
@@ -608,7 +607,6 @@ onBeforeUnmount(() => {
   background: var(--am-veil);
   border: 0;
   backdrop-filter: blur(6px);
-  animation: am-sheet-veil var(--am-mid) var(--am-ease) both;
 }
 
 .am-sheet__box {
@@ -624,27 +622,6 @@ onBeforeUnmount(() => {
   box-shadow:
     var(--am-sh-2),
     inset 0 1px 0 var(--am-edge);
-  animation: am-sheet-in var(--am-mid) var(--am-ease-soft) both;
-}
-
-@keyframes am-sheet-veil {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes am-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 /* Шапка и низ держатся на месте, ездит только середина: иначе «Готово» уезжает за край при длинном справочнике. */
@@ -674,50 +651,6 @@ onBeforeUnmount(() => {
   background: linear-gradient(135deg, var(--am-accent), var(--am-accent-2));
   border-radius: var(--am-r-cap);
   font-variant-numeric: tabular-nums;
-}
-
-/* Цель нажатия в 44 пикселя. Круг и сакуру под курсором рисует вложенный слой,
-   а кнопка остаётся прямоугольной — при ней остаются попадание и кольцо фокуса. */
-.am-sheet__close {
-  --am-bloom-deep: var(--am-hover);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-hover));
-  --am-bloom-shade: var(--am-sh-1);
-
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  padding: 0;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-
-  /* Ничего не красит: держит круглым только кольцо :focus-visible. */
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover:where(:not(.am-lite *)),
-.am-sheet__close:focus-visible {
-  color: var(--am-text);
-}
-
-/* Знак поднят над цветком: слой цветка накрывает обычное содержимое. Центровку держит place-items родителя. */
-.am-sheet__close > span {
-  position: relative;
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover:where(:not(.am-lite *)) > span,
-.am-sheet__close:focus-visible > span {
-  transform: translateY(-1px);
 }
 
 .am-sheet__body {
@@ -945,11 +878,6 @@ onBeforeUnmount(() => {
   .am-sheet__veil,
   .am-sheet__box {
     animation: none;
-  }
-
-  .am-sheet__close:hover:where(:not(.am-lite *)) > span,
-  .am-sheet__close:focus-visible > span {
-    transform: none;
   }
 
   .am-fold__arrow,

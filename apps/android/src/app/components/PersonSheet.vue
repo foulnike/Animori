@@ -35,7 +35,6 @@ import { navigate } from '../router'
 import DescriptionLinks from './DescriptionLinks.vue'
 import PersonSummary from './PersonSummary.vue'
 import RichText from './RichText.vue'
-import SakuraBloom from './SakuraBloom.vue'
 
 const props = defineProps<{ start: PersonTarget }>()
 
@@ -407,7 +406,7 @@ onBeforeUnmount(() => {
     aria-modal="true"
     @click.self="emit('close')"
   >
-    <div class="am-sheet__box">
+    <div class="am-sheet__box am-dialog-panel">
       <header class="am-sheet__head">
         <button v-if="depth" class="am-ps-back" type="button" aria-label="Назад" @click="goBack">
           <svg class="am-ps-back__chev" aria-hidden="true" viewBox="0 0 16 16">
@@ -415,10 +414,12 @@ onBeforeUnmount(() => {
           </svg>
         </button>
         <h2>{{ current.kind === 'character' ? 'Персонаж' : 'Автор' }}</h2>
-        <button class="am-sheet__close" type="button" aria-label="Закрыть" @click="emit('close')">
-          <SakuraBloom />
-          <span aria-hidden="true">×</span>
-        </button>
+        <button
+          class="am-dialog-close"
+          type="button"
+          aria-label="Закрыть"
+          @click="emit('close')"
+        ></button>
       </header>
 
       <div ref="box" class="am-sheet__body">
@@ -587,7 +588,6 @@ onBeforeUnmount(() => {
   justify-content: center;
   padding: var(--am-sheet-insets);
   background: var(--am-veil);
-  animation: am-veil-in var(--am-mid) var(--am-ease-soft) both;
 }
 
 .am-sheet__box {
@@ -599,20 +599,6 @@ onBeforeUnmount(() => {
   background: var(--am-panel);
   border: 1px solid var(--am-line);
   border-radius: var(--am-r-l);
-  animation: am-sheet-in var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-veil-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes am-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
 }
 
 .am-sheet__head {
@@ -642,50 +628,6 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
-}
-
-/* Цель нажатия в 44 пикселя. Круг и сакуру под курсором рисует вложенный слой,
-   а кнопка остаётся прямоугольной — при ней остаются попадание и кольцо фокуса. */
-.am-sheet__close {
-  --am-bloom-deep: var(--am-hover);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-hover));
-  --am-bloom-shade: var(--am-sh-1);
-
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  padding: 0;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-
-  /* Ничего не красит: держит круглым только кольцо :focus-visible. */
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover:where(:not(.am-lite *)),
-.am-sheet__close:focus-visible {
-  color: var(--am-text);
-}
-
-/* Знак поднят над цветком: слой цветка накрывает обычное содержимое. Центровку держит place-items родителя. */
-.am-sheet__close > span {
-  position: relative;
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover:where(:not(.am-lite *)) > span,
-.am-sheet__close:focus-visible > span {
-  transform: translateY(-1px);
 }
 
 .am-ps-back {
@@ -1021,17 +963,6 @@ onBeforeUnmount(() => {
   .am-sheet,
   .am-sheet__box {
     animation: none;
-  }
-
-  .am-sheet__close:hover:where(:not(.am-lite *)) > span,
-  .am-sheet__close:focus-visible > span,
-  .am-ps-work:hover:where(:not(.am-lite *)) .am-ps-work__art,
-  .am-ps-work:focus-visible .am-ps-work__art,
-  .am-ps-va:hover:where(:not(.am-lite *)),
-  .am-ps-va:focus-visible,
-  .am-ps-va:hover:where(:not(.am-lite *)) .am-ps-va__go,
-  .am-ps-va:focus-visible .am-ps-va__go {
-    transform: none;
   }
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Главная — витрина рекомендаций: своя полка из памяти коллекции, витрина — через core/recs. Три полки каталога едут одним запросом; «не интересно» добирает полку; метки — по показу плиток.
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
@@ -35,6 +36,7 @@ import {
   feedMore,
   hideRec,
   newFeed,
+  recommendationKey,
   shelfFill,
   type ShelfName,
 } from '@/core/recs'
@@ -813,7 +815,12 @@ function startFeed(): void {
   const key = feedKey.value
   feedBusy.value = false
 
-  if (feedKeep.key === key && feedKeep.run !== null && feedKeep.items.length > 0) {
+  if (
+    feedKeep.key === key &&
+    feedKeep.run !== null &&
+    (picked.value || feedKeep.run.profileKey === recommendationKey()) &&
+    feedKeep.items.length > 0
+  ) {
     feedDone.value = feedKeep.run.done
     drawFeed()
     return
@@ -1470,7 +1477,6 @@ watch(feedKey, (key) => {
           @lists="toLists"
         />
       </Teleport>
-
       <section
         v-for="shelf in recs.filter((item) => item.key !== 'top')"
         :key="shelf.key"
@@ -1589,30 +1595,32 @@ watch(feedKey, (key) => {
     <FilterSheet :open="sheetOpen" :pick="homePick" @close="sheetOpen = false" @apply="onApply" />
 
     <!-- То же окно, что на карточке и в списках: метку ставят с плитки, не заходя в тайтл. -->
-    <Transition name="am-sheet">
-      <EntrySheet
-        v-if="editRow"
-        :title="editName"
-        :status="editStatus"
-        :score10="editRow.score10"
-        :progress="editRow.progress"
-        :parts-total="editParts"
-        :ongoing="editOngoing"
-        :repeat="editRow.repeat"
-        :started-at="editRow.startedAt"
-        :completed-at="editRow.completedAt"
-        :notes="editRow.notes"
-        @close="closeEdit"
-        @status="onEditStatus"
-        @remove="onEditRemove"
-        @score="onEditScore"
-        @progress="onEditProgress"
-        @repeat="onEditRepeat"
-        @started-at="onEditStarted"
-        @completed-at="onEditCompleted"
-        @notes="onEditNotes"
-      />
-    </Transition>
+    <Teleport to="body">
+      <DialogMotion>
+        <EntrySheet
+          v-if="editRow"
+          :title="editName"
+          :status="editStatus"
+          :score10="editRow.score10"
+          :progress="editRow.progress"
+          :parts-total="editParts"
+          :ongoing="editOngoing"
+          :repeat="editRow.repeat"
+          :started-at="editRow.startedAt"
+          :completed-at="editRow.completedAt"
+          :notes="editRow.notes"
+          @close="closeEdit"
+          @status="onEditStatus"
+          @remove="onEditRemove"
+          @score="onEditScore"
+          @progress="onEditProgress"
+          @repeat="onEditRepeat"
+          @started-at="onEditStarted"
+          @completed-at="onEditCompleted"
+          @notes="onEditNotes"
+        />
+      </DialogMotion>
+    </Teleport>
   </section>
 </template>
 

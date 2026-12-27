@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Кадры и трейлер тайтла: трейлер — от AniList, кадры — от Шикимори, и разницы между источниками
 // показ не знает. Невстраиваемые ролики уходят наружу; в сетке уменьшенные кадры, в просмотре — полный.
 
@@ -364,10 +365,10 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
 
   <!-- ГАЛЕРЕЯ. Все кадры сеткой в отдельном окне; кадры уменьшенные и грузятся лениво. -->
   <Teleport to="body">
-    <Transition name="am-card-window">
+    <DialogMotion>
       <div v-if="gal" ref="galRoot" class="am-card-window am-shots__gal" @click.self="gal = false">
         <div
-          class="am-card-window__panel"
+          class="am-card-window__panel am-dialog-panel"
           role="dialog"
           aria-modal="true"
           aria-label="Кадры тайтла"
@@ -377,13 +378,11 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
             <h3 class="am-card-window__title">Кадры</h3>
             <span class="am-card-window__count">{{ shots.length }}</span>
             <button
-              class="am-card-window__icon am-card-window__close"
+              class="am-dialog-close am-card-window__close"
               type="button"
               aria-label="Закрыть"
               @click="gal = false"
-            >
-              <TileMark name="close" />
-            </button>
+            ></button>
           </header>
 
           <div class="am-card-window__body">
@@ -411,90 +410,98 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
           </div>
         </div>
       </div>
-    </Transition>
+    </DialogMotion>
   </Teleport>
-
   <!-- ПРОСМОТР КАДРА. Один кадр во весь экран, шаг по стрелкам и счёт.
        Полный кадр грузится только здесь — в сетке стоят уменьшенные. -->
   <Teleport to="body">
-    <div v-if="look >= 0 && frame" ref="lookRoot" class="am-look">
-      <button class="am-look__veil" type="button" aria-label="Закрыть" @click="look = -1" />
+    <DialogMotion>
+      <div v-if="look >= 0 && frame" ref="lookRoot" class="am-look">
+        <button class="am-look__veil" type="button" aria-label="Закрыть" @click="look = -1" />
 
-      <div class="am-look__box" role="dialog" aria-modal="true" aria-label="Кадр">
-        <div class="am-look__row">
-          <span class="am-look__num">{{ lookText }}</span>
-          <button
-            class="am-look__step am-look__close"
-            type="button"
-            aria-label="Закрыть"
-            @click="look = -1"
-          >
-            <TileMark name="close" />
-          </button>
-        </div>
-        <div class="am-look__stage" :class="{ 'am-look__stage--reverse': reverseFrame }">
-          <Transition name="am-look-frame">
-            <img :key="frame.index" class="am-look__art" :src="frame.url" alt="" />
-          </Transition>
-          <button
-            v-tip="'Предыдущий кадр'"
-            class="am-look__step am-look__step--previous"
-            type="button"
-            aria-label="Предыдущий кадр"
-            :disabled="shots.length < 2"
-            @click="stepLook(-1)"
-          >
-            <TileMark name="chevron" />
-          </button>
-          <button
-            v-tip="'Следующий кадр'"
-            class="am-look__step am-look__step--next"
-            type="button"
-            aria-label="Следующий кадр"
-            :disabled="shots.length < 2"
-            @click="stepLook(1)"
-          >
-            <TileMark name="chevron" />
-          </button>
+        <div class="am-look__box am-dialog-panel" role="dialog" aria-modal="true" aria-label="Кадр">
+          <div class="am-look__row">
+            <span class="am-look__num">{{ lookText }}</span>
+            <button
+              class="am-dialog-close am-look__close"
+              type="button"
+              aria-label="Закрыть"
+              @click="look = -1"
+            ></button>
+          </div>
+          <div class="am-look__stage" :class="{ 'am-look__stage--reverse': reverseFrame }">
+            <Transition name="am-look-frame">
+              <img :key="frame.index" class="am-look__art" :src="frame.url" alt="" />
+            </Transition>
+            <button
+              v-tip="'Предыдущий кадр'"
+              class="am-look__step am-look__step--previous"
+              type="button"
+              aria-label="Предыдущий кадр"
+              :disabled="shots.length < 2"
+              @click="stepLook(-1)"
+            >
+              <TileMark name="chevron" />
+            </button>
+            <button
+              v-tip="'Следующий кадр'"
+              class="am-look__step am-look__step--next"
+              type="button"
+              aria-label="Следующий кадр"
+              :disabled="shots.length < 2"
+              @click="stepLook(1)"
+            >
+              <TileMark name="chevron" />
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </DialogMotion>
   </Teleport>
-
   <!-- ОКНО ТРЕЙЛЕРА. Ролик играет здесь же, а ссылка наружу остаётся:
        ютюб вправе отказать во встраивании отдельному видео. -->
   <Teleport to="body">
-    <div v-if="reel && reelTrailer" ref="reelRoot" class="am-reel">
-      <button class="am-reel__veil" type="button" aria-label="Закрыть" @click="reel = false" />
+    <DialogMotion>
+      <div v-if="reel && reelTrailer" ref="reelRoot" class="am-reel">
+        <button class="am-reel__veil" type="button" aria-label="Закрыть" @click="reel = false" />
 
-      <div class="am-reel__box" role="dialog" aria-modal="true" :aria-label="reelTrailer.title">
-        <iframe
-          v-if="reelTrailer.embed"
-          class="am-reel__frame"
-          :src="reelTrailer.embed"
-          :title="reelTrailer.title"
-          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-          referrerpolicy="strict-origin-when-cross-origin"
-          allowfullscreen
-        />
+        <div
+          class="am-reel__box am-dialog-panel"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="reelTrailer.title"
+        >
+          <iframe
+            v-if="reelTrailer.embed"
+            class="am-reel__frame"
+            :src="reelTrailer.embed"
+            :title="reelTrailer.title"
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          />
 
-        <div class="am-reel__row">
-          <span class="am-reel__name">{{ reelTrailer.title }}</span>
-          <span class="am-bar__gap" />
-          <button
-            v-tip="'Открыть ролик в браузере'"
-            class="am-btn am-btn--ghost am-reel__link"
-            type="button"
-            @click="openOut(reelTrailer.url)"
-          >
-            В браузере
-          </button>
-          <button class="am-look__step" type="button" aria-label="Закрыть" @click="reel = false">
-            <TileMark name="close" />
-          </button>
+          <div class="am-reel__row">
+            <span class="am-reel__name">{{ reelTrailer.title }}</span>
+            <span class="am-bar__gap" />
+            <button
+              v-tip="'Открыть ролик в браузере'"
+              class="am-btn am-btn--ghost am-reel__link"
+              type="button"
+              @click="openOut(reelTrailer.url)"
+            >
+              В браузере
+            </button>
+            <button
+              class="am-dialog-close"
+              type="button"
+              aria-label="Закрыть"
+              @click="reel = false"
+            ></button>
+          </div>
         </div>
       </div>
-    </div>
+    </DialogMotion>
   </Teleport>
 </template>
 

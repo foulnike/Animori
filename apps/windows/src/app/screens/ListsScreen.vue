@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Свой список одним экраном; данные — в коллекции, сборка строки — в lists-row, здесь отбор. Правка записи — окном поверх списка из памяти коллекции; метки доступности — по показу плиток (v-seen).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -588,30 +589,32 @@ onBeforeUnmount(() => {
 
     <!-- То же окно, что на карточке; потолок счёта из склада обликов: без облика потолка нет — это
          штатно и честнее выдуманного итога. -->
-    <Transition name="am-sheet">
-      <EntrySheet
-        v-if="editRow"
-        :title="editName"
-        :status="editStatus"
-        :score10="editRow.score10"
-        :progress="editRow.progress"
-        :parts-total="editParts"
-        :ongoing="editOngoing"
-        :repeat="editRow.repeat"
-        :started-at="editRow.startedAt"
-        :completed-at="editRow.completedAt"
-        :notes="editRow.notes"
-        @close="closeEdit"
-        @status="onEditStatus"
-        @remove="onEditRemove"
-        @score="onEditScore"
-        @progress="onEditProgress"
-        @repeat="onEditRepeat"
-        @started-at="onEditStarted"
-        @completed-at="onEditCompleted"
-        @notes="onEditNotes"
-      />
-    </Transition>
+    <Teleport to="body">
+      <DialogMotion>
+        <EntrySheet
+          v-if="editRow"
+          :title="editName"
+          :status="editStatus"
+          :score10="editRow.score10"
+          :progress="editRow.progress"
+          :parts-total="editParts"
+          :ongoing="editOngoing"
+          :repeat="editRow.repeat"
+          :started-at="editRow.startedAt"
+          :completed-at="editRow.completedAt"
+          :notes="editRow.notes"
+          @close="closeEdit"
+          @status="onEditStatus"
+          @remove="onEditRemove"
+          @score="onEditScore"
+          @progress="onEditProgress"
+          @repeat="onEditRepeat"
+          @started-at="onEditStarted"
+          @completed-at="onEditCompleted"
+          @notes="onEditNotes"
+        />
+      </DialogMotion>
+    </Teleport>
   </section>
 </template>
 

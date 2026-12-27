@@ -24,6 +24,7 @@ const props = defineProps<{
   notes: string | null
 }>()
 
+const visible = ref(true)
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'status', value: string): void
@@ -159,18 +160,18 @@ function onDone(): void {
   if (saved.value) return
 
   if (!hasEdits()) {
-    emit('close')
+    visible.value = false
     return
   }
 
   commit()
   saved.value = true
-  hold = window.setTimeout(() => emit('close'), SAVE_HOLD)
+  hold = window.setTimeout(() => (visible.value = false), SAVE_HOLD)
 }
 
 /** Крестик, подложка и Escape: черновик выбрасывается, наружу не уходит ничего. */
 function onDrop(): void {
-  emit('close')
+  visible.value = false
 }
 
 /** Убрать тайтл из списка. Запись исчезает целиком — из списка и из статистики, поэтому счёт
@@ -196,7 +197,7 @@ function onRemove(): void {
   removing.value = false
 
   emit('remove')
-  emit('close')
+  visible.value = false
 }
 
 onBeforeUnmount(() => {
@@ -206,7 +207,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <SettingsSheet open :title="title || 'Правка записи'" @close="onDrop">
+  <SettingsSheet
+    :open="visible"
+    @closed="emit('close')"
+    :title="title || 'Правка записи'"
+    @close="onDrop"
+  >
     <section class="am-field">
       <span class="am-field__name">Закладка</span>
       <PickBox v-model="pickStatus" :items="statusPicks" wide label="Закладка" />

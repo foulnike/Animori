@@ -43,10 +43,10 @@ const FEED_SKIP_STATUS = 'NOT_YET_RELEASED'
 /**
  * Ключи склада; цифра — поколение формы: сменился состав полей — сменилась и она, прежние записи перестанут находиться.
  */
-const SHELF_PREFIX = 'SHELF4_'
+const SHELF_PREFIX = 'SHELF5_'
 const TAGS_KEY = 'TAGS1_all'
-const GENRE_PREFIX = 'GENRE1_'
-const RECS_PREFIX = 'RECS1_'
+const GENRE_PREFIX = 'GENRE2_'
+const RECS_PREFIX = 'RECS2_'
 
 /** Сроки хранения полок по видам. Смысл каждого срока — в cache-life.ts. */
 const SHELF_LIFE: Readonly<Record<ShelfKind, number>> = {
@@ -64,8 +64,12 @@ const FEED_MEMORY_MAX = 60
 /** Справочник тэгов этого запуска: он один на всё приложение. */
 let tagsMemory: CatalogTag[] | null = null
 
-/** Жанры тайтлов, уже поднятые со склада в этом запуске. */
-const genreMemory = new Map<number, string[]>()
+/** Признаки тайтлов, уже поднятые со склада в этом запуске. */
+export type TasteInfo = Pick<
+  MediaBrief,
+  'genres' | 'tags' | 'franchiseIds' | 'prerequisiteIds' | 'averageScore' | 'isAdult'
+>
+const tasteMemory = new Map<number, TasteInfo>()
 
 /** Страницы ленты в памяти запуска вместе со временем добычи. */
 const feedMemory = new Map<string, { at: number; page: BriefPage }>()
@@ -81,6 +85,7 @@ const BRIEF_FIELDS = `
       duration
       seasonYear
       averageScore
+      genres
       isAdult
       tags {
         name
@@ -103,7 +108,7 @@ const BRIEF_FIELDS = `
       relations {
         edges {
           relationType
-          node { id }
+          node { id type }
         }
       }`
 
@@ -185,11 +190,15 @@ ${BRIEF_FIELDS}
   }
 }`
 
-const GENRE_QUERY = `query ($ids: [Int], $perPage: Int!) {
+const TASTE_QUERY = `query ($ids: [Int], $perPage: Int!) {
   Page(page: 1, perPage: $perPage) {
     media(id_in: $ids, type: ANIME) {
       id
       genres
+      tags { name rank }
+      isAdult
+      averageScore
+      relations { edges { relationType node { id type } } }
     }
   }
 }`
@@ -211,6 +220,7 @@ interface AiringReply {
 }
 
 interface BriefReply {
+  genres?: Array<string | null> | null
   id?: number
   idMal?: number | null
   type?: string | null
@@ -228,7 +238,7 @@ interface BriefReply {
   relations?: {
     edges?: Array<{
       relationType?: string | null
-      node?: { id?: number | null } | null
+      node?: { id?: number | null; type?: string | null } | null
     } | null> | null
   } | null
 }
@@ -255,9 +265,9 @@ interface RecsReply {
   } | null
 }
 
-interface GenreReply {
+interface TasteReply {
   Page?: {
-    media?: Array<{ id?: number; genres?: Array<string | null> | null } | null> | null
+    media?: Array<BriefReply | null> | null
   } | null
 }
 
@@ -375,18 +385,27 @@ function toBrief(item: BriefReply | null | undefined): MediaBrief | null {
       })
       .filter((t): t is { name: string; rank: number } => t !== null) ?? null
 
-  // Relations are enough for a conservative franchise bucket. Unknown relations stay null,
-  // so a missing graph never hides an unrelated title.
-  const franchiseIds = (item.relations?.edges ?? [])
-    .filter(
-      (edge) =>
-        edge?.relationType === 'PREQUEL' ||
-        edge?.relationType === 'SEQUEL' ||
-        edge?.relationType === 'SIDE_STORY' ||
-        edge?.relationType === 'SPIN_OFF',
+  const franchiseIds: number[] = []
+  const prerequisiteIds: number[] = []
+  for (const edge of item.relations?.edges ?? []) {
+    const id = edge?.node?.id
+    const kind = edge?.relationType
+    if (!id || !kind || edge?.node?.type === 'MANGA') continue
+    if (kind === 'PREQUEL' || kind === 'PARENT') prerequisiteIds.push(id)
+    if (
+      [
+        'PREQUEL',
+        'PARENT',
+        'SEQUEL',
+        'SPIN_OFF',
+        'SIDE_STORY',
+        'ALTERNATIVE',
+        'SUMMARY',
+        'COMPILATION',
+      ].includes(kind)
     )
-    .map((edge) => edge?.node?.id)
-    .filter((id): id is number => typeof id === 'number' && id > 0)
+      franchiseIds.push(id)
+  }
   const franchiseGraph = Array.from(new Set([item.id, ...franchiseIds]))
   const franchiseKey = franchiseIds.length > 0 ? Math.min(...franchiseGraph) : null
 
@@ -411,6 +430,8 @@ function toBrief(item: BriefReply | null | undefined): MediaBrief | null {
     airingEpisode: countOrNull(item.nextAiringEpisode?.episode),
     airingAt: countOrNull(item.nextAiringEpisode?.airingAt),
     ownEntry: null,
+    prerequisiteIds,
+    genres: item.genres?.filter((g): g is string => !!g) ?? [],
     franchiseKey,
     franchiseIds: franchiseGraph,
   }
@@ -777,78 +798,44 @@ export async function fetchRecsFor(mediaId: number): Promise<ServerRec[]> {
   return await once(key, () => loadRecs(mediaId, key))
 }
 
-/** Жанры одного тайтла со склада: они заданы при выпуске и не правятся. */
-async function readGenres(mediaId: number): Promise<string[] | null> {
-  const key = `${GENRE_PREFIX}${mediaId}`
-  const stored = await dbGet<MediaCacheRecord<string[]>>('mediaCache', key)
-  if (!stored || !Array.isArray(stored.data)) return null
-  if (!isFresh(key, stored.ts, LIFE_GENRES)) return null
-
-  return stored.data
-}
-
-/**
- * Жанры аниме пачками для профиля вкуса: спрашивается только то, чего нет на складе — у постоянного хозяина любимое
- * меняется медленно, после первого пересчёта пачек в сети обычно не остаётся.
- */
-export async function fetchGenreMap(ids: number[]): Promise<Map<number, string[]>> {
-  const found = new Map<number, string[]>()
-  const unique = Array.from(new Set(ids.filter((id) => Number.isFinite(id) && id > 0)))
-
-  const missing: number[] = []
-  const stored = await Promise.all(
+// Общий кэш признаков для профиля и сортировки планов. Храним только данные каталога.
+export async function fetchTasteMap(ids: number[]): Promise<Map<number, TasteInfo>> {
+  const found = new Map<number, TasteInfo>()
+  const unique = [...new Set(ids)]
+  await Promise.all(
     unique.map(async (id) => {
-      const known = genreMemory.get(id)
-      if (known) return { id, genres: known }
-      return { id, genres: await readGenres(id) }
+      const key = GENRE_PREFIX + id
+      let info = tasteMemory.get(id)
+      if (!info) {
+        const row = await dbGet<MediaCacheRecord<TasteInfo>>('mediaCache', key)
+        if (row && Array.isArray(row.data?.genres) && isFresh(key, row.ts, LIFE_GENRES))
+          info = row.data
+      }
+      if (info) {
+        tasteMemory.set(id, info)
+        found.set(id, info)
+      }
     }),
   )
-
-  for (const item of stored) {
-    if (item.genres === null) {
-      missing.push(item.id)
-      continue
-    }
-    genreMemory.set(item.id, item.genres)
-    found.set(item.id, item.genres)
-  }
-
-  if (missing.length > 0) {
-    Logger('DB', `Жанры: со склада ${found.size}, спросим ${missing.length}`)
-  }
-
-  for (let from = 0; from < missing.length; from += LOOKUP_PAGE_SIZE) {
-    const chunk = missing.slice(from, from + LOOKUP_PAGE_SIZE)
-    const reply = await anilistQuery<GenreReply>(GENRE_QUERY, {
+  const missing = unique.filter((id) => !found.has(id))
+  for (let i = 0; i < missing.length; i += LOOKUP_PAGE_SIZE) {
+    const chunk = missing.slice(i, i + LOOKUP_PAGE_SIZE)
+    const reply = await anilistQuery<TasteReply>(TASTE_QUERY, {
       ids: chunk,
       perPage: LOOKUP_PAGE_SIZE,
     })
-
-    const media = reply.data?.Page?.media
-    if (!Array.isArray(media)) {
-      // Пачка потеряна, но соседние могут дойти: обрывать обход незачем.
-      Logger('WARN', `Жанры: пустой ответ на пачку из ${chunk.length}`, reply.errors)
-      continue
-    }
-
-    const ts = Date.now()
-    for (const item of media) {
-      if (!item || typeof item.id !== 'number' || !Array.isArray(item.genres)) continue
-      const genres = item.genres.filter((g): g is string => typeof g === 'string' && g !== '')
-      found.set(item.id, genres)
-      genreMemory.set(item.id, genres)
-
-      // Бессрочная запись о пустоте закрыла бы вопрос навсегда, а жанры у свежего анонса ещё проставят.
-      if (genres.length === 0) continue
-
-      void dbSet('mediaCache', { key: `${GENRE_PREFIX}${item.id}`, data: genres, ts }).catch(
-        (e) => {
-          Logger('WARN', `Жанры ${item.id}: на склад не легли`, e)
-        },
+    for (const item of reply.data?.Page?.media ?? []) {
+      const brief = toBrief(item)
+      if (!brief || !Array.isArray(item?.genres)) continue
+      const { mediaId, genres, tags, franchiseIds, prerequisiteIds, averageScore, isAdult } = brief
+      const data = { genres, tags, franchiseIds, prerequisiteIds, averageScore, isAdult }
+      found.set(mediaId, data)
+      tasteMemory.set(mediaId, data)
+      void dbSet('mediaCache', { key: GENRE_PREFIX + mediaId, data, ts: Date.now() }).catch((e) =>
+        Logger('WARN', 'Не удалось сохранить признаки тайтла', e),
       )
     }
   }
-
   return found
 }
 
@@ -857,6 +844,6 @@ export async function fetchGenreMap(ids: number[]): Promise<Map<number, string[]
  */
 export function forgetCatalogMemory(): void {
   tagsMemory = null
-  genreMemory.clear()
+  tasteMemory.clear()
   feedMemory.clear()
 }

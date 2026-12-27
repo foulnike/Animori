@@ -37,7 +37,7 @@ it('Назад закрывает сначала выбор закладки, з
     expect(onClose).not.toHaveBeenCalled()
     expect(document.body.style.overflow).toBe('hidden')
     expect(runBackStop()).toBe(true)
-    expect(onClose).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
   } finally {
     app.unmount()
     host.remove()

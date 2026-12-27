@@ -5,7 +5,6 @@ import type { StudioRef } from '@/api/anilist-media'
 
 import { holdDialog } from '../dialog-focus'
 import StudioScreen from '../screens/StudioScreen.vue'
-import TileMark from './TileMark.vue'
 
 defineProps<{ studio: StudioRef; logo: string | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -19,36 +18,32 @@ onBeforeUnmount(() => release?.())
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      ref="root"
-      class="am-card-window am-studio-dialog"
-      @click.self="emit('close')"
-      @keydown.esc.stop="emit('close')"
+  <div
+    ref="root"
+    class="am-card-window am-studio-dialog"
+    @click.self="emit('close')"
+    @keydown.esc.stop="emit('close')"
+  >
+    <section
+      class="am-card-window__panel am-dialog-panel"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="studio.name"
+      tabindex="-1"
     >
-      <section
-        class="am-card-window__panel"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="studio.name"
-        tabindex="-1"
-      >
-        <header class="am-card-window__bar">
-          <img v-if="logo" class="am-studio-dialog__logo" :src="logo" alt="" decoding="async" />
-          <h2 class="am-card-window__title">{{ studio.name }}</h2>
-          <button
-            class="am-card-window__icon am-card-window__close"
-            type="button"
-            aria-label="Закрыть"
-            @click="emit('close')"
-          >
-            <TileMark name="close" />
-          </button>
-        </header>
-        <StudioScreen :embedded-id="studio.studioId" @open="emit('close')" />
-      </section>
-    </div>
-  </Teleport>
+      <header class="am-card-window__bar">
+        <img v-if="logo" class="am-studio-dialog__logo" :src="logo" alt="" decoding="async" />
+        <h2 class="am-card-window__title">{{ studio.name }}</h2>
+        <button
+          class="am-dialog-close am-card-window__close"
+          type="button"
+          aria-label="Закрыть"
+          @click="emit('close')"
+        ></button>
+      </header>
+      <StudioScreen :embedded-id="studio.studioId" @open="emit('close')" />
+    </section>
+  </div>
 </template>
 
 <style scoped>

@@ -18,7 +18,7 @@ vi.mock('@/core/media-looks', () => ({
   peekLook: () => ({ format: 'TV' }),
   notOutYet: () => false,
 }))
-vi.mock('@/core/adult', () => ({ adultAllowed: () => true }))
+vi.mock('@/core/adult', () => ({ adultMode: () => 'none', adultAllowed: () => true }))
 vi.mock('@/api/video-sources', () => ({ setupVideoSources: () => {} }))
 vi.mock('@/core/media-title', () => ({ prefetchRussianNames: async () => 0 }))
 vi.mock('@/core/playable', () => ({

@@ -33,7 +33,6 @@ import { navigate } from '../router'
 
 import PersonSummary from './PersonSummary.vue'
 import RichText from './RichText.vue'
-import SakuraBloom from './SakuraBloom.vue'
 
 const props = defineProps<{ start: PersonTarget }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -402,7 +401,7 @@ onBeforeUnmount(() => {
     aria-modal="true"
     @click.self="emit('close')"
   >
-    <div class="am-sheet__box">
+    <div class="am-sheet__box am-dialog-panel">
       <!-- Шапка стоит на месте: прокручивается только тело ниже. -->
       <header class="am-sheet__head">
         <div class="am-ps-top">
@@ -447,14 +446,11 @@ onBeforeUnmount(() => {
             </button>
 
             <button
-              class="am-sheet__close"
+              class="am-dialog-close"
               type="button"
               aria-label="Закрыть"
               @click="emit('close')"
-            >
-              <SakuraBloom />
-              <span aria-hidden="true">×</span>
-            </button>
+            ></button>
           </div>
         </div>
       </header>
@@ -620,7 +616,6 @@ onBeforeUnmount(() => {
   padding: clamp(12px, 3vw, 40px);
   background: var(--am-veil);
   backdrop-filter: blur(8px);
-  animation: am-veil-in var(--am-mid) var(--am-ease-soft) both;
 }
 
 /* Под шапкой прокручиваются сведения и выбранный раздел. */
@@ -640,20 +635,6 @@ onBeforeUnmount(() => {
     var(--am-sh-2),
     inset 0 1px 0 var(--am-edge);
   backdrop-filter: blur(var(--am-blur-strong)) saturate(1.5);
-  animation: am-sheet-in var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-veil-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes am-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
 }
 
 .am-sheet__head {
@@ -677,50 +658,6 @@ onBeforeUnmount(() => {
   gap: 8px;
   align-items: center;
   margin-left: auto;
-}
-
-/* Цель нажатия в 44 пикселя. Круг и сакуру под курсором рисует вложенный слой,
-   а кнопка остаётся прямоугольной — при ней остаются попадание и кольцо фокуса. */
-.am-sheet__close {
-  --am-bloom-deep: var(--am-hover);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-hover));
-  --am-bloom-shade: var(--am-sh-1);
-
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  padding: 0;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-
-  /* Ничего не красит: держит круглым только кольцо :focus-visible. */
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover:where(:not(.am-lite *)),
-.am-sheet__close:focus-visible {
-  color: var(--am-text);
-}
-
-/* Знак поднят над цветком: слой цветка накрывает обычное содержимое. Центровку держит place-items родителя. */
-.am-sheet__close > span {
-  position: relative;
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover:where(:not(.am-lite *)) > span,
-.am-sheet__close:focus-visible > span {
-  transform: translateY(-1px);
 }
 
 /* Шаг назад по цепочке: капсула со знаком в кружке, как у кнопки возврата в шапке приложения. */
@@ -1173,30 +1110,10 @@ onBeforeUnmount(() => {
   font-size: 15px;
 }
 
-/* Крест закрытия на телевизоре — главный выход из окна, и 44 пикселя для него мало: цель ловится с трёх метров. */
-.am-sheet--tv .am-sheet__close {
-  width: 52px;
-  height: 52px;
-  font-size: 26px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .am-sheet,
   .am-sheet__box {
     animation: none;
-  }
-
-  .am-sheet__close:hover:where(:not(.am-lite *)) > span,
-  .am-sheet__close:focus-visible > span,
-  .am-ps-back:hover:where(:not(.am-lite *)) .am-ps-back__sign,
-  .am-ps-back:focus-visible .am-ps-back__sign,
-  .am-ps-work:hover:where(:not(.am-lite *)) .am-ps-work__art,
-  .am-ps-work:focus-visible .am-ps-work__art,
-  .am-ps-va:hover:where(:not(.am-lite *)),
-  .am-ps-va:focus-visible,
-  .am-ps-va:hover:where(:not(.am-lite *)) .am-ps-va__go,
-  .am-ps-va:focus-visible .am-ps-va__go {
-    transform: none;
   }
 }
 </style>

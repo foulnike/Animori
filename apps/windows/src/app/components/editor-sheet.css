@@ -82,10 +82,6 @@ html[data-am-family='lain'] .am-sheet {
   color: inherit;
 }
 
-.am-sheet__close {
-  margin-inline-start: auto;
-}
-
 .am-sheet__action--quiet {
   padding-inline: 8px;
   border-color: transparent;

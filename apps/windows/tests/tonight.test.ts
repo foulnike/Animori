@@ -86,11 +86,15 @@ it('не выдаёт неподтверждённые тайтлы при сб�
   expect(await collect({}, [], () => true)).toEqual([])
   expect(warm).toHaveBeenCalled()
 })
+function createPicker(events: { onClose?: () => void; onOpen?: (id: number) => void }) {
+  return createApp({ render: () => h(TonightDialog, { local: () => [], ...events }) })
+}
+
 it.each([0, 1])('проходит анкету %i и заменяет только один постер', async (mode) => {
   const host = document.createElement('div')
   const open = vi.fn()
   function mount() {
-    const app = createApp({ render: () => h(TonightDialog, { local: () => [], onOpen: open }) })
+    const app = createPicker({ onOpen: open })
     app.mount(host)
     return app
   }
@@ -202,4 +206,27 @@ it('запрашивает похожие аниме только по поло�
   expect(query).toHaveBeenCalledWith(expect.stringContaining('TonightVotes'), { ids: [id] })
   expect(added.map((t) => t.id)).toEqual([101])
   expect(added[0]?.recommendedBy).toEqual([id])
+})
+
+it('закрывает подбор только по фону и сохраняет окно до конца перехода', async () => {
+  const close = vi.fn()
+  const app = createPicker({ onClose: close })
+  app.mount(document.createElement('div'))
+  try {
+    await nextTick()
+    const overlay = document.querySelector<HTMLElement>('.am-action-dialog')!
+    expect(overlay.classList.contains('am-dialog-enter-active')).toBe(true)
+    overlay.querySelector<HTMLElement>('.am-dialog-panel')!.click()
+    await nextTick()
+    expect(overlay.hasAttribute('inert')).toBe(false)
+    overlay.click()
+    await nextTick()
+    expect(overlay.classList.contains('am-dialog-leave-active')).toBe(true)
+    expect(overlay.hasAttribute('inert')).toBe(true)
+    expect(close).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
+    expect(overlay.isConnected).toBe(false)
+  } finally {
+    app.unmount()
+  }
 })

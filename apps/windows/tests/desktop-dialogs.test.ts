@@ -76,7 +76,7 @@ it('показывает полосу только во время загруз�
   await vi.waitFor(() => expect(button('Повторить').disabled).toBe(false))
   button('Позже').click()
   await nextTick()
-  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
 })
 
 it('открывает подтверждение только по ответу Rust и передаёт выбор без URL', async () => {

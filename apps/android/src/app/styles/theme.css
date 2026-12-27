@@ -1002,29 +1002,6 @@ html.am-lite {
   padding-inline-start: 20px;
 }
 
-/* Класс ставит Transition. Пока лист закрывается, он уже не перехватывает нажатия. */
-.am-sheet.am-sheet-leave-active {
-  pointer-events: none;
-  animation: am-veil-out var(--am-mid) var(--am-ease-soft) both;
-}
-
-.am-sheet.am-sheet-leave-active .am-sheet__box {
-  animation: am-sheet-out var(--am-mid) var(--am-ease-soft) both;
-}
-
-@keyframes am-veil-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes am-sheet-out {
-  to {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-}
-
 /* Системная просьба о покое сильнее наших красот: гасим всё движение,
    а не только часть. */
 @media (prefers-reduced-motion: reduce) {

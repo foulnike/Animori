@@ -6,9 +6,12 @@ type Stop = () => boolean
 
 const stops: Stop[] = []
 
-/// Окна ставятся по `v-if`, поэтому наличие узла и есть «окно открыто».
+/// При закрытии узел ещё виден, но уже не принимает «Назад».
 function opened(): Element | null {
-  return document.querySelector('[role="dialog"]')
+  return (
+    Array.from(document.querySelectorAll('[role="dialog"]')).find((el) => !el.closest('[inert]')) ??
+    null
+  )
 }
 
 /// Говорит оболочке, есть ли кому принять шаг «Назад». На компьютере моста нет, и вызов молча уходит в никуда.

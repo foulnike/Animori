@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Музыка тайтла: опенинги и эндинги с AnimeThemes; плеер один, темы — строки списка.
 // Полоса липнет к низу в поле 72px (.am-view): пульт и список уехали в окно за кнопкой.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -11,7 +12,6 @@ import { holdDialog } from '../dialog-focus'
 
 import BrandMark from './BrandMark.vue'
 import SakuraBloom from './SakuraBloom.vue'
-import TileMark from './TileMark.vue'
 
 const props = defineProps<{ malId: number | null }>()
 
@@ -709,7 +709,7 @@ onBeforeUnmount(() => {
   <!-- Окно тем: пульт целиком и полный список. Уезжает в body — окно поверх
        всего, и с полосой по разметке оно не соседствует. -->
   <Teleport to="body">
-    <Transition name="am-card-window">
+    <DialogMotion>
       <div
         v-if="sheet && rows.length > 0"
         ref="sheetRoot"
@@ -717,7 +717,7 @@ onBeforeUnmount(() => {
         @click.self="sheet = false"
       >
         <div
-          class="am-card-window__panel"
+          class="am-card-window__panel am-dialog-panel"
           role="dialog"
           aria-modal="true"
           aria-label="Музыка тайтла"
@@ -727,13 +727,11 @@ onBeforeUnmount(() => {
             <h3 class="am-card-window__title">Музыка</h3>
             <span class="am-card-window__count">{{ rows.length }}</span>
             <button
-              class="am-card-window__icon am-card-window__close"
+              class="am-dialog-close am-card-window__close"
               type="button"
               aria-label="Закрыть"
               @click="sheet = false"
-            >
-              <TileMark name="close" />
-            </button>
+            ></button>
           </header>
 
           <div class="am-card-window__body am-tune__body">
@@ -788,8 +786,6 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="am-tune__mid">
-                  <!-- Шаг стоит рядом с пуском: это один орган — перевод звучащего. Пуск крупнее
-                       не от важности, а потому что его рисует сакура, и у неё свой слой. -->
                   <button
                     v-tip="'Предыдущая тема'"
                     class="am-tune__tool"
@@ -1019,7 +1015,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-    </Transition>
+    </DialogMotion>
   </Teleport>
 </template>
 

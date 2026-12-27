@@ -244,7 +244,7 @@ function topDialog(): HTMLElement | null {
   const all = document.querySelectorAll<HTMLElement>('[role="dialog"]')
   for (let i = all.length - 1; i >= 0; i--) {
     const node = all[i]
-    if (node !== undefined && seen(node)) return node
+    if (node !== undefined && !node.closest('[inert]') && seen(node)) return node
   }
   return null
 }

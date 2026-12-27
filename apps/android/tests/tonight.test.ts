@@ -4,6 +4,10 @@ import { runBackStop } from '@/app/back-stop'
 import TonightDialog from '../../../packages/discovery/tonight/TonightDialog.vue'
 import { reset } from '../../../packages/discovery/tonight/session'
 
+function createPicker(events: { onClose?: () => void; onOpen?: (id: number) => void }) {
+  return createApp({ render: () => h(TonightDialog, { phone: true, local: () => [], ...events }) })
+}
+
 it('обрабатывает системный возврат и сохраняет ответы при закрытии', async () => {
   reset()
   const opener = document.createElement('button')
@@ -11,9 +15,7 @@ it('обрабатывает системный возврат и сохраня
   opener.focus()
   const close = vi.fn()
   const mount = () => {
-    const app = createApp({
-      render: () => h(TonightDialog, { phone: true, local: () => [], onClose: close }),
-    })
+    const app = createPicker({ onClose: close })
     app.mount(document.createElement('div'))
     return app
   }
@@ -44,10 +46,33 @@ it('обрабатывает системный возврат и сохраня
     await nextTick()
     expect(button('.modes button')).toBeTruthy()
     expect(runBackStop()).toBe(true)
-    expect(close).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
   } finally {
     app.unmount()
     opener.remove()
     reset()
+  }
+})
+
+it('закрывает подбор только по фону и сохраняет окно до конца перехода', async () => {
+  const close = vi.fn()
+  const app = createPicker({ onClose: close })
+  app.mount(document.createElement('div'))
+  try {
+    await nextTick()
+    const overlay = document.querySelector<HTMLElement>('.picker-phone')!
+    expect(overlay.classList.contains('am-dialog-enter-active')).toBe(true)
+    overlay.querySelector<HTMLElement>('.am-dialog-panel')!.click()
+    await nextTick()
+    expect(overlay.hasAttribute('inert')).toBe(false)
+    overlay.click()
+    await nextTick()
+    expect(overlay.classList.contains('am-dialog-leave-active')).toBe(true)
+    expect(overlay.hasAttribute('inert')).toBe(true)
+    expect(close).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
+    expect(overlay.isConnected).toBe(false)
+  } finally {
+    app.unmount()
   }
 })

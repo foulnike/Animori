@@ -1,0 +1,75 @@
+/* Vue measures the overlay transition, so the panel must finish with it. */
+.am-dialog-enter-active,
+.am-dialog-leave-active {
+  transition: opacity var(--am-mid, 200ms) var(--am-ease, ease);
+}
+.am-dialog-leave-active {
+  pointer-events: none;
+}
+.am-dialog-enter-from,
+.am-dialog-leave-to {
+  opacity: 0;
+}
+
+:is(.am-dialog-enter-active, .am-dialog-leave-active) > .am-dialog-panel {
+  transition: transform var(--am-mid, 200ms) var(--am-ease-soft, ease-out);
+}
+:is(.am-dialog-enter-from, .am-dialog-leave-to) > .am-dialog-panel {
+  transform: translateY(14px) scale(0.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .am-dialog-enter-active,
+  .am-dialog-leave-active,
+  .am-dialog-enter-active > *,
+  .am-dialog-leave-active > * {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+.am-dialog-close--end {
+  margin-inline-start: auto;
+}
+body button.am-dialog-close {
+  --close-size: 36px;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: none;
+  width: var(--close-size);
+  height: var(--close-size);
+  min-width: var(--close-size);
+  min-height: var(--close-size);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--am-r-s, 8px);
+  background: transparent;
+  color: var(--am-dim);
+  cursor: pointer;
+  transition:
+    background-color var(--am-fast),
+    color var(--am-fast),
+    border-color var(--am-fast);
+}
+body button.am-dialog-close::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  transform: rotate(45deg);
+  background:
+    linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+body button.am-dialog-close:is(:hover, :active, :focus-visible) {
+  background: var(--am-hover);
+  border-color: rgb(var(--am-accent-rgb) / 0.48);
+  color: var(--am-text);
+}
+html.am-lite body button.am-dialog-close {
+  --close-size: 44px;
+}
+@media (pointer: coarse) {
+  body button.am-dialog-close {
+    --close-size: 44px;
+  }
+}

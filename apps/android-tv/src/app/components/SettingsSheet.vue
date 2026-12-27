@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { pushBackStop } from '../back-stop'
@@ -42,6 +43,7 @@ function topDialog(): HTMLElement | null {
   const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'))
   return (
     dialogs.reverse().find((dialog) => {
+      if (dialog.closest('[inert]')) return false
       if (dialog.classList.contains('am-settings-window__box')) return true
       if (typeof dialog.checkVisibility === 'function') {
         return dialog.checkVisibility({ checkVisibilityCSS: true })
@@ -180,103 +182,115 @@ onBeforeUnmount(detach)
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="am-settings-window" :class="{ 'am-settings-window--detail': detail }">
-      <div class="am-settings-window__veil" aria-hidden="true" @click="emit('close')" />
+    <DialogMotion>
+      <div v-if="open" class="am-settings-window" :class="{ 'am-settings-window--detail': detail }">
+        <div class="am-settings-window__veil" aria-hidden="true" @click="emit('close')" />
 
-      <div
-        ref="sheet"
-        class="am-settings-window__box"
-        :class="{
-          'am-settings-window__box--compact': compact,
-          'am-settings-window__box--ranking': hideFooter,
-        }"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="title"
-        @keydown="scrollOverflow"
-      >
-        <header class="am-settings-window__head">
-          <span v-if="icon" class="am-settings-window__icon"><SettingMark :name="icon" /></span>
-          <h2>{{ title }}</h2>
-        </header>
-
-        <div ref="body" class="am-settings-window__body" tabindex="0" data-am-seed data-am-scroll>
-          <slot />
-        </div>
-
-        <footer class="am-settings-window__foot">
-          <template v-if="pageCount > 1">
-            <span class="am-settings-window__page" aria-live="polite">
-              Страница {{ page + 1 }} из {{ pageCount }}
-            </span>
+        <div
+          ref="sheet"
+          class="am-settings-window__box am-dialog-panel"
+          :class="{
+            'am-settings-window__box--compact': compact,
+            'am-settings-window__box--ranking': hideFooter,
+          }"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="title"
+          @keydown="scrollOverflow"
+        >
+          <header class="am-settings-window__head">
+            <span v-if="icon" class="am-settings-window__icon"><SettingMark :name="icon" /></span>
+            <h2>{{ title }}</h2>
             <button
-              ref="previous"
-              class="am-btn am-settings-window__arrow"
-              type="button"
-              aria-label="Предыдущая страница"
-              :disabled="page === 0"
-              @click="changePage(page - 1)"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M19 12H5 M12 5l-7 7 7 7" />
-              </svg>
-            </button>
-            <button
-              ref="next"
-              class="am-btn am-settings-window__arrow"
-              type="button"
-              aria-label="Следующая страница"
-              :disabled="page + 1 === pageCount"
-              @click="changePage(page + 1)"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12h14 M12 5l7 7-7 7" />
-              </svg>
-            </button>
-          </template>
-          <slot name="actions">
-            <button
-              ref="done"
-              class="am-btn am-settings-window__done"
-              :class="{ 'am-btn--soft': detail }"
+              class="am-dialog-close"
+              aria-label="Закрыть"
               type="button"
               @click="emit('close')"
-            >
-              <svg
-                v-if="!detail"
-                class="am-settings-window__back"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
+            ></button>
+          </header>
+
+          <div ref="body" class="am-settings-window__body" tabindex="0" data-am-seed data-am-scroll>
+            <slot />
+          </div>
+
+          <footer
+            v-if="pageCount > 1 || $slots.actions || (!hideFooter && closeLabel !== 'Закрыть')"
+            class="am-settings-window__foot"
+          >
+            <template v-if="pageCount > 1">
+              <span class="am-settings-window__page" aria-live="polite">
+                Страница {{ page + 1 }} из {{ pageCount }}
+              </span>
+              <button
+                ref="previous"
+                class="am-btn am-settings-window__arrow"
+                type="button"
+                aria-label="Предыдущая страница"
+                :disabled="page === 0"
+                @click="changePage(page - 1)"
               >
-                <path d="M19 12H5 M12 5l-7 7 7 7" />
-              </svg>
-              {{ closeLabel }}
-            </button>
-          </slot>
-        </footer>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M19 12H5 M12 5l-7 7 7 7" />
+                </svg>
+              </button>
+              <button
+                ref="next"
+                class="am-btn am-settings-window__arrow"
+                type="button"
+                aria-label="Следующая страница"
+                :disabled="page + 1 === pageCount"
+                @click="changePage(page + 1)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14 M12 5l7 7-7 7" />
+                </svg>
+              </button>
+            </template>
+            <slot name="actions">
+              <button
+                v-if="!hideFooter && closeLabel !== 'Закрыть'"
+                ref="done"
+                class="am-btn am-settings-window__done"
+                :class="{ 'am-btn--soft': detail }"
+                type="button"
+                @click="emit('close')"
+              >
+                <svg
+                  v-if="!detail"
+                  class="am-settings-window__back"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M19 12H5 M12 5l-7 7 7 7" />
+                </svg>
+                {{ closeLabel }}
+              </button>
+            </slot>
+          </footer>
+        </div>
       </div>
-    </div>
+    </DialogMotion>
   </Teleport>
 </template>
 
@@ -315,7 +329,6 @@ onBeforeUnmount(detach)
   border: 1px solid var(--am-line);
   border-radius: var(--am-r-m);
   box-shadow: var(--am-sh-2);
-  animation: am-settings-open var(--am-fast) var(--am-ease-soft) both;
 }
 
 .am-settings-window__box--compact {
@@ -335,6 +348,9 @@ onBeforeUnmount(detach)
   border-bottom: 1px solid var(--am-line-soft);
 }
 
+.am-settings-window__head .am-dialog-close {
+  margin-inline-start: auto;
+}
 .am-settings-window__head h2 {
   margin: 0;
   font-size: clamp(19px, 3.4vmin, 28px);
@@ -418,13 +434,6 @@ onBeforeUnmount(detach)
   margin-inline-end: auto;
   color: var(--am-dim);
   font-variant-numeric: tabular-nums;
-}
-
-@keyframes am-settings-open {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Меню отбора для главной. Правит черновик и отдаёт одним «Готово», чтобы нажатия не били в сеть.
 // Группы тегов закрыты (справочник ~1000), взрослое режется в core/adult, у года свои стрелки.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -17,7 +18,6 @@ import {
 import { tagGroupWord, tagWord } from '../tag-words'
 import { holdDialog } from '../dialog-focus'
 
-import SakuraBloom from './SakuraBloom.vue'
 import TileMark from './TileMark.vue'
 
 const props = defineProps<{
@@ -366,11 +366,16 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <Transition name="am-sheet">
+    <DialogMotion>
       <div v-if="open" ref="root" class="am-sheet">
         <button class="am-sheet__veil" type="button" aria-label="Закрыть" @click="onClose" />
 
-        <div class="am-sheet__box" role="dialog" aria-modal="true" aria-label="Настройка подбора">
+        <div
+          class="am-sheet__box am-dialog-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Настройка подбора"
+        >
           <header class="am-sheet__top">
             <h2 class="am-h2">Подбор</h2>
             <span v-if="count > 0" v-tip="'Условий в отборе'" class="am-sheet__num">{{
@@ -378,14 +383,11 @@ onBeforeUnmount(() => {
             }}</span>
             <button
               v-tip="'Закрыть'"
-              class="am-sheet__round am-sheet__close"
+              class="am-dialog-close am-dialog-close--end"
               type="button"
               aria-label="Закрыть"
               @click="onClose"
-            >
-              <SakuraBloom />
-              <TileMark name="close" />
-            </button>
+            ></button>
           </header>
 
           <div class="am-sheet__body">
@@ -636,7 +638,7 @@ onBeforeUnmount(() => {
           </footer>
         </div>
       </div>
-    </Transition>
+    </DialogMotion>
   </Teleport>
 </template>
 
@@ -664,32 +666,10 @@ onBeforeUnmount(() => {
   background: var(--am-veil);
   border: 0;
   backdrop-filter: blur(6px);
-  animation: am-sheet-veil var(--am-mid) var(--am-ease) both;
 }
 
 .am-sheet__box {
   width: min(840px, 100%);
-  animation: am-sheet-in var(--am-mid) var(--am-ease-soft) both;
-}
-
-@keyframes am-sheet-veil {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes am-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .am-sheet__num {

@@ -326,217 +326,213 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- Перенос в body: fixed внутри экрана мерился от списка, а не от окна браузера. -->
-  <Teleport to="body">
-    <div
-      ref="veil"
-      class="am-sheet am-sheet--veil"
-      :class="{ 'am-sheet--tv': lite }"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Правка записи"
-      @click.self="onDrop"
-    >
-      <div ref="box" class="am-sheet__box">
-        <header class="am-sheet__top">
-          <div class="am-sheet__text">
-            <span class="am-sheet__kicker">{{ nowStatus ?? 'Не в списке' }}</span>
-            <h3 class="am-sheet__name">{{ title }}</h3>
-          </div>
 
-          <!-- Подпись кнопкам нужна своя: знак спрятан от чтецов, а подсказка именем кнопки
-     не становится. Подпись говорит «без сохранения» — крестик выбрасывает правки. -->
-          <button
-            v-tip="'Закрыть без сохранения'"
-            class="am-sheet__close"
-            type="button"
-            aria-label="Закрыть без сохранения"
-            @click="onDrop"
-          >
-            <SakuraBloom />
-            <span aria-hidden="true">×</span>
-          </button>
-        </header>
-
-        <div class="am-sheet__body">
-          <section class="am-field am-field--wide">
-            <span class="am-field__name">Закладка</span>
-            <div class="am-picks">
-              <button
-                v-for="item in statuses"
-                :key="item.key"
-                class="am-pick"
-                :class="{ 'am-pick--on': item.key === pickStatus }"
-                type="button"
-                @click="pickStatus = item.key"
-              >
-                {{ item.title }}
-              </button>
-            </div>
-          </section>
-
-          <section class="am-field am-field--wide">
-            <span class="am-field__name">Оценка</span>
-            <div class="am-step-row">
-              <button
-                class="am-step"
-                type="button"
-                aria-label="Меньше"
-                @click="bumpScore(-SCORE_STEP)"
-              >
-                <SakuraBloom />
-                <span aria-hidden="true">−</span>
-              </button>
-              <span class="am-step__value">{{ markText(pickScore) }}</span>
-              <button
-                class="am-step"
-                type="button"
-                aria-label="Больше"
-                @click="bumpScore(SCORE_STEP)"
-              >
-                <SakuraBloom />
-                <span aria-hidden="true">+</span>
-              </button>
-            </div>
-
-            <div class="am-picks am-picks--mid">
-              <button
-                v-for="mark in QUICK_MARKS"
-                :key="mark"
-                class="am-pick am-pick--num"
-                :class="{ 'am-pick--on': mark === pickScore }"
-                :style="markStyle(mark)"
-                type="button"
-                @click="setScore(mark)"
-              >
-                <StarBloom />
-                <span>{{ mark }}</span>
-              </button>
-            </div>
-          </section>
-
-          <section class="am-field">
-            <span class="am-field__name">{{ partsName }}</span>
-
-            <!-- Прыжок к потолку только при известном потолке: без итога кнопка-обманка хуже её отсутствия. -->
-            <div class="am-step-row am-step-row--ends">
-              <button class="am-step" type="button" aria-label="В начало" @click="resetParts">
-                <SakuraBloom />
-                <!-- Свой знак вместо глифа: системный ⇤ по раскладке, а здесь нужно то же, что в прочих
-     иконках — упор слева и два шеврона влево одним штрихом. -->
-                <span aria-hidden="true">
-                  <svg class="am-step__jump" viewBox="0 0 20 20">
-                    <path d="M4 5.5v9" />
-                    <path d="M17 6l-4.5 4 4.5 4" />
-                    <path d="M12 6l-4.5 4 4.5 4" />
-                  </svg>
-                </span>
-              </button>
-              <button class="am-step" type="button" aria-label="Меньше" @click="bumpProgress(-1)">
-                <SakuraBloom />
-                <span aria-hidden="true">−</span>
-              </button>
-              <span class="am-step__value">{{ partsText }}</span>
-              <button class="am-step" type="button" aria-label="Больше" @click="bumpProgress(1)">
-                <SakuraBloom />
-                <span aria-hidden="true">+</span>
-              </button>
-              <button
-                v-if="partsTotal !== null"
-                class="am-step"
-                type="button"
-                :aria-label="endHint"
-                @click="fillParts"
-              >
-                <SakuraBloom />
-                <!-- Тот же знак, что «В начало», зеркальный: упор справа и два шеврона вправо. -->
-                <span aria-hidden="true">
-                  <svg class="am-step__jump" viewBox="0 0 20 20">
-                    <path d="M16 5.5v9" />
-                    <path d="M3 6l4.5 4L3 14" />
-                    <path d="M8 6l4.5 4L8 14" />
-                  </svg>
-                </span>
-              </button>
-            </div>
-
-            <span class="am-line">
-              <span class="am-line__fill" :style="{ width: donePart }" />
-            </span>
-          </section>
-
-          <section class="am-field">
-            <span class="am-field__name">Пересмотры</span>
-            <div class="am-step-row">
-              <button class="am-step" type="button" aria-label="Меньше" @click="bumpRepeat(-1)">
-                <SakuraBloom />
-                <span aria-hidden="true">−</span>
-              </button>
-              <span class="am-step__value">{{ pickRepeat }}</span>
-              <button class="am-step" type="button" aria-label="Больше" @click="bumpRepeat(1)">
-                <SakuraBloom />
-                <span aria-hidden="true">+</span>
-              </button>
-            </div>
-          </section>
-
-          <section class="am-field">
-            <span class="am-field__name">Начато</span>
-            <DateField :value="pickStarted" title="Начато" @pick="onStarted" />
-          </section>
-
-          <section class="am-field">
-            <span class="am-field__name">Закончено</span>
-            <DateField :value="pickCompleted" title="Закончено" @pick="onCompleted" />
-          </section>
-
-          <section class="am-field am-field--wide">
-            <span class="am-field__name">Комментарий</span>
-            <textarea
-              v-model="draft"
-              class="am-input am-note"
-              rows="3"
-              placeholder="Личная заметка"
-            />
-          </section>
+  <div
+    ref="veil"
+    class="am-sheet am-sheet--veil"
+    :class="{ 'am-sheet--tv': lite }"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Правка записи"
+    @click.self="onDrop"
+  >
+    <div ref="box" class="am-sheet__box am-dialog-panel">
+      <header class="am-sheet__top">
+        <div class="am-sheet__text">
+          <span class="am-sheet__kicker">{{ nowStatus ?? 'Не в списке' }}</span>
+          <h3 class="am-sheet__name">{{ title }}</h3>
         </div>
 
-        <footer class="am-sheet__foot">
-          <!--
+        <!-- Подпись кнопкам нужна своя: знак спрятан от чтецов, а подсказка именем кнопки
+     не становится. Подпись говорит «без сохранения» — крестик выбрасывает правки. -->
+        <button
+          v-tip="'Закрыть без сохранения'"
+          class="am-dialog-close am-dialog-close--end"
+          type="button"
+          aria-label="Закрыть без сохранения"
+          @click="onDrop"
+        ></button>
+      </header>
+
+      <div class="am-sheet__body">
+        <section class="am-field am-field--wide">
+          <span class="am-field__name">Закладка</span>
+          <div class="am-picks">
+            <button
+              v-for="item in statuses"
+              :key="item.key"
+              class="am-pick"
+              :class="{ 'am-pick--on': item.key === pickStatus }"
+              type="button"
+              @click="pickStatus = item.key"
+            >
+              {{ item.title }}
+            </button>
+          </div>
+        </section>
+
+        <section class="am-field am-field--wide">
+          <span class="am-field__name">Оценка</span>
+          <div class="am-step-row">
+            <button
+              class="am-step"
+              type="button"
+              aria-label="Меньше"
+              @click="bumpScore(-SCORE_STEP)"
+            >
+              <SakuraBloom />
+              <span aria-hidden="true">−</span>
+            </button>
+            <span class="am-step__value">{{ markText(pickScore) }}</span>
+            <button
+              class="am-step"
+              type="button"
+              aria-label="Больше"
+              @click="bumpScore(SCORE_STEP)"
+            >
+              <SakuraBloom />
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
+
+          <div class="am-picks am-picks--mid">
+            <button
+              v-for="mark in QUICK_MARKS"
+              :key="mark"
+              class="am-pick am-pick--num"
+              :class="{ 'am-pick--on': mark === pickScore }"
+              :style="markStyle(mark)"
+              type="button"
+              @click="setScore(mark)"
+            >
+              <StarBloom />
+              <span>{{ mark }}</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="am-field">
+          <span class="am-field__name">{{ partsName }}</span>
+
+          <!-- Прыжок к потолку только при известном потолке: без итога кнопка-обманка хуже её отсутствия. -->
+          <div class="am-step-row am-step-row--ends">
+            <button class="am-step" type="button" aria-label="В начало" @click="resetParts">
+              <SakuraBloom />
+              <!-- Свой знак вместо глифа: системный ⇤ по раскладке, а здесь нужно то же, что в прочих
+     иконках — упор слева и два шеврона влево одним штрихом. -->
+              <span aria-hidden="true">
+                <svg class="am-step__jump" viewBox="0 0 20 20">
+                  <path d="M4 5.5v9" />
+                  <path d="M17 6l-4.5 4 4.5 4" />
+                  <path d="M12 6l-4.5 4 4.5 4" />
+                </svg>
+              </span>
+            </button>
+            <button class="am-step" type="button" aria-label="Меньше" @click="bumpProgress(-1)">
+              <SakuraBloom />
+              <span aria-hidden="true">−</span>
+            </button>
+            <span class="am-step__value">{{ partsText }}</span>
+            <button class="am-step" type="button" aria-label="Больше" @click="bumpProgress(1)">
+              <SakuraBloom />
+              <span aria-hidden="true">+</span>
+            </button>
+            <button
+              v-if="partsTotal !== null"
+              class="am-step"
+              type="button"
+              :aria-label="endHint"
+              @click="fillParts"
+            >
+              <SakuraBloom />
+              <!-- Тот же знак, что «В начало», зеркальный: упор справа и два шеврона вправо. -->
+              <span aria-hidden="true">
+                <svg class="am-step__jump" viewBox="0 0 20 20">
+                  <path d="M16 5.5v9" />
+                  <path d="M3 6l4.5 4L3 14" />
+                  <path d="M8 6l4.5 4L8 14" />
+                </svg>
+              </span>
+            </button>
+          </div>
+
+          <span class="am-line">
+            <span class="am-line__fill" :style="{ width: donePart }" />
+          </span>
+        </section>
+
+        <section class="am-field">
+          <span class="am-field__name">Пересмотры</span>
+          <div class="am-step-row">
+            <button class="am-step" type="button" aria-label="Меньше" @click="bumpRepeat(-1)">
+              <SakuraBloom />
+              <span aria-hidden="true">−</span>
+            </button>
+            <span class="am-step__value">{{ pickRepeat }}</span>
+            <button class="am-step" type="button" aria-label="Больше" @click="bumpRepeat(1)">
+              <SakuraBloom />
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="am-field">
+          <span class="am-field__name">Начато</span>
+          <DateField :value="pickStarted" title="Начато" @pick="onStarted" />
+        </section>
+
+        <section class="am-field">
+          <span class="am-field__name">Закончено</span>
+          <DateField :value="pickCompleted" title="Закончено" @pick="onCompleted" />
+        </section>
+
+        <section class="am-field am-field--wide">
+          <span class="am-field__name">Комментарий</span>
+          <textarea
+            v-model="draft"
+            class="am-input am-note"
+            rows="3"
+            placeholder="Личная заметка"
+          />
+        </section>
+      </div>
+
+      <footer class="am-sheet__foot">
+        <!--
             Убрать из списка: запись исчезает целиком — закладка, оценка, счёт, даты и заметка, —
             и из списка, и из статистики. Запись местная: на сервере AniList она ничего
             не пропадает, как и при удалении всего списка. В два нажатия, как очистка
             истории на своём экране: у пульта нажатие задеть легко, а отменить убранное нельзя.
             Тайтла вне списка не видно: убирать нечего.
           -->
-          <button
-            v-if="status !== ''"
-            v-tip="removing ? 'Ещё раз — и запись уйдёт' : 'Убрать запись с этого устройства'"
-            class="am-btn am-btn--ghost"
-            :class="{ 'am-sheet__drop': removing }"
-            type="button"
-            @click="onRemove"
-          >
-            {{ removing ? 'Подтвердить удаление' : 'Удалить из списка' }}
-          </button>
+        <button
+          v-if="status !== ''"
+          v-tip="removing ? 'Ещё раз — и запись уйдёт' : 'Убрать запись с этого устройства'"
+          class="am-btn am-btn--ghost"
+          :class="{ 'am-sheet__drop': removing }"
+          type="button"
+          @click="onRemove"
+        >
+          {{ removing ? 'Подтвердить удаление' : 'Удалить из списка' }}
+        </button>
 
-          <span class="am-bar__gap" />
+        <span class="am-bar__gap" />
 
-          <button
-            v-tip="'Сохранить и закрыть'"
-            class="am-btn"
-            :class="{ 'am-btn--done': saved }"
-            type="button"
-            @click="onDone"
-          >
-            <svg v-if="saved" class="am-btn__tick" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M3.4 8.5 6.4 11.5 12.6 5" />
-            </svg>
-            {{ saved ? 'Сохранено' : 'Готово' }}
-          </button>
-        </footer>
-      </div>
+        <button
+          v-tip="'Сохранить и закрыть'"
+          class="am-btn"
+          :class="{ 'am-btn--done': saved }"
+          type="button"
+          @click="onDone"
+        >
+          <svg v-if="saved" class="am-btn__tick" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3.4 8.5 6.4 11.5 12.6 5" />
+          </svg>
+          {{ saved ? 'Сохранено' : 'Готово' }}
+        </button>
+      </footer>
     </div>
-  </Teleport>
+  </div>
 </template>
 
 <style scoped>
@@ -555,7 +551,6 @@ onBeforeUnmount(() => {
   padding-inline: clamp(12px, 3vw, 40px);
   background: var(--am-veil);
   backdrop-filter: blur(8px);
-  animation: am-veil-in var(--am-mid) var(--am-ease-soft) both;
 }
 
 /* Стеклянная коробка тремя этажами: прокручивается только середина, иначе «Готово» уезжала вниз.
@@ -579,28 +574,10 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(var(--am-blur-strong)) saturate(1.5);
   transform: scale(var(--am-fit, 1));
   transform-origin: center;
-  animation: am-sheet-in var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-veil-in {
-  from {
-    opacity: 0;
-  }
 }
 
 /* Подъём идёт от ужатого размера: коробка входит в кадр уже той величины, какой ей
    суждено быть, и на первом кадре не вылезает за край, дожидаясь замера. */
-@keyframes am-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(calc(var(--am-fit, 1) * 0.985));
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(var(--am-fit, 1));
-  }
-}
 
 .am-sheet__top {
   display: flex;
@@ -631,51 +608,6 @@ onBeforeUnmount(() => {
   letter-spacing: -0.01em;
   /* Одно длинное слово не должно распирать шапку вбок: перенос лучше лишней ширины. */
   overflow-wrap: anywhere;
-}
-
-/* Цель нажатия в 44 пикселя. Круг и сакуру рисует вложенный слой, а кнопка
-   остаётся прямоугольной — при ней остаются попадание и кольцо фокуса. */
-.am-sheet__close {
-  --am-bloom-deep: var(--am-hover);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-hover));
-  --am-bloom-shade: var(--am-sh-1);
-
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  margin-left: auto;
-  padding: 0;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-
-  /* Ничего не красит: держит круглым только кольцо :focus-visible, у которого свой outline-offset. */
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover:where(:not(.am-lite *)),
-.am-sheet__close:focus-visible {
-  color: var(--am-text);
-}
-
-/* Знак поднят над цветком: слой цветка накрывает обычное содержимое. Центровку держит place-items родителя. */
-.am-sheet__close > span {
-  position: relative;
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover:where(:not(.am-lite *)) > span,
-.am-sheet__close:focus-visible > span {
-  transform: translateY(-1px);
 }
 
 .am-sheet__body {
@@ -975,11 +907,6 @@ onBeforeUnmount(() => {
   .am-sheet,
   .am-sheet__box {
     animation: none;
-  }
-
-  .am-sheet__close:hover:where(:not(.am-lite *)) > span,
-  .am-sheet__close:focus-visible > span {
-    transform: none;
   }
 }
 </style>

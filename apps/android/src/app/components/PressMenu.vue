@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Меню долгого нажатия на постере: действия над записью вместо открытия карточки.
 // Нижняя шторка под палец, тот же путь закрытия, что у прочих окон: тап мимо, Escape, «Назад».
+import { ref } from 'vue'
 import SettingsSheet from './SettingsSheet.vue'
 
 const props = defineProps<{
@@ -10,6 +11,7 @@ const props = defineProps<{
   hide: boolean
 }>()
 
+const visible = ref(true)
 const emit = defineEmits<{
   (e: 'edit'): void
   (e: 'hide'): void
@@ -18,7 +20,13 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <SettingsSheet open :title="props.title" hide-footer @close="emit('close')">
+  <SettingsSheet
+    :open="visible"
+    @closed="emit('close')"
+    :title="props.title"
+    hide-footer
+    @close="visible = false"
+  >
     <button class="am-tap__item" type="button" @click="emit('edit')">Изменить запись</button>
 
     <button

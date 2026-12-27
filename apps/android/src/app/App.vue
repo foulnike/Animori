@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../packages/discovery/DialogMotion.vue'
 // Корень приложения. Выбор экрана по адресу и подписка на смену; рамка — в AppShell. Окошко человека здесь же: открывают и состав тайтла, и ссылка из любого описания.
 import {
   computed,
@@ -93,11 +94,10 @@ onBeforeUnmount(() => {
   <!-- Рядом с рамкой, а не внутри неё: блюр рельса создаёт свой контекст
        наложения, и окошко внутри него прижалось бы к содержимому. -->
   <Teleport to="body">
-    <Transition name="am-sheet">
+    <DialogMotion>
       <PersonSheet v-if="shownPerson" :start="shownPerson" @close="closePerson" />
-    </Transition>
+    </DialogMotion>
   </Teleport>
-
   <!-- Окно обновления уводится в body само (Teleport). Открыто оно бывает редко,
        но открыть его могут откуда угодно, поэтому стоит здесь, в корне. -->
   <UpdateBox :open="updateOpen" @close="updateOpen = false" />

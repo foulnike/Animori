@@ -53,8 +53,9 @@ watch([format, nickname], () => {
   saved.value = ''
 })
 
+const visible = ref(true)
 function close(): void {
-  if (!saving.value) emit('close')
+  if (!saving.value) visible.value = false
 }
 
 async function save(): Promise<void> {
@@ -86,7 +87,13 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <ActionDialog open wide title="Экспорт тир-листа" @close="close">
+  <ActionDialog
+    :open="visible"
+    @closed="emit('close')"
+    wide
+    title="Экспорт тир-листа"
+    @close="close"
+  >
     <div class="am-tier-export">
       <div class="am-tier-export__options">
         <fieldset :disabled="saving">
@@ -121,9 +128,6 @@ async function save(): Promise<void> {
       <p v-else-if="saved" class="am-tier-export__status" role="status">{{ saved }}</p>
     </div>
     <template #actions>
-      <button type="button" class="am-btn am-btn--ghost" :disabled="saving" @click="close">
-        Закрыть
-      </button>
       <button
         type="button"
         class="am-btn am-btn--soft am-tier-export__save"

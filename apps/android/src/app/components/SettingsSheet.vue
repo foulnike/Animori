@@ -5,6 +5,7 @@ const layers = shallowReactive<symbol[]>([])
 </script>
 
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 import { computed, nextTick, ref, shallowReactive, watch } from 'vue'
 import { pushBackStop } from '../back-stop'
 import { useScrollLock } from '../scroll-lock'
@@ -15,7 +16,7 @@ const props = defineProps<{
   initialFocus?: string
   hideFooter?: boolean
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ closed: []; close: [] }>()
 const layer = Symbol('sheet')
 const level = ref(0)
 const topmost = computed(() => layers.at(-1) === layer)
@@ -80,27 +81,25 @@ watch(
 
 <template>
   <Teleport to="body">
-    <Transition name="am-sheet" appear>
+    <DialogMotion @after-leave="emit('closed')">
       <div v-if="open" class="am-sheet" :style="{ zIndex: 59 + level }" :inert="!topmost">
         <div class="am-sheet__veil" aria-hidden="true" @click="close" />
-        <div ref="sheet" class="am-sheet__box" role="dialog" aria-modal="true" :aria-label="title">
+        <div
+          ref="sheet"
+          class="am-sheet__box am-dialog-panel"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="title"
+        >
           <header class="am-sheet__top">
             <h2 class="am-sheet__title">{{ title }}</h2>
             <slot name="tools" />
-            <button type="button" class="am-sheet__close" aria-label="Закрыть" @click="close">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.7"
-                stroke-linecap="round"
-                aria-hidden="true"
-              >
-                <path d="M5 5l10 10M15 5 5 15" />
-              </svg>
-            </button>
+            <button
+              type="button"
+              class="am-dialog-close"
+              aria-label="Закрыть"
+              @click="close"
+            ></button>
           </header>
           <div ref="body" class="am-sheet__body" tabindex="-1">
             <slot />
@@ -114,7 +113,7 @@ watch(
           </footer>
         </div>
       </div>
-    </Transition>
+    </DialogMotion>
   </Teleport>
 </template>
 
@@ -132,7 +131,6 @@ watch(
   position: absolute;
   inset: 0;
   background: var(--am-veil);
-  animation: am-sheet-veil var(--am-mid) var(--am-ease) both;
 }
 
 .am-sheet__box {
@@ -148,19 +146,6 @@ watch(
   border: 1px solid var(--am-line);
   border-radius: var(--am-r-l);
   box-shadow: var(--am-sh-2);
-  animation: am-sheet-in var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-sheet-veil {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes am-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
 }
 
 .am-sheet__top {
@@ -182,24 +167,6 @@ watch(
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.am-sheet__close {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  padding: 0;
-  color: var(--am-dim);
-  background: none;
-  border: 0;
-  border-radius: var(--am-r-cap);
-}
-
-.am-sheet__close:active {
-  color: var(--am-text);
-  background: var(--am-fill-2);
 }
 
 .am-sheet__body {

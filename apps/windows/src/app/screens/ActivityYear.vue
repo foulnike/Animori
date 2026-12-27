@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Календарик активности за год: колонки недель по семь дней, квадрат — день и число дел, щелчок раскрывает каких.
 // Всё считает home-activity; месяцы не разделены; день — модалкой поверх всего.
 
@@ -19,7 +20,6 @@ import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import { Logger } from '@/utils/logger'
 import { getPlural } from '@/utils/dom'
 
-import SakuraBloom from '../components/SakuraBloom.vue'
 import { holdDialog } from '../dialog-focus'
 import { statusWord } from '../labels'
 import { navigate } from '../router'
@@ -500,7 +500,7 @@ onBeforeUnmount(() => {
       Закрывается крестиком, щелчком мимо и клавишей Escape.
     -->
     <Teleport to="body">
-      <Transition name="am-sheet">
+      <DialogMotion>
         <div
           v-if="picked > 0"
           ref="dayRoot"
@@ -510,7 +510,7 @@ onBeforeUnmount(() => {
           aria-label="День активности"
           @click.self="closeDay"
         >
-          <div class="am-sheet__box">
+          <div class="am-sheet__box am-dialog-panel">
             <header class="am-sheet__top">
               <div class="am-sheet__text">
                 <span class="am-sheet__kicker">{{ activityFacts(openedCell?.count ?? 0) }}</span>
@@ -520,14 +520,11 @@ onBeforeUnmount(() => {
               </div>
 
               <button
-                class="am-sheet__close"
+                class="am-dialog-close am-dialog-close--end"
                 type="button"
                 aria-label="Закрыть день"
                 @click="closeDay"
-              >
-                <SakuraBloom />
-                <span aria-hidden="true">×</span>
-              </button>
+              ></button>
             </header>
 
             <div class="am-sheet__body">
@@ -555,7 +552,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
-      </Transition>
+      </DialogMotion>
     </Teleport>
   </section>
 </template>
@@ -816,7 +813,6 @@ onBeforeUnmount(() => {
   padding: clamp(12px, 3vw, 40px);
   background: var(--am-veil);
   backdrop-filter: blur(8px);
-  animation: am-veil-in var(--am-mid) var(--am-ease-soft) both;
 }
 
 /* Коробка двумя этажами: шапка стоит, прокручивается только середина — иначе крестик уезжал бы. */
@@ -836,20 +832,6 @@ onBeforeUnmount(() => {
     var(--am-sh-2),
     inset 0 1px 0 var(--am-edge);
   backdrop-filter: blur(var(--am-blur-strong)) saturate(1.5);
-  animation: am-sheet-in var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-veil-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes am-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
 }
 
 .am-sheet__top {
@@ -877,50 +859,6 @@ onBeforeUnmount(() => {
   font-weight: 650;
   line-height: 1.22;
   color: var(--am-text);
-}
-
-/* Цель нажатия 44px; круг и сакуру рисует вложенный слой, а кнопка остаётся
-   прямоугольной ради цели и кольца фокуса. Оттенки цветка — от --am-hover. */
-.am-sheet__close {
-  --am-bloom-deep: var(--am-bloom-base);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 30%, var(--am-bloom-base));
-  --am-bloom-shade: var(--am-sh-1);
-
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--am-touch);
-  height: var(--am-touch);
-  margin-left: auto;
-  padding: 0;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--am-r-cap);
-  transition: color var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover,
-.am-sheet__close:focus-visible {
-  color: var(--am-text);
-}
-
-/* Знак поднят над цветком: тот лежит своим слоем, а по правилам рисования
-   слой накрывает обычное содержимое. Центровку держит place-items родителя. */
-.am-sheet__close > span {
-  position: relative;
-  display: block;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-sheet__close:hover > span,
-.am-sheet__close:focus-visible > span {
-  transform: translateY(-1px);
 }
 
 .am-sheet__body {
@@ -1039,11 +977,6 @@ onBeforeUnmount(() => {
   .am-sheet,
   .am-sheet__box {
     animation: none;
-  }
-
-  .am-sheet__close:hover > span,
-  .am-sheet__close:focus-visible > span {
-    transform: none;
   }
 }
 </style>

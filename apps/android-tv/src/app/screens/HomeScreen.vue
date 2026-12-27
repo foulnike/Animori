@@ -44,6 +44,7 @@ import {
   feedMore,
   hideRec,
   newFeed,
+  recommendationKey,
   shelfFill,
   type ShelfName,
 } from '@/core/recs'
@@ -798,7 +799,12 @@ function startFeed(): void {
   feedBusy.value = false
   const key = feedKey.value
 
-  if (feedKeep.key === key && feedKeep.run !== null && feedKeep.items.length > 0) {
+  if (
+    feedKeep.key === key &&
+    feedKeep.run !== null &&
+    (picked.value || feedKeep.run.profileKey === recommendationKey()) &&
+    feedKeep.items.length > 0
+  ) {
     feedDone.value = feedKeep.run.done
     drawFeed()
     return

@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { CatalogPick } from '@/api/anilist-catalog'
+import type { CatalogPick, TasteInfo } from '@/api/anilist-catalog'
 import type { MediaBrief } from '@/api/anilist-media'
 
 import { type MockBridgeHandle } from './mocks/bridge-module'
@@ -51,9 +51,13 @@ function pageOf(kind: string, page: number): { items: MediaBrief[]; hasNext: boo
   return { items, hasNext: page < shelf.length }
 }
 
+const features = new Map<number,TasteInfo>()
+const recommendations = new Map<number,{brief:MediaBrief;rating:number}[]>()
 vi.mock('@/api/anilist-catalog', () => ({
-  fetchGenreMap: async () => new Map(),
-  fetchRecsFor: async () => [],
+  fetchTasteMap: async () => features,
+  pickIsSet:(p:CatalogPick)=>!!p.genres.length,
+  emptyPick:()=>({genres:[],tags:[],formats:[],yearFrom:null,yearTo:null,sort:'score'}),
+  fetchRecsFor: async (id:number) => recommendations.get(id) ?? [],
   fetchTags: async () => [],
   fetchFeed: async (_pick: unknown, page: number) => pageOf('feed', page),
   fetchShelf: async (kind: string, _genres?: string[], page = 1) => pageOf(kind, page),
@@ -81,6 +85,8 @@ beforeEach(async () => {
 
   for (const key of Object.keys(pages)) delete pages[key]
   asked.length = 0
+  features.clear()
+  recommendations.clear()
 
   recs = await import('../src/core/recs')
 })
@@ -213,4 +219,40 @@ describe('метка «не интересно»', () => {
 
     await expect(bridge.bridge.storage.get<number[]>('am_recs_hidden', [])).resolves.toEqual([])
   })
+})
+
+it('уточняет рекомендации и планы по сильным тегам, обновляет профиль после смены оценок', async()=>{
+ const collection=await import('../src/core/collection-view')
+ const rated=(mediaId:number,score10:number)=>({mediaId,score10,status:'COMPLETED',repeat:0,progress:12,updatedAt:mediaId})
+ const entries=[rated(1,10),rated(2,4)]
+ const spy=vi.spyOn(collection,'selectEntries').mockReturnValue(entries as ReturnType<typeof collection.selectEntries>)
+ try{
+ const space={...brief(11),averageScore:80,genres:['Sci-Fi'],tags:[{name:'Space',rank:95}]}
+ const sport={...brief(12),averageScore:80,genres:['Sports'],tags:[{name:'Football',rank:90}]}
+ features.set(1,space); features.set(2,sport)
+ features.set(11,space);features.set(12,sport)
+ pages.genre=[[sport,space]]
+ pages.feed=[[{...space,mediaId:13,prerequisiteIds:[99],averageScore:95}]]
+ expect((await recs.shelfFill('taste',3)).map(t=>t.mediaId)).toEqual([11,12,13])
+ expect(await recs.planOrder([12,11])).toEqual([11,12])
+ const pick={genres:[],tags:[],formats:[],yearFrom:null,yearTo:null,sort:'score'} as CatalogPick
+ expect((await recs.feedMore(recs.newFeed(pick),5,new Set([11]))).map(t=>t.mediaId)).toEqual([12])
+ entries[0]!.score10=3
+ entries[1]!.score10=10
+ expect((await recs.shelfFill('taste',1))[0]?.mediaId).toBe(12)
+ }finally{spy.mockRestore()}
+})
+
+it('суммирует советы разных любимых, исключает отрицательные голоса и повторные сезоны', async()=>{
+ const collection=await import('../src/core/collection-view')
+ const spy=vi.spyOn(collection,'selectEntries').mockReturnValue([1,2,3].map(mediaId=>({mediaId,score10:10,status:'COMPLETED'})) as ReturnType<typeof collection.selectEntries>)
+ try{
+ features.set(1,{...brief(1),franchiseIds:[1,2]})
+ features.set(2,{...brief(2),franchiseIds:[2,1]})
+ features.set(3,brief(3))
+ recommendations.set(1,[{brief:brief(10),rating:30},{brief:brief(11),rating:500},{brief:brief(12),rating:-2}])
+ recommendations.set(2,[{brief:brief(20),rating:100}])
+ recommendations.set(3,[{brief:brief(10),rating:30}])
+ expect((await recs.shelfFill('motif',5)).map(t=>t.mediaId)).toEqual([10,11])
+ }finally{spy.mockRestore()}
 })

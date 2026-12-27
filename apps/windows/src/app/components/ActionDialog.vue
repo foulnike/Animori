@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
 import { holdDialog } from '../dialog-focus'
@@ -6,9 +7,14 @@ import { holdDialog } from '../dialog-focus'
 withDefaults(defineProps<{ title: string; compact?: boolean; wide?: boolean; open?: boolean }>(), {
   open: true,
 })
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ closed: []; close: [] }>()
 const root = ref<HTMLElement | null>(null)
 let release: (() => void) | undefined
+
+function afterLeave() {
+  releaseFocus()
+  emit('closed')
+}
 
 function releaseFocus(): void {
   release?.()
@@ -31,18 +37,19 @@ onBeforeUnmount(releaseFocus)
 
 <template>
   <Teleport to="body">
-    <Transition name="am-card-window" @after-leave="releaseFocus">
+    <DialogMotion @after-leave="afterLeave">
       <div
         v-if="open"
         ref="root"
         class="am-action-dialog"
+        @click.self="emit('close')"
         role="dialog"
         aria-modal="true"
         :aria-label="title"
         @keydown.esc.stop.prevent="emit('close')"
       >
         <div
-          class="am-action-dialog__box"
+          class="am-action-dialog__box am-dialog-panel"
           :class="{
             'is-compact': compact,
             'is-wide': wide,
@@ -52,7 +59,13 @@ onBeforeUnmount(releaseFocus)
           <slot name="header">
             <header class="am-action-dialog__head">
               <h2>{{ title }}</h2>
-              <slot name="summary" />
+              <button
+                type="button"
+                class="am-dialog-close"
+                aria-label="Закрыть"
+                @click="emit('close')"
+              ></button
+              ><slot name="summary" />
             </header>
           </slot>
           <slot />
@@ -61,7 +74,7 @@ onBeforeUnmount(releaseFocus)
           </footer>
         </div>
       </div>
-    </Transition>
+    </DialogMotion>
   </Teleport>
 </template>
 
@@ -110,6 +123,15 @@ html[data-am-family='lain'] .am-action-dialog__box--full-bleed {
   border-radius: var(--am-r-s);
 }
 
+.am-action-dialog__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.am-action-dialog__head > :deep(:nth-child(n + 3)) {
+  grid-column: 1/-1;
+}
 .am-action-dialog__head h2 {
   margin: 0;
   color: var(--am-text);

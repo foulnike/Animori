@@ -11,6 +11,11 @@ import { questions, choices } from './ranking'
 
 const props = defineProps<{ local: () => MediaBrief[]; tv?: boolean; phone?: boolean }>()
 const emit = defineEmits<{ close: []; open: [number] }>()
+const visible = ref(true)
+function dismiss() {
+  view.scroll = panel()?.scrollTop ?? view.scroll
+  visible.value = false
+}
 const art = import.meta.glob<string>('./art/*.jpg', { eager: true, import: 'default' })
 const icons = [
   ['tea', 'laugh', 'tear', 'heart', 'bolt', 'puzzle', 'ghost', 'portal', 'idea'],
@@ -110,7 +115,7 @@ onMounted(async () => {
     })
 })
 onBeforeUnmount(() => {
-  view.scroll = panel()?.scrollTop ?? 0
+  view.scroll = panel()?.scrollTop ?? view.scroll
 })
 function openPoster(id: number) {
   view.focusId = id
@@ -140,7 +145,7 @@ function pick(i: number) {
       : [...list, i]
 }
 function deviceBack() {
-  if (screen.value === 'home' || screen.value === 'results') emit('close')
+  if (screen.value === 'home' || screen.value === 'results') dismiss()
   else back()
 }
 function back() {
@@ -169,10 +174,12 @@ const total = computed(() => (quiz.value ? steps.value.length : pairs.value.leng
 </script>
 <template>
   <ActionDialog
+    :open="visible"
+    @closed="emit('close')"
     wide
     v-bind="phone || tv ? { tv, onBack: deviceBack } : {}"
     title="Что посмотреть сегодня?"
-    @close="emit('close')"
+    @close="dismiss()"
   >
     <template #header>
       <div ref="head" class="top" tabindex="-1">
@@ -186,13 +193,11 @@ const total = computed(() => (quiz.value ? steps.value.length : pairs.value.leng
           <TonightGlyph name="reload" /><span>Новый подбор</span>
         </button>
         <button
-          class="am-btn am-btn--text"
+          class="am-dialog-close"
           type="button"
           aria-label="Закрыть"
-          @click="emit('close')"
-        >
-          <TonightGlyph name="close" />
-        </button>
+          @click="dismiss()"
+        ></button>
       </div>
     </template>
     <div class="tonight">

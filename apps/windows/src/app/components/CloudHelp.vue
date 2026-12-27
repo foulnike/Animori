@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Инструкция к облачной копии: отдельной модалкой, а не абзацами в панели — её читают один раз.
 // Своего состояния нет; уводится в body: fixed внутри предка с transform считался бы от предка.
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -66,7 +67,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <Transition name="am-modal">
+    <DialogMotion>
       <div
         v-if="open"
         ref="root"
@@ -78,12 +79,15 @@ onBeforeUnmount(() => {
         <!-- Клик мимо закрывает: это справка, и держать её силой незачем. -->
         <div class="am-modal__veil" @click="onClose" />
 
-        <div class="am-modal__box">
+        <div class="am-modal__box am-dialog-panel">
           <div class="am-modal__head">
             <h3 class="am-modal__title">Облачная копия: порядок действий</h3>
-            <button class="am-modal__x" type="button" aria-label="Закрыть" @click="onClose">
-              ✕
-            </button>
+            <button
+              class="am-dialog-close"
+              type="button"
+              aria-label="Закрыть"
+              @click="onClose"
+            ></button>
           </div>
 
           <div class="am-modal__body">
@@ -140,7 +144,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-    </Transition>
+    </DialogMotion>
   </Teleport>
 </template>
 
@@ -175,18 +179,6 @@ onBeforeUnmount(() => {
   border: 1px solid var(--am-line);
   border-radius: var(--am-r-m);
   box-shadow: var(--am-sh-2);
-  animation: am-modal-in var(--am-mid) var(--am-ease) both;
-}
-
-@keyframes am-modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 .am-modal__head {
@@ -205,32 +197,6 @@ onBeforeUnmount(() => {
   font-size: 15px;
   font-weight: 700;
   color: var(--am-text);
-}
-
-.am-modal__x {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1;
-  color: var(--am-dim);
-  cursor: pointer;
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    background-color var(--am-fast) var(--am-ease),
-    border-color var(--am-fast) var(--am-ease);
-}
-
-.am-modal__x:hover {
-  color: var(--am-text);
-  background: var(--am-hover);
-  border-color: rgb(var(--am-accent-rgb) / 0.45);
 }
 
 /* Текст справки прокручивается внутри рамки: шаги все нужны, и резать

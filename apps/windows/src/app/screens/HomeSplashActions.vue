@@ -158,14 +158,12 @@ onBeforeUnmount(() => {
           </svg>
         </div>
         <button
-          class="am-btn am-splash-support__close"
+          class="am-dialog-close am-splash-support__close"
           type="button"
           aria-label="Закрыть"
           data-initial-focus
           @click="supporting = false"
-        >
-          <TileMark name="close" />
-        </button>
+        ></button>
       </header>
     </template>
     <div class="am-splash-support__actions">
@@ -363,12 +361,6 @@ html[data-am-family='lain'] .am-splash-support__intro h2 {
 .am-splash-support__close {
   position: absolute;
   inset: 9px 9px auto auto;
-  width: 36px;
-  min-height: 36px;
-  padding: 0;
-  color: var(--am-dim);
-  background: var(--am-panel);
-  border-radius: 6px;
 }
 
 .am-splash-support__actions {
