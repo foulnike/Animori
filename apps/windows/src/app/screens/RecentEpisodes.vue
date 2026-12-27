@@ -85,7 +85,7 @@ onMounted(() => void loadRecent())
 <template>
   <section v-if="recent.length > 0" class="am-recent">
     <div class="am-bar">
-      <h2 class="am-h2 am-recent__heading">Недавние серии</h2>
+      <h2 class="am-h2 am-recent__heading am-shelf-heading">Недавние серии</h2>
       <span class="am-bar__gap" />
       <button class="am-btn am-btn--text" type="button" @click="navigate('history')">
         Вся история
@@ -140,7 +140,6 @@ onMounted(() => void loadRecent())
 
 :global(html[data-am-family='standard']) .am-recent__heading {
   font-family: var(--am-display-serif);
-  font-size: clamp(23px, 2vw, 32px);
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
@@ -155,18 +154,13 @@ onMounted(() => void loadRecent())
   position: relative;
 }
 
-.am-recent__item > .am-tile__edit {
-  left: 8px;
-  right: auto;
-}
-
 .am-recent__hit {
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
   height: 100%;
-  padding: 3px 8px 3px 0;
+  padding: 3px 8px;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -206,6 +200,8 @@ onMounted(() => void loadRecent())
 .am-recent__title {
   display: -webkit-box;
   block-size: 2lh;
+  /* Место под кнопку правки и её область нажатия, без сдвига при наведении. */
+  padding-inline-end: 36px;
   overflow: hidden;
   overflow-wrap: anywhere;
   font-weight: 650;

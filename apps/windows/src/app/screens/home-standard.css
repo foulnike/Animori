@@ -224,19 +224,10 @@
   opacity: 0.75;
 }
 
-.am-home--standard .am-h2 {
-  font-size: clamp(23px, 2vw, 32px);
-  line-height: 1.2;
-}
-
 .am-home--standard .am-cal,
 .am-home--standard .am-shelf:has(> .am-bar) {
   padding: var(--am-home-section-inset) 0 0;
   border-top: 1px solid var(--am-line-soft);
-}
-
-.am-home--standard .am-shelf__mine {
-  display: none;
 }
 
 .am-home--standard .am-rail {

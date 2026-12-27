@@ -132,7 +132,7 @@ watch(
     aria-labelledby="am-home-plans"
   >
     <div class="am-bar">
-      <h2 id="am-home-plans" class="am-h2">В моих планах</h2>
+      <h2 id="am-home-plans" class="am-h2 am-shelf-heading">В моих планах</h2>
       <HomeSectionTabs
         label="Что выбрать из планов"
         :model-value="mode"

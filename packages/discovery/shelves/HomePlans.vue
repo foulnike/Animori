@@ -173,7 +173,7 @@ watch(selection, async (key, _, onCleanup) => {
     aria-labelledby="am-home-plans"
   >
     <div class="am-bar">
-      <h2 id="am-home-plans" class="am-h2">В моих планах</h2>
+      <h2 id="am-home-plans" class="am-h2 am-shelf-heading">В моих планах</h2>
       <button class="am-btn am-btn--text" type="button" @click="emit('lists')">К спискам</button>
     </div>
     <HomeSectionTabs

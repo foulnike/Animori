@@ -92,7 +92,7 @@ function seen(): void {
 <template>
   <section v-seen="seen" class="am-discovery" aria-labelledby="am-home-top">
     <div class="am-bar">
-      <h2 id="am-home-top" class="am-h2">Топ‑100 AniList</h2>
+      <h2 id="am-home-top" class="am-h2 am-shelf-heading">Топ‑100 AniList</h2>
       <button
         v-if="first"
         class="am-btn am-btn--text"

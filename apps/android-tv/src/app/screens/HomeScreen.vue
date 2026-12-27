@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '../../../../../packages/discovery/shelves/shelf-headings.css'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Главная — витрина рекомендаций. Своя полка из памяти коллекции, витрина — через core/recs: сети экран не знает. Пустой отбор — витрина из пяти полок, иначе вертикальная лента.
 
@@ -80,6 +81,7 @@ import {
 } from './home-pick'
 import HomePlans from '../../../../../packages/discovery/shelves/HomePlans.vue'
 import HomeDiscoveryTile from '../../../../../packages/discovery/shelves/HomeDiscoveryTile.vue'
+import HomeFilterButton from '../../../../../packages/discovery/shelves/HomeFilterButton.vue'
 import HomeStudios from '../../../../../packages/discovery/shelves/HomeStudios.vue'
 import HomeTop100 from '../../../../../packages/discovery/shelves/HomeTop100.vue'
 import GenreRail from '../../../../../packages/discovery/shelves/GenreRail.vue'
@@ -1092,9 +1094,37 @@ watch(feedKey, () => {
       @open="openTonightAnime"
     />
     <RecentEpisodes v-if="!picked && stage >= 1" />
+
+    <section v-if="picked || stage >= 1" class="am-discovery">
+      <div class="am-bar">
+        <h2 class="am-h2 am-shelf-heading">Жанры</h2>
+        <HomeFilterButton
+          :count="pickCount"
+          :data-am-first="picked ? '' : undefined"
+          @click="sheetOpen = true"
+        />
+      </div>
+      <GenreRail :genres="genreList" :selected="homePick.genres" @toggle="toggleGenre" />
+    </section>
+
+    <div v-if="picked" class="am-now">
+      <button
+        v-for="chip in pickChips"
+        :key="chip.key"
+        class="am-chip am-chip--on"
+        type="button"
+        @click="dropChip(chip)"
+      >
+        {{ chip.title }}
+        <span class="am-now__off" aria-hidden="true">×</span>
+      </button>
+
+      <button class="am-btn am-btn--ghost" type="button" @click="resetPick">Сбросить</button>
+    </div>
+
     <section v-if="!picked && ownRows.length > 0" class="am-shelf am-shelf--mine">
       <div class="am-bar">
-        <h2 class="am-h2 am-shelf__head">Продолжаю смотреть</h2>
+        <h2 class="am-h2 am-shelf__head am-shelf-heading">Продолжаю смотреть</h2>
         <span class="am-bar__gap" />
         <button class="am-btn am-btn--ghost" type="button" @click="toLists">К спискам</button>
       </div>
@@ -1136,7 +1166,7 @@ watch(feedKey, () => {
     </HomePlans>
     <section v-if="!picked && stage >= 2 && calendarDays.length > 0" class="am-cal">
       <div class="am-cal__bar">
-        <h2 class="am-h2">Выход серий</h2>
+        <h2 class="am-h2 am-shelf-heading">Выход серий</h2>
 
         <div class="am-seg" role="group" aria-label="Показывать в календаре">
           <button
@@ -1236,52 +1266,7 @@ watch(feedKey, () => {
       </p>
     </section>
     <HomeStudios v-if="!picked && stage >= 3" v-model:studio-id="lastStudio" @open="open" />
-    <section v-if="picked || stage >= 4" class="am-discovery">
-      <div class="am-bar">
-        <h2 class="am-h2">Жанры</h2>
-        <button
-          v-tip="'Фильтры'"
-          class="am-btn am-sift__open"
-          :data-am-first="picked ? '' : undefined"
-          type="button"
-          :aria-label="pickCount ? 'Фильтры, активно ' + pickCount : 'Фильтры'"
-          @click="sheetOpen = true"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 6h16M7 12h10m-7 6h4" />
-          </svg>
-          Фильтры
-          <span v-if="pickCount > 0" class="am-sift__num" aria-hidden="true">{{ pickCount }}</span>
-        </button>
-      </div>
-      <GenreRail :genres="genreList" :selected="homePick.genres" @toggle="toggleGenre" />
-    </section>
     <HomeTop100 v-if="!picked && stage >= 5" @open="open" />
-
-    <div v-if="picked" class="am-now">
-      <button
-        v-for="chip in pickChips"
-        :key="chip.key"
-        class="am-chip am-chip--on"
-        type="button"
-        @click="dropChip(chip)"
-      >
-        {{ chip.title }}
-        <span class="am-now__off" aria-hidden="true">×</span>
-      </button>
-
-      <button class="am-btn am-btn--ghost" type="button" @click="resetPick">Сбросить</button>
-    </div>
 
     <div v-if="busy || stage < 6" class="am-shelf">
       <ul class="am-rail">
@@ -1297,7 +1282,7 @@ watch(feedKey, () => {
      Карусель едет вбок, и её хвост не виден вовсе, пока туда не прокрутят. -->
       <section v-for="shelf in recs.slice(0, stage - 5)" :key="shelf.key" class="am-shelf">
         <div class="am-bar">
-          <h2 class="am-h2">{{ shelf.title }}</h2>
+          <h2 class="am-h2 am-shelf-heading">{{ shelf.title }}</h2>
         </div>
 
         <ul class="am-rail" data-am-row :aria-label="shelf.title">
@@ -1331,7 +1316,7 @@ watch(feedKey, () => {
       <!-- Лента подбора: тот же вид плиток, но сеткой и без конца. -->
       <section v-if="feedShown && stage >= 6 + recs.length" class="am-shelf">
         <div class="am-bar">
-          <h2 class="am-h2">{{ feedTitle }}</h2>
+          <h2 class="am-h2 am-shelf-heading">{{ feedTitle }}</h2>
         </div>
 
         <ul v-if="feedRows.length > 0" class="am-grid" data-am-row>
@@ -1641,16 +1626,6 @@ watch(feedKey, () => {
 .am-cal__mark {
   flex: none;
   font-size: 16px;
-}
-
-.am-sift__num {
-  padding: 0 7px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--am-bg);
-  background: linear-gradient(135deg, var(--am-accent), var(--am-accent-2));
-  border-radius: var(--am-r-cap);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Что сейчас в отборе: снимается по одному нажатием на сам чип. */

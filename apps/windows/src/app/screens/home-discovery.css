@@ -4,10 +4,6 @@
   border-block-start: 1px solid var(--am-line-soft);
 }
 
-.am-discovery .am-h2 {
-  font-size: clamp(20px, 2vw, 29px);
-}
-
 html[data-am-family='standard'] .am-discovery .am-h2 {
   font-family: var(--am-display-serif);
 }

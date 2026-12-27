@@ -94,7 +94,7 @@ onMounted(() => void loadRecent())
 <template>
   <section v-if="recent.length > 0" class="am-discovery am-recent">
     <div class="am-bar">
-      <h2 class="am-h2">Недавние серии</h2>
+      <h2 class="am-h2 am-shelf-heading">Недавние серии</h2>
       <button class="am-btn am-btn--text" type="button" @click="navigate('history')">
         Вся история
       </button>

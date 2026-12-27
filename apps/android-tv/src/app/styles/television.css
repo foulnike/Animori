@@ -146,6 +146,8 @@
 
 /* Главная */
 .am-tv-ui .am-tv-home {
+  --am-shelf-title: clamp(27px, 2.18vw, 48px);
+  --am-shelf-subtitle: var(--tv-title);
   gap: clamp(10px, 1vw, 20px);
 }
 .am-tv-ui .am-home-hero {
@@ -254,6 +256,7 @@
   padding-inline: 16px;
 }
 .am-tv-ui .am-tv-home :is(.am-shelf, .am-discovery, .am-cal) {
+  margin-block-start: clamp(12px, 1.1vw, 24px);
   background: none;
   box-shadow: none;
   border: 0;

@@ -1,0 +1,13 @@
+.am-page .am-shelf-heading {
+  min-width: 0;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+.am-page .am-h2.am-shelf-heading {
+  font-size: var(--am-shelf-title);
+}
+
+.am-page .am-h3.am-shelf-heading {
+  font-size: var(--am-shelf-subtitle);
+}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '../../../../../packages/discovery/shelves/shelf-headings.css'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Главная — витрина рекомендаций: своя полка из памяти коллекции, витрина — через core/recs. Три полки каталога едут одним запросом; «не интересно» добирает полку; метки — по показу плиток.
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -62,6 +63,7 @@ import GenreRail from './GenreRail.vue'
 import HomeInk from './HomeInk.vue'
 import HomePlans from './HomePlans.vue'
 import HomeSplashActions from './HomeSplashActions.vue'
+import HomeFilterButton from '../../../../../packages/discovery/shelves/HomeFilterButton.vue'
 import HomeStudios from './HomeStudios.vue'
 import HomeTop100 from './HomeTop100.vue'
 import RecentEpisodes from './RecentEpisodes.vue'
@@ -1268,15 +1270,43 @@ watch(feedKey, (key) => {
 
     <RecentEpisodes v-if="!picked" @edit="openEdit" />
 
+    <section class="am-sift" aria-labelledby="am-home-genres">
+      <div class="am-bar">
+        <h2 id="am-home-genres" class="am-h2 am-shelf-heading">Жанры</h2>
+        <HomeFilterButton :count="pickCount" @click="sheetOpen = true" />
+      </div>
+
+      <GenreRail :genres="genreList" :selected="homePick.genres" @toggle="toggleGenre" />
+    </section>
+
+    <div v-if="picked" class="am-now">
+      <button
+        v-for="chip in pickChips"
+        :key="chip.key"
+        class="am-chip am-chip--on"
+        type="button"
+        :aria-label="`Снять фильтр «${chip.title}»`"
+        @click="dropChip(chip)"
+      >
+        {{ chip.title }}
+        <TileMark class="am-now__icon" name="close" />
+      </button>
+
+      <button class="am-btn am-btn--ghost am-now__reset" type="button" @click="resetPick">
+        <TileMark class="am-now__icon" name="eraser" />
+        Сбросить
+      </button>
+    </div>
+
     <div
       v-show="visualTheme === 'standard' && !picked && !busy"
       id="am-home-continue"
       style="display: contents"
     />
 
-    <section v-if="calendarDays.length > 0" class="am-cal">
+    <section v-if="!picked && calendarDays.length > 0" class="am-cal">
       <div class="am-cal__bar">
-        <h2 class="am-h2">Выход серий</h2>
+        <h2 class="am-h2 am-shelf-heading">Выход серий</h2>
 
         <HomeSectionTabs
           label="Показывать в расписании"
@@ -1363,57 +1393,7 @@ watch(feedKey, (key) => {
 
     <HomeStudios v-if="!busy && !picked" @open="open" @edit="openEdit" />
 
-    <section class="am-sift" aria-labelledby="am-home-genres">
-      <div class="am-bar">
-        <h2 id="am-home-genres" class="am-h2">Жанры</h2>
-        <button
-          class="am-btn am-btn--ghost am-sift__open"
-          type="button"
-          aria-haspopup="dialog"
-          :aria-label="pickCount ? 'Фильтры, активно ' + pickCount : undefined"
-          @click="sheetOpen = true"
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 6h16M7 12h10m-7 6h4" />
-          </svg>
-          Фильтры
-          <span v-if="pickCount > 0" class="am-sift__num" aria-hidden="true">{{ pickCount }}</span>
-        </button>
-      </div>
-
-      <GenreRail :genres="genreList" :selected="homePick.genres" @toggle="toggleGenre" />
-    </section>
-
     <HomeTop100 v-if="!busy && !picked && !recsPending" @open="open" @edit="openEdit" />
-
-    <div v-if="picked" class="am-now">
-      <button
-        v-for="chip in pickChips"
-        :key="chip.key"
-        class="am-chip am-chip--on"
-        type="button"
-        :aria-label="`Снять фильтр «${chip.title}»`"
-        @click="dropChip(chip)"
-      >
-        {{ chip.title }}
-        <TileMark class="am-now__icon" name="close" />
-      </button>
-
-      <button class="am-btn am-btn--ghost am-now__reset" type="button" @click="resetPick">
-        <TileMark class="am-now__icon" name="eraser" />
-        Сбросить
-      </button>
-    </div>
 
     <div v-if="busy" class="am-shelf">
       <ul class="am-rail">
@@ -1434,10 +1414,7 @@ watch(feedKey, (key) => {
       >
         <section v-if="ownRows.length" class="am-shelf am-shelf--mine">
           <div class="am-bar">
-            <h2 class="am-h2 am-shelf__head">
-              <SakuraMark class="am-shelf__mine" />
-              Продолжаю смотреть
-            </h2>
+            <h2 class="am-h2 am-shelf__head am-shelf-heading">Продолжаю смотреть</h2>
             <span class="am-bar__gap" />
             <button class="am-btn am-btn--text" type="button" @click="toLists">К спискам</button>
           </div>
@@ -1483,7 +1460,7 @@ watch(feedKey, (key) => {
         class="am-shelf"
       >
         <div class="am-bar">
-          <h2 class="am-h2">{{ shelf.title }}</h2>
+          <h2 class="am-h2 am-shelf-heading">{{ shelf.title }}</h2>
         </div>
 
         <HomeRail :label="shelf.title">
@@ -1518,7 +1495,7 @@ watch(feedKey, (key) => {
       <!-- Лента подбора: тот же вид плиток, но сеткой и без конца. -->
       <section v-if="feedShown" class="am-shelf">
         <div class="am-bar">
-          <h2 class="am-h2">{{ feedTitle }}</h2>
+          <h2 class="am-h2 am-shelf-heading">{{ feedTitle }}</h2>
         </div>
 
         <ul v-if="feedRows.length > 0" v-settle-layout.move-only class="am-grid">
@@ -1626,11 +1603,17 @@ watch(feedKey, (key) => {
 
 <style scoped>
 .am-home {
-  --am-home-heading-gap: 6px;
-  --am-home-section-inset: 10px;
+  --am-shelf-title: clamp(28px, 2.3vw, 38px);
+  --am-shelf-subtitle: clamp(21px, 1.55vw, 28px);
+  --am-home-heading-gap: 9px;
+  --am-home-section-inset: 16px;
   --am-home-rail-pad: 10px 6px 8px;
 
   row-gap: clamp(12px, 1.2vw, 18px);
+}
+
+.am-home :deep(section:is(.am-recent, .am-sift, .am-cal, .am-discovery, .am-shelf)) {
+  margin-block-start: clamp(10px, 1vw, 18px);
 }
 
 .am-home .am-shelf > .am-rail {
@@ -1912,31 +1895,15 @@ watch(feedKey, (key) => {
 }
 
 .am-sift {
+  padding-top: var(--am-home-section-inset);
+  border-top: 1px solid var(--am-line-soft);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--am-home-heading-gap);
 }
 
-.am-sift__open {
-  min-height: 34px;
-  padding-inline: 8px;
-  border-color: transparent;
-  border-radius: var(--am-r-s);
-}
-
-.am-sift__open:hover {
-  border-color: transparent;
-  transform: none;
-}
-
-.am-sift__num {
-  padding: 0 7px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--am-bg);
-  background: linear-gradient(135deg, var(--am-accent), var(--am-accent-2));
-  border-radius: var(--am-r-cap);
-  font-variant-numeric: tabular-nums;
+.am-sift .am-sift__open {
+  min-height: 36px;
 }
 
 /* Что сейчас в отборе: снимается по одному нажатием на сам чип. */
@@ -2319,30 +2286,6 @@ watch(feedKey, (key) => {
   border-radius: var(--am-r-drop);
   box-shadow: inset 0 1px 0 var(--am-edge);
   backdrop-filter: blur(var(--am-blur)) saturate(1.4);
-}
-
-/* Заголовок полки с акцентной засечкой: шесть одинаковых заголовков
-   подряд читались сплошным текстом. */
-.am-shelf .am-h2 {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.am-shelf .am-h2 {
-  /* Засечка перед заголовком была украшением без смысла: убрана. */
-}
-
-.am-shelf--mine .am-h2 {
-  /* Сакура остаётся знаком «своё»: подробнее у самой сакуры ниже. */
-}
-
-.am-shelf__mine {
-  /* 1em рядом с кеглем 19 пикселей — сакура чуть ниже строки: её лепестки
-     выше букв на 0.4 пикселя, и вровень она смотрелась бы крупной. */
-  width: 14px;
-  height: 14px;
-  color: var(--am-sakura);
 }
 
 .am-rail {

@@ -114,7 +114,7 @@ watch(selected, (studio) => {
 
 <template>
   <section v-seen="seen" class="am-discovery am-home-studios" aria-labelledby="am-home-studios">
-    <h2 id="am-home-studios" class="am-h2">Студии</h2>
+    <h2 id="am-home-studios" class="am-h2 am-shelf-heading">Студии</h2>
     <HomeRail v-if="studios.length" class="am-home-studios__logos" label="Студии">
       <li v-for="studio in studios" :key="studio.studioId">
         <button
@@ -150,7 +150,7 @@ watch(selected, (studio) => {
 
     <template v-if="selected">
       <div class="am-bar am-home-studios__head">
-        <h3 class="am-h3">Лучшее у {{ selected.name }}</h3>
+        <h3 class="am-h3 am-shelf-heading">Лучшее у {{ selected.name }}</h3>
         <span class="am-bar__gap" />
         <button
           class="am-btn am-btn--text"

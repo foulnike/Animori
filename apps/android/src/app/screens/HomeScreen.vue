@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '../../../../../packages/discovery/shelves/shelf-headings.css'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Главная — витрина рекомендаций. Своя полка из памяти коллекции, витрина — через core/recs: сети экран не знает. Пустой отбор — витрина из пяти полок, иначе вертикальная лента.
 
@@ -86,6 +87,7 @@ import HomeInk from './HomeInk.vue'
 import HomeDiscoveryTile from '../../../../../packages/discovery/shelves/HomeDiscoveryTile.vue'
 import HomePlans from '../../../../../packages/discovery/shelves/HomePlans.vue'
 import HomeSplashActions from './HomeSplashActions.vue'
+import HomeFilterButton from '../../../../../packages/discovery/shelves/HomeFilterButton.vue'
 import HomeStudios from '../../../../../packages/discovery/shelves/HomeStudios.vue'
 import HomeTop100 from '../../../../../packages/discovery/shelves/HomeTop100.vue'
 import RecentEpisodes from '../../../../../packages/discovery/shelves/RecentEpisodes.vue'
@@ -1174,12 +1176,36 @@ watch(feedKey, (key) => {
       @open="openTonightAnime"
     />
     <RecentEpisodes v-if="!picked" />
+
+    <section class="am-discovery">
+      <div class="am-bar">
+        <h2 class="am-h2 am-shelf-heading">Жанры</h2>
+        <HomeFilterButton :count="pickCount" @click="sheetOpen = true" />
+      </div>
+      <GenreRail :genres="genreList" :selected="homePick.genres" @toggle="toggleGenre" />
+    </section>
+
+    <div v-if="picked" class="am-now">
+      <button
+        v-for="chip in pickChips"
+        :key="chip.key"
+        class="am-chip am-chip--on"
+        type="button"
+        @click="dropChip(chip)"
+      >
+        {{ chip.title }}
+        <span class="am-now__off" aria-hidden="true">×</span>
+      </button>
+
+      <button class="am-btn am-btn--ghost" type="button" @click="resetPick">Сбросить</button>
+    </div>
+
     <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
     <!-- Быстрый доступ к текущим просмотрам и планам над каталогом. -->
     <section v-if="!picked && ownRows.length > 0" class="am-discovery am-shelf">
       <div class="am-bar">
-        <h2 class="am-h2">Продолжаю смотреть</h2>
+        <h2 class="am-h2 am-shelf-heading">Продолжаю смотреть</h2>
       </div>
 
       <HomeRail :items="ownRows" v-slot="{ item: row }" label="Продолжаю смотреть">
@@ -1218,7 +1244,7 @@ watch(feedKey, (key) => {
     </HomePlans>
     <section v-if="!picked && calendarDays.length > 0" class="am-discovery am-cal">
       <div class="am-cal__bar">
-        <h2 class="am-h2">Выход серий</h2>
+        <h2 class="am-h2 am-shelf-heading">Выход серий</h2>
 
         <HomeSectionTabs
           label="Показывать в календаре"
@@ -1295,35 +1321,7 @@ watch(feedKey, (key) => {
     </section>
 
     <HomeStudios v-if="!picked" @open="open" />
-    <section class="am-discovery">
-      <div class="am-bar">
-        <h2 class="am-h2">Жанры</h2>
-        <button
-          class="am-btn am-btn--text"
-          type="button"
-          aria-haspopup="dialog"
-          @click="sheetOpen = true"
-        >
-          <TileMark name="filter" />Фильтры<span v-if="pickCount"> · {{ pickCount }}</span>
-        </button>
-      </div>
-      <GenreRail :genres="genreList" :selected="homePick.genres" @toggle="toggleGenre" />
-    </section>
     <HomeTop100 v-if="!picked" @open="open" />
-    <div v-if="picked" class="am-now">
-      <button
-        v-for="chip in pickChips"
-        :key="chip.key"
-        class="am-chip am-chip--on"
-        type="button"
-        @click="dropChip(chip)"
-      >
-        {{ chip.title }}
-        <span class="am-now__off" aria-hidden="true">×</span>
-      </button>
-
-      <button class="am-btn am-btn--ghost" type="button" @click="resetPick">Сбросить</button>
-    </div>
 
     <div v-if="busy" class="am-shelf">
       <ul class="am-rail" aria-label="Загрузка полок">
@@ -1339,7 +1337,7 @@ watch(feedKey, (key) => {
      Карусель едет вбок, и её хвост не виден вовсе, пока туда не прокрутят. -->
       <section v-for="shelf in recs" :key="shelf.key" class="am-discovery am-shelf">
         <div class="am-bar">
-          <h2 class="am-h2">{{ shelf.title }}</h2>
+          <h2 class="am-h2 am-shelf-heading">{{ shelf.title }}</h2>
         </div>
 
         <HomeRail :items="shelf.rows" v-slot="{ item: row }" :label="shelf.title">
@@ -1370,7 +1368,7 @@ watch(feedKey, (key) => {
       <!-- Лента подбора: тот же вид плиток, но сеткой и без конца. -->
       <section v-if="feedShown" class="am-discovery am-shelf">
         <div class="am-bar">
-          <h2 class="am-h2">{{ feedTitle }}</h2>
+          <h2 class="am-h2 am-shelf-heading">{{ feedTitle }}</h2>
         </div>
 
         <ul v-if="feedRows.length > 0" class="am-grid am-home-poster-grid" data-am-row>
@@ -1484,10 +1482,22 @@ watch(feedKey, (key) => {
   height: 20px;
 }
 .am-home {
+  --am-shelf-title: clamp(22px, 5.9vw, 28px);
+  --am-shelf-subtitle: clamp(18px, 4.7vw, 23px);
   gap: 12px;
   min-width: 0;
 }
 
+.am-home :deep(section.am-discovery) {
+  margin-block-start: 10px;
+}
+.am-home :deep(.am-discovery > .am-bar) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.am-home :deep(.am-discovery > .am-bar .am-btn--text) {
+  max-width: 100%;
+}
 .am-home-hero {
   background: var(--am-panel);
   border: 1px solid var(--am-line);
@@ -1804,12 +1814,6 @@ watch(feedKey, (key) => {
   to {
     opacity: 1;
   }
-}
-
-.am-shelf .am-h2 {
-  display: flex;
-  gap: 10px;
-  align-items: center;
 }
 
 .am-hold {
