@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { EntryLook } from '@/core/collection'
+import { useHomePress } from './home-press'
 
 import MediaTile from '@/app/components/MediaTile.vue'
 import type { TileRow } from './tile-row'
@@ -7,9 +9,11 @@ import type { TileRow } from './tile-row'
 const props = defineProps<{
   row: Omit<TileRow, 'score'> & { score?: string | null; ownScore?: string | null }
   rank?: number
+  look?: EntryLook
 }>()
 const emit = defineEmits<{ open: [id: number] }>()
 
+const pressEvents = useHomePress()
 const tile = computed(() => {
   const { mediaId, ...fields } = props.row
   return { mediaId, fields }
@@ -17,7 +21,12 @@ const tile = computed(() => {
 </script>
 
 <template>
-  <MediaTile v-bind="tile.fields" :focus-id="tile.mediaId" @open="emit('open', tile.mediaId)">
+  <MediaTile
+    v-bind="tile.fields"
+    v-on="pressEvents({ mediaId: row.mediaId, title: row.title, adult: row.adult, look })"
+    :focus-id="tile.mediaId"
+    @open="emit('open', tile.mediaId)"
+  >
     <template v-if="rank !== undefined" #rank>
       <span class="am-discovery-rank" role="img" :aria-label="`Место ${rank}`">#{{ rank }}</span>
     </template>

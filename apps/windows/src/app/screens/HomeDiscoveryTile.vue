@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import type { HomeEntry } from '../../../../../packages/discovery/shelves/home-entry'
 import MediaTile from '../components/MediaTile.vue'
 import type { TileRow } from '../tile-row'
 
@@ -8,8 +9,9 @@ const props = defineProps<{
   row: Omit<TileRow, 'score'> & { score?: string | null; ownScore?: string | null }
   rank?: number
   editable?: boolean
+  look?: HomeEntry['look']
 }>()
-const emit = defineEmits<{ open: [id: number]; edit: [id: number] }>()
+const emit = defineEmits<{ open: [id: number]; edit: [row: HomeEntry] }>()
 
 const tile = computed(() => {
   const { mediaId, ...fields } = props.row
@@ -22,7 +24,7 @@ const tile = computed(() => {
     v-bind="tile.fields"
     :editable="editable"
     @open="emit('open', tile.mediaId)"
-    @edit="emit('edit', tile.mediaId)"
+    @edit="emit('edit', { mediaId: row.mediaId, title: row.title, adult: row.adult, look })"
   >
     <template v-if="rank !== undefined" #poster>
       <span class="am-discovery-rank" role="img" :aria-label="`Место ${rank}`">#{{ rank }}</span>

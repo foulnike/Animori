@@ -17,7 +17,9 @@ import { navigate } from '../router'
 import { useHomeDiscovery } from './home-discovery'
 import HomeDiscoveryTile from './HomeDiscoveryTile.vue'
 
-const emit = defineEmits<{ open: [id: number] }>()
+import type { HomeEntry } from '../../../../../packages/discovery/shelves/home-entry'
+
+const emit = defineEmits<{ open: [id: number]; edit: [row: HomeEntry] }>()
 const discovery = useHomeDiscovery()
 const worksLimit = 24
 const studios = shallowRef<StudioRef[]>([])
@@ -168,6 +170,9 @@ watch(selected, (studio) => {
           :key="brief.mediaId"
           v-seen="() => discovery.seen(brief)"
           :row="discovery.row(brief)"
+          editable
+          :look="brief"
+          @edit="emit('edit', $event)"
           @open="emit('open', $event)"
         />
       </HomeRail>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Главная — витрина рекомендаций: своя полка из памяти коллекции, витрина — через core/recs. Три полки каталога едут одним запросом; «не интересно» добирает полку; метки — по показу плиток.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { pickKey, type CatalogPick } from '@/api/anilist-catalog'
+import { homeEntryLook, type HomeEntry } from '../../../../../packages/discovery/shelves/home-entry'
 import type { MediaBrief } from '@/api/anilist-media'
 import { HERO_STEP_MS, useHomeHero } from '../../../../../packages/discovery/use-home-hero'
 import { setupVideoSources } from '@/api/video-sources'
@@ -49,6 +50,7 @@ import HomeRail from '../components/HomeRail.vue'
 import HomeSectionTabs from '../components/HomeSectionTabs.vue'
 import MediaTile from '../components/MediaTile.vue'
 import TileMark from '../components/TileMark.vue'
+import TonightGlyph from '../../../../../packages/discovery/tonight/TonightGlyph.vue'
 import { watchCovers } from '../covers'
 import { formatWord, GENRE_CHOICES, genreWord, partsShort } from '../labels'
 import { currentRoute, navigate } from '../router'
@@ -933,9 +935,9 @@ function open(mediaId: number): void {
 }
 
 /** Открытие окна правки прямо с плитки: титул для шапки и номер записи. */
-function openEdit(row: { mediaId: number; title: string }): void {
+function openEdit(row: HomeEntry): void {
   editName.value = row.title
-  editLookDraft.value = lookOf(row.mediaId)
+  editLookDraft.value = lookOf(row)
   editId.value = row.mediaId
 }
 
@@ -943,11 +945,12 @@ function closeEdit(): void {
   editId.value = 0
 }
 
-/** Облик для новой записи: имя и метка 18+ берутся у своей записи или у брифа каталога; сведения
- *  для баннера (вид, год, серии) — там же, длина серии у брифа нет. */
-function lookOf(mediaId: number): EntryLook | undefined {
-  const known = [...staged.values()].flat().find((brief) => brief.mediaId === mediaId)
-  const brief = known ?? feedKeep.items.find((item) => item.mediaId === mediaId)
+function lookOf(row: HomeEntry): EntryLook {
+  const { mediaId } = row
+  const brief =
+    row.look ??
+    [...staged.values()].flat().find((item) => item.mediaId === mediaId) ??
+    feedKeep.items.find((item) => item.mediaId === mediaId)
   const own = getEntry(mediaId)
   if (own !== undefined) {
     return {
@@ -962,17 +965,7 @@ function lookOf(mediaId: number): EntryLook | undefined {
     }
   }
 
-  if (brief === undefined) return undefined
-
-  return {
-    romaji: brief.romaji,
-    english: brief.english,
-    isAdult: brief.isAdult,
-    format: brief.format,
-    seasonYear: brief.seasonYear,
-    episodes: brief.episodes,
-    airingEpisode: brief.airingEpisode,
-  }
+  return homeEntryLook(row, brief)
 }
 
 /** Пересборка показов после правки: метки плиток и состав своей полки. */
@@ -1051,8 +1044,21 @@ function toSearch(): void {
   navigate('search')
 }
 
+const TonightDialog = defineAsyncComponent(
+  () => import('../../../../../packages/discovery/tonight/TonightDialog.vue'),
+)
+const tonight = ref(false)
+function homeCandidates(): MediaBrief[] {
+  return [...staged.values()].flat().concat(feedKeep.items)
+}
+
+function openTonightAnime(id: number): void {
+  tonight.value = false
+  openRandomAnime(id)
+}
+
 async function findRandomAnime(): Promise<number | null> {
-  const catalog = [...staged.values()].flat().concat(feedKeep.items)
+  const catalog = homeCandidates()
   const candidates = catalog.length > 0 ? catalog : await shelfFill('trending', SHELF_SIZE)
   return currentRoute.value.name === 'home' ? rollPlayableAnime(candidates) : null
 }
@@ -1216,9 +1222,27 @@ watch(feedKey, (key) => {
         </h2>
 
         <div class="am-hey__acts">
-          <button class="am-btn am-btn--soft" type="button" @click="toLists">Мои списки</button>
-          <button class="am-btn am-btn--text" type="button" @click="toSearch">Найти аниме</button>
+          <button class="am-btn am-btn--soft am-hey__lists" type="button" @click="toLists">
+            Мои списки
+          </button>
+          <button
+            class="am-btn am-btn--soft"
+            type="button"
+            aria-haspopup="dialog"
+            @click="tonight = true"
+          >
+            <TonightGlyph name="popcorn" /> Что посмотреть сегодня?
+          </button>
+          <button class="am-btn am-btn--text am-hey__search" type="button" @click="toSearch">
+            Найти аниме
+          </button>
         </div>
+        <TonightDialog
+          v-if="tonight"
+          :local="homeCandidates"
+          @close="tonight = false"
+          @open="openTonightAnime"
+        />
         <HomeSplashActions
           :catalog-loading="busy"
           :find-random-anime="findRandomAnime"
@@ -1235,7 +1259,7 @@ watch(feedKey, (key) => {
 
     <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
-    <RecentEpisodes v-if="!picked" />
+    <RecentEpisodes v-if="!picked" @edit="openEdit" />
 
     <div
       v-show="visualTheme === 'standard' && !picked && !busy"
@@ -1317,6 +1341,8 @@ watch(feedKey, (key) => {
           :play="row.play"
           :adult="row.adult"
           :regulated="row.regulated"
+          editable
+          @edit="openEdit(row)"
           @open="open(row.mediaId)"
         />
       </HomeRail>
@@ -1328,7 +1354,7 @@ watch(feedKey, (key) => {
       </p>
     </section>
 
-    <HomeStudios v-if="!busy && !picked" @open="open" />
+    <HomeStudios v-if="!busy && !picked" @open="open" @edit="openEdit" />
 
     <section class="am-sift" aria-labelledby="am-home-genres">
       <div class="am-bar">
@@ -1361,7 +1387,7 @@ watch(feedKey, (key) => {
       <GenreRail :genres="genreList" :selected="homePick.genres" @toggle="toggleGenre" />
     </section>
 
-    <HomeTop100 v-if="!busy && !picked && !recsPending" @open="open" />
+    <HomeTop100 v-if="!busy && !picked && !recsPending" @open="open" @edit="openEdit" />
 
     <div v-if="picked" class="am-now">
       <button
@@ -1698,6 +1724,20 @@ watch(feedKey, (key) => {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.am-hey__lists::before,
+.am-hey__search::before {
+  content: '';
+  flex: none;
+  width: 19px;
+  height: 19px;
+  background: currentcolor;
+  mask: url('./home-actions.png') left center / 200% 100% no-repeat;
+}
+
+.am-hey__search::before {
+  mask-position: right center;
 }
 
 .am-hey__acts .am-btn--soft {

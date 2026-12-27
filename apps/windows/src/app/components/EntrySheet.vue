@@ -530,7 +530,8 @@ onBeforeUnmount(() => {
 .am-sheet {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  /* Правка из открытого рейтинга (ActionDialog). */
+  z-index: 110;
   display: flex;
   align-items: center;
   justify-content: center;

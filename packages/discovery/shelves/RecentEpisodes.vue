@@ -6,6 +6,7 @@ import { peekLook, warmLooks } from '@/core/media-looks'
 import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import { Logger } from '@/utils/logger'
 
+import { useHomePress } from './home-press'
 import EpisodeArtwork from './EpisodeArtwork.vue'
 import HomeRail from '@/app/components/HomeRail.vue'
 import { navigate } from '@/app/router'
@@ -19,6 +20,7 @@ import {
   watchTitle,
 } from './watch-history'
 
+const pressEvents = useHomePress()
 const EPISODE_LIMIT = 10
 const history = shallowRef<WatchRow[]>([])
 const { requestArtwork, previewFor, voiceFor, markBroken } = useWatchArtwork()
@@ -111,6 +113,7 @@ onMounted(() => void loadRecent())
           class="am-recent__hit"
           type="button"
           :aria-label="item.label"
+          v-on="pressEvents({ mediaId: item.watch.mediaId, title: item.title })"
           @click="openWatch(item.watch)"
         >
           <span class="am-recent__art">

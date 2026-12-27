@@ -5,6 +5,7 @@ import { initCollection } from '@/core/collection'
 import { peekLook, warmLooks } from '@/core/media-looks'
 import { Logger } from '@/utils/logger'
 
+import TileEdit from '../components/TileEdit.vue'
 import EpisodeArtwork from '../components/EpisodeArtwork.vue'
 import HomeRail from '../components/HomeRail.vue'
 import { navigate } from '../router'
@@ -18,6 +19,7 @@ import {
   watchTitle,
 } from './watch-history'
 
+const emit = defineEmits<{ edit: [row: { mediaId: number; title: string }] }>()
 const EPISODE_LIMIT = 10
 const history = shallowRef<WatchRow[]>([])
 const { requestArtwork, previewFor, voiceFor, markBroken } = useWatchArtwork()
@@ -91,7 +93,7 @@ onMounted(() => void loadRecent())
     </div>
 
     <HomeRail class="am-recent__list" label="Недавние серии">
-      <li v-for="item in recent" :key="item.watch.mediaId">
+      <li class="am-recent__item am-edit-host" v-for="item in recent" :key="item.watch.mediaId">
         <button
           v-tip="item.voiceLabel ? item.title + ' · ' + item.voiceLabel : item.title"
           class="am-recent__hit"
@@ -122,6 +124,7 @@ onMounted(() => void loadRecent())
             </span>
           </span>
         </button>
+        <TileEdit @edit="emit('edit', { mediaId: item.watch.mediaId, title: item.title })" />
       </li>
     </HomeRail>
   </section>
@@ -146,6 +149,15 @@ onMounted(() => void loadRecent())
   --am-home-rail-columns: min(100%, 340px);
   --am-home-rail-gap: clamp(14px, 2vw, 28px);
   --am-home-rail-pad: 3px 4px 4px;
+}
+
+.am-recent__item {
+  position: relative;
+}
+
+.am-recent__item > .am-tile__edit {
+  left: 8px;
+  right: auto;
 }
 
 .am-recent__hit {

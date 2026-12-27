@@ -12,7 +12,9 @@ import HomeRail from '../components/HomeRail.vue'
 import { useHomeDiscovery } from './home-discovery'
 import HomeDiscoveryTile from './HomeDiscoveryTile.vue'
 
-const emit = defineEmits<{ open: [id: number] }>()
+import type { HomeEntry } from '../../../../../packages/discovery/shelves/home-entry'
+
+const emit = defineEmits<{ open: [id: number]; edit: [row: HomeEntry] }>()
 const discovery = useHomeDiscovery()
 const first = shallowRef<BriefPage>()
 const second = shallowRef<BriefPage>()
@@ -104,6 +106,9 @@ onMounted(() => {
         :key="brief.mediaId"
         v-seen="() => discovery.seen(brief)"
         :row="discovery.row(brief)"
+        editable
+        :look="brief"
+        @edit="emit('edit', $event)"
         :rank="rank"
         @open="openTitle"
       />
@@ -141,6 +146,9 @@ onMounted(() => {
         :key="brief.mediaId"
         v-seen="() => discovery.seen(brief)"
         :row="discovery.row(brief)"
+        editable
+        :look="brief"
+        @edit="emit('edit', $event)"
         :rank="rank"
         @open="openTitle"
       />

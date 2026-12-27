@@ -177,6 +177,7 @@ watch(selected, (studio) => {
           :key="brief.mediaId"
           v-seen="() => discovery.seen(brief)"
           :row="discovery.row(brief)"
+          :look="brief"
           @open="emit('open', $event)"
         />
       </HomeRail>

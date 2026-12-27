@@ -104,14 +104,15 @@ const listHint = computed(() => statusWord(props.listStatus))
       :disabled="inactive"
       @click="emit('open')"
     >
-      <span class="am-poster am-tile__art" :style="artStyle">
-        <ArtworkImage :src="cover">
-          <template #placeholder="{ pending }">
-            <span v-if="!pending" class="am-tile__letter" aria-hidden="true">{{ letter }}</span>
-          </template>
-        </ArtworkImage>
-
-        <span class="am-tile__sheen" aria-hidden="true" />
+      <span class="am-poster am-tile__art">
+        <span class="am-tile__visual">
+          <ArtworkImage class="am-tile__cover" :src="cover" :style="artStyle">
+            <template #placeholder="{ pending }">
+              <span v-if="!pending" class="am-tile__letter" aria-hidden="true">{{ letter }}</span>
+            </template>
+          </ArtworkImage>
+          <span class="am-tile__sheen" aria-hidden="true" />
+        </span>
 
         <AgeBadge
           v-if="adult || regulated"
@@ -243,6 +244,10 @@ const listHint = computed(() => statusWord(props.listStatus))
 }
 
 .am-tile__art {
+  /* Одна скруглённая маска для всех слоёв, в том числе во время масштабирования. */
+  isolation: isolate;
+  --poster-bleed: 2px;
+  --poster-cut: calc(var(--am-poster-radius) + 1px);
   container: poster / inline-size;
   width: 100%;
   position: relative;
@@ -250,6 +255,22 @@ const listHint = computed(() => statusWord(props.listStatus))
   transition:
     box-shadow var(--am-mid) var(--am-ease),
     border-color var(--am-mid) var(--am-ease);
+}
+
+/* Запас под обрезку при округлении дробных размеров в WebView. */
+.am-tile__visual {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Не смешиваем цвет обложки с полупрозрачными пикселями скругления. */
+.am-tile__art:has(> .am-tile__edge) > .am-tile__visual {
+  clip-path: inset(0 0 var(--poster-cut));
+}
+
+.am-tile__visual > .am-tile__cover {
+  inset: calc(-1 * var(--poster-bleed));
 }
 
 .am-tile__letter {
@@ -304,16 +325,29 @@ const listHint = computed(() => statusWord(props.listStatus))
 }
 
 .am-tile__edge {
+  isolation: isolate;
   position: absolute;
   inset: auto 0 0;
   display: flex;
   gap: 7px;
   align-items: center;
   padding: 18px 8px 8px;
-  background: linear-gradient(transparent, #090e19ed 66%);
   color: var(--am-on-art);
   font-size: 11px;
   line-height: 1.3;
+}
+
+.am-tile__edge::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--poster-bleed)) calc(-1 * var(--poster-bleed));
+  background: linear-gradient(
+    transparent,
+    #090e19ed 62%,
+    #090e19 calc(100% - var(--poster-bleed) - var(--poster-cut) - 2px)
+  );
+  pointer-events: none;
 }
 
 .am-tile__states {

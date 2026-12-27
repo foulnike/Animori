@@ -2,7 +2,15 @@
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Главная — витрина рекомендаций. Своя полка из памяти коллекции, витрина — через core/recs: сети экран не знает. Пустой отбор — витрина из пяти полок, иначе вертикальная лента.
 
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  defineAsyncComponent,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 
 import { pickKey, type CatalogPick } from '@/api/anilist-catalog'
 import type { MediaBrief } from '@/api/anilist-media'
@@ -75,6 +83,7 @@ import HomeStudios from '../../../../../packages/discovery/shelves/HomeStudios.v
 import HomeTop100 from '../../../../../packages/discovery/shelves/HomeTop100.vue'
 import GenreRail from '../../../../../packages/discovery/shelves/GenreRail.vue'
 import RecentEpisodes from '../../../../../packages/discovery/shelves/RecentEpisodes.vue'
+import TonightGlyph from '../../../../../packages/discovery/tonight/TonightGlyph.vue'
 import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 
 /** Сколько постеров класть на свою полку. */
@@ -872,6 +881,18 @@ function onApply(pick: HomePick): void {
   sheetOpen.value = false
 }
 
+const TonightDialog = defineAsyncComponent(
+  () => import('../../../../../packages/discovery/tonight/TonightDialog.vue'),
+)
+const tonight = ref(false)
+function homeCandidates(): MediaBrief[] {
+  return [...staged.values()].flat().concat(feedKeep.items)
+}
+function openTonightAnime(id: number) {
+  tonight.value = false
+  open(id)
+}
+
 function open(mediaId: number): void {
   navigate('media', { id: String(mediaId) })
 }
@@ -1044,11 +1065,26 @@ watch(feedKey, () => {
         <button type="button" class="am-btn am-btn--soft" @click="toLists">
           <TileMark name="bookmark" />Мои списки
         </button>
+        <button
+          class="am-btn am-btn--soft am-tonight-open"
+          type="button"
+          aria-haspopup="dialog"
+          @click="tonight = true"
+        >
+          <TonightGlyph name="popcorn" />Что посмотреть сегодня?
+        </button>
         <button type="button" class="am-btn am-btn--soft" @click="toSearch">
           <TileMark name="search" />Найти аниме
         </button>
       </div>
     </div>
+    <TonightDialog
+      v-if="tonight"
+      tv
+      :local="homeCandidates"
+      @close="tonight = false"
+      @open="openTonightAnime"
+    />
     <RecentEpisodes v-if="!picked && stage >= 1" />
     <section v-if="!picked && ownRows.length > 0" class="am-shelf am-shelf--mine">
       <div class="am-bar">
@@ -1368,6 +1404,21 @@ watch(feedKey, () => {
 </template>
 
 <style scoped>
+.am-ink__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.am-ink {
+  flex-wrap: wrap;
+}
+.am-ink .am-h2 {
+  flex: 1 1 200px;
+}
+.am-tonight-open .tonight-glyph {
+  width: 20px;
+  height: 20px;
+}
 /* The focus target stays mounted; only its complete slide fades out and in. */
 .am-home-hero {
   position: relative;

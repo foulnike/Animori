@@ -7,6 +7,7 @@ import type { PlayMark } from '@/core/playable'
 
 import { playMarkLabel, releaseWord, soonHint, soonWord, statusGlyph, statusWord } from '../labels'
 import ArtworkImage from './ArtworkImage.vue'
+import TileEdit from './TileEdit.vue'
 import SakuraBloom from './SakuraBloom.vue'
 import TileMark from './TileMark.vue'
 
@@ -99,21 +100,21 @@ const listHint = computed(() => statusWord(props.listStatus))
 
 <template>
   <li
-    class="am-tile"
+    class="am-tile am-edit-host"
     :class="{
       'am-tile--age': adult || regulated,
-      'am-tile--scored': score,
     }"
   >
     <button v-tip="title" class="am-tile__hit" type="button" @click="emit('open')">
-      <span class="am-poster am-tile__art" :style="artStyle">
-        <ArtworkImage :src="cover">
-          <template #placeholder="{ pending }">
-            <span v-if="!pending" class="am-tile__letter" aria-hidden="true">{{ letter }}</span>
-          </template>
-        </ArtworkImage>
-
-        <span class="am-tile__sheen" aria-hidden="true" />
+      <span class="am-poster am-tile__art">
+        <span class="am-tile__visual">
+          <ArtworkImage class="am-tile__cover" :src="cover" :style="artStyle">
+            <template #placeholder="{ pending }">
+              <span v-if="!pending" class="am-tile__letter" aria-hidden="true">{{ letter }}</span>
+            </template>
+          </ArtworkImage>
+          <span class="am-tile__sheen" aria-hidden="true" />
+        </span>
 
         <span
           v-if="adult || regulated"
@@ -210,21 +211,7 @@ const listHint = computed(() => statusWord(props.listStatus))
     </button>
 
     <!-- Знак ползунков: правятся параметры записи, а не текст (карандаш занят меткой комментария). -->
-    <button
-      v-if="editable"
-      v-tip="'Изменить запись'"
-      class="am-tile__edit"
-      type="button"
-      aria-label="Изменить запись"
-      @click="emit('edit')"
-    >
-      <SakuraBloom />
-      <svg class="am-tile__edit-sign" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d="M2.2 5.4h6.1M11.3 5.4h2.5M2.2 10.6h2.5M7.6 10.6h6.2" />
-        <circle cx="9.8" cy="5.4" r="1.7" />
-        <circle cx="6.1" cy="10.6" r="1.7" />
-      </svg>
-    </button>
+    <TileEdit v-if="editable" :below="!!score" @edit="emit('edit')" />
   </li>
 </template>
 
@@ -258,6 +245,10 @@ html[data-am-family='standard'] .am-tile__hit {
 }
 
 .am-tile__art {
+  /* Одна скруглённая маска для всех слоёв, в том числе во время масштабирования. */
+  isolation: isolate;
+  --poster-bleed: 2px;
+  --poster-cut: calc(var(--am-poster-radius) + 1px);
   position: relative;
   display: block;
   transition:
@@ -273,6 +264,22 @@ html[data-am-family='standard'] .am-tile__hit {
 
 .am-tile:hover .am-tile__name {
   color: var(--am-accent);
+}
+
+/* Запас под обрезку при округлении дробных размеров в WebView. */
+.am-tile__visual {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Не смешиваем цвет обложки с полупрозрачными пикселями скругления. */
+.am-tile__art:has(> .am-tile__edge) > .am-tile__visual {
+  clip-path: inset(0 0 var(--poster-cut));
+}
+
+.am-tile__visual > .am-tile__cover {
+  inset: calc(-1 * var(--poster-bleed));
 }
 
 .am-tile__letter {
@@ -339,16 +346,29 @@ html[data-am-family='standard'] .am-tile__hit {
 }
 
 .am-tile__edge {
+  isolation: isolate;
   position: absolute;
   inset: auto 0 0;
   display: flex;
   gap: 7px;
   align-items: center;
   padding: 18px 8px 8px;
-  background: linear-gradient(transparent, #090e19ed 66%);
   color: var(--am-on-art);
   font-size: 11px;
   line-height: 1.3;
+}
+
+.am-tile__edge::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--poster-bleed)) calc(-1 * var(--poster-bleed));
+  background: linear-gradient(
+    transparent,
+    #090e19ed 62%,
+    #090e19 calc(100% - var(--poster-bleed) - var(--poster-cut) - 2px)
+  );
+  pointer-events: none;
 }
 
 .am-tile__states {
@@ -651,85 +671,8 @@ html[data-am-family='standard'] .am-tile__name {
   transform: translateY(-1px);
 }
 
-/* Правка записи собрана как крестик витрины, но растёт из верхнего правого угла. */
-.am-tile__edit {
-  --am-bloom-deep: var(--am-art-deep);
-  --am-bloom-petal: color-mix(in srgb, var(--am-sakura) 34%, var(--am-art-deep));
-  --am-bloom-out: 2px;
-
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  font: inherit;
-  line-height: 1;
-  color: var(--am-on-art);
-  visibility: hidden;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--am-r-cap);
-  opacity: 0;
-  transform: translate(4px, -4px) scale(0.84);
-  transform-origin: top right;
-  transition:
-    opacity var(--am-fast) var(--am-ease),
-    visibility var(--am-fast) var(--am-ease),
-    color var(--am-fast) var(--am-ease),
-    transform var(--am-mid) var(--am-ease);
-}
-
-.am-tile__edit::before {
-  position: absolute;
-  inset: -8px;
-  content: '';
-}
-
-.am-tile--age .am-tile__hide,
-.am-tile--scored .am-tile__edit {
+.am-tile--age .am-tile__hide {
   top: 41px;
-}
-
-.am-tile:hover .am-tile__edit,
-.am-tile:has(:focus-visible) .am-tile__edit {
-  visibility: visible;
-  opacity: 1;
-  transform: none;
-}
-
-/* Знак поверх цветка — та же причина, что у крестика. Линии рисуются
-   цветом текста, поэтому оттенки знака живут в одном правиле с кнопкой. */
-.am-tile__edit-sign {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  transition: transform var(--am-fast) var(--am-ease);
-}
-
-.am-tile__edit:hover > .am-tile__edit-sign,
-.am-tile__edit:focus-visible > .am-tile__edit-sign {
-  transform: translateY(-1px);
-}
-
-/* Без курсора правка видна сразу: навести пальцем нельзя. Крестик сюда не входит:
-   «не интересует» необратимо, и постоянный крестик ловился бы пальцем случайно. */
-@media (hover: none) {
-  .am-tile__edit {
-    visibility: visible;
-    opacity: 1;
-    transform: none;
-  }
 }
 
 /* Спокойное движение: системная просьба сильнее наших красот. */
@@ -738,10 +681,7 @@ html[data-am-family='standard'] .am-tile__name {
   .am-tile:has(:focus-visible) .am-tile__play,
   .am-tile__hide,
   .am-tile__hide:hover > .am-tile__hide-sign,
-  .am-tile__hide:focus-visible > .am-tile__hide-sign,
-  .am-tile__edit,
-  .am-tile__edit:hover > .am-tile__edit-sign,
-  .am-tile__edit:focus-visible > .am-tile__edit-sign {
+  .am-tile__hide:focus-visible > .am-tile__hide-sign {
     transform: none;
   }
 

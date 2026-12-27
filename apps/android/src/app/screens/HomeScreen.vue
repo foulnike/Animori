@@ -2,9 +2,19 @@
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Главная — витрина рекомендаций. Своя полка из памяти коллекции, витрина — через core/recs: сети экран не знает. Пустой отбор — витрина из пяти полок, иначе вертикальная лента.
 
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  defineAsyncComponent,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 
 import { fetchShelf, pickKey, type CatalogPick } from '@/api/anilist-catalog'
+import { useTilePress, type PressTile } from './tile-press'
+import { homeEntryLook } from '../../../../../packages/discovery/shelves/home-entry'
 import type { MediaBrief } from '@/api/anilist-media'
 import { HERO_STEP_MS, useHomeHero } from '../../../../../packages/discovery/use-home-hero'
 import { setupVideoSources } from '@/api/video-sources'
@@ -79,6 +89,7 @@ import HomeStudios from '../../../../../packages/discovery/shelves/HomeStudios.v
 import HomeTop100 from '../../../../../packages/discovery/shelves/HomeTop100.vue'
 import RecentEpisodes from '../../../../../packages/discovery/shelves/RecentEpisodes.vue'
 import HomeSectionTabs from '../../../../../packages/discovery/shelves/HomeSectionTabs.vue'
+import TonightGlyph from '../../../../../packages/discovery/tonight/TonightGlyph.vue'
 import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import HomeRail from '../components/HomeRail.vue'
 
@@ -843,75 +854,11 @@ function hideOne(mediaId: number): void {
   }
 }
 
-/** Плитка под пальцем: что показать в меню и что открыть после. */
-interface PressTile {
-  mediaId: number
-  title: string
-  /** Разрешено ли скрытие: полка продолжения записи прячет нечем. */
-  canHide: boolean
-}
-
-/** Сколько держится зажатие, прежде чем открыть меню. */
-const HOLD_MS = 480
-
-/** Дальше этого сдвига палец считается прокруткой, а не зажатием. */
-const HOLD_SHIFT = 12
-
 const press = ref<PressTile | null>(null)
-
-/** Тайтл, чей лист правки открыт. */
 const edit = ref<PressTile | null>(null)
-
-let holdTimer = 0
-let holdTile: PressTile | null = null
-let holdX = 0
-let holdY = 0
-
-/** Клик после зажатия карточку не открывает: её место заняло меню. */
-let holdClick = false
-
-function holdStart(tile: PressTile, event: PointerEvent): void {
-  if (event.pointerType === 'mouse') return
-
-  window.clearTimeout(holdTimer)
-  holdClick = false
-  holdTile = tile
-  holdX = event.clientX
-  holdY = event.clientY
-
-  holdTimer = window.setTimeout(() => {
-    press.value = holdTile
-    holdTile = null
-    holdClick = true
-  }, HOLD_MS)
-}
-
-function holdMove(event: PointerEvent): void {
-  if (holdTile === null) return
-  if (
-    Math.abs(event.clientX - holdX) <= HOLD_SHIFT &&
-    Math.abs(event.clientY - holdY) <= HOLD_SHIFT
-  ) {
-    return
-  }
-
-  window.clearTimeout(holdTimer)
-  holdTile = null
-}
-
-function holdEnd(): void {
-  window.clearTimeout(holdTimer)
-  holdTile = null
-}
-
-/** Открытие карточки с полки: зажатие ему мешает. */
-function openShelf(mediaId: number): void {
-  if (holdClick) {
-    holdClick = false
-    return
-  }
-  open(mediaId)
-}
+const pressEvents = useTilePress((tile) => {
+  press.value = tile
+})
 
 /** Снимок записи на момент открытия листа: черновик листа живёт от пропов. */
 const editSnap = computed(() => {
@@ -932,36 +879,19 @@ const editSnap = computed(() => {
 
 /** Правка из домашнего листа: тот же путь, что с карточки — editEntry с обликом. */
 function editPartsFor(tile: PressTile): number | null {
-  const look = peekLook(tile.mediaId)
-  if (look !== null) return partsCeiling(look)
-
-  const brief =
-    [...staged.values()].flat().find((item) => item.mediaId === tile.mediaId) ??
-    feedKeep.items.find((item) => item.mediaId === tile.mediaId)
-  if (brief !== undefined) {
-    return partsCeiling({ episodes: brief.episodes, airingEpisode: brief.airingEpisode })
-  }
-
-  const own = getEntry(tile.mediaId)
-  if (own?.episodes !== null && own?.episodes !== undefined) return own.episodes
-  return null
+  const look = editLookFor(tile)
+  return partsCeiling({
+    episodes: look.episodes ?? getEntry(tile.mediaId)?.episodes ?? null,
+    airingEpisode: look.airingEpisode ?? null,
+  })
 }
 
 function editLookFor(tile: PressTile): EntryLook {
-  const look = peekLook(tile.mediaId)
   const brief =
+    tile.look ??
     [...staged.values()].flat().find((item) => item.mediaId === tile.mediaId) ??
     feedKeep.items.find((item) => item.mediaId === tile.mediaId)
-  return {
-    romaji: tile.title,
-    english: null,
-    isAdult: false,
-    format: look?.format ?? brief?.format ?? null,
-    seasonYear: look?.seasonYear ?? brief?.seasonYear ?? null,
-    episodes: look?.episodes ?? brief?.episodes ?? null,
-    airingEpisode: look?.airingEpisode ?? brief?.airingEpisode ?? null,
-    duration: look?.duration ?? brief?.duration ?? null,
-  }
+  return homeEntryLook(tile, brief)
 }
 
 function editSend(
@@ -1041,6 +971,18 @@ function onApply(pick: HomePick): void {
   sheetOpen.value = false
 }
 
+const TonightDialog = defineAsyncComponent(
+  () => import('../../../../../packages/discovery/tonight/TonightDialog.vue'),
+)
+const tonight = ref(false)
+function homeCandidates(): MediaBrief[] {
+  return [...staged.values()].flat().concat(feedKeep.items)
+}
+function openTonightAnime(id: number) {
+  tonight.value = false
+  open(id)
+}
+
 function open(mediaId: number): void {
   navigate('media', { id: String(mediaId) })
 }
@@ -1084,7 +1026,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.clearTimeout(holdTimer)
   lookRun++
   titleRun++
   playRun++
@@ -1203,6 +1144,14 @@ watch(feedKey, (key) => {
           <button class="am-btn" type="button" @click="toSearch">
             <TileMark name="search" />Найти аниме
           </button>
+          <button
+            class="am-btn am-btn--soft am-tonight-open"
+            type="button"
+            aria-haspopup="dialog"
+            @click="tonight = true"
+          >
+            <TonightGlyph name="popcorn" />Что посмотреть сегодня?
+          </button>
         </div>
         <HomeSplashActions
           :catalog-loading="busy"
@@ -1211,6 +1160,13 @@ watch(feedKey, (key) => {
         />
       </div>
     </section>
+    <TonightDialog
+      phone
+      v-if="tonight"
+      :local="homeCandidates"
+      @close="tonight = false"
+      @open="openTonightAnime"
+    />
     <RecentEpisodes v-if="!picked" />
     <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
@@ -1239,14 +1195,8 @@ watch(feedKey, (key) => {
           :play="row.play"
           :adult="row.adult"
           :regulated="row.regulated"
-          @open="openShelf(row.mediaId)"
-          @pointerdown="
-            holdStart({ mediaId: row.mediaId, title: row.title, canHide: false }, $event)
-          "
-          @pointermove="holdMove"
-          @pointerup="holdEnd"
-          @pointercancel="holdEnd"
-          @pointerleave="holdEnd"
+          @open="open(row.mediaId)"
+          v-on="pressEvents(row)"
         />
       </HomeRail>
     </section>
@@ -1258,16 +1208,7 @@ watch(feedKey, (key) => {
       :to-ask="playAskOf"
       @lists="navigate('lists')"
     >
-      <HomeDiscoveryTile
-        :row="row"
-        @open="openShelf(row.mediaId)"
-        @contextmenu.prevent="press = { mediaId: row.mediaId, title: row.title, canHide: false }"
-        @pointerdown="holdStart({ mediaId: row.mediaId, title: row.title, canHide: false }, $event)"
-        @pointermove="holdMove"
-        @pointerup="holdEnd"
-        @pointercancel="holdEnd"
-        @pointerleave="holdEnd"
-      />
+      <HomeDiscoveryTile :row="row" @open="open(row.mediaId)" />
     </HomePlans>
     <section v-if="!picked && calendarDays.length > 0" class="am-discovery am-cal">
       <div class="am-cal__bar">
@@ -1335,14 +1276,8 @@ watch(feedKey, (key) => {
           :regulated="row.regulated"
           :own="row.own"
           :done="row.done"
-          @open="openShelf(row.mediaId)"
-          @pointerdown="
-            holdStart({ mediaId: row.mediaId, title: row.title, canHide: false }, $event)
-          "
-          @pointermove="holdMove"
-          @pointerup="holdEnd"
-          @pointercancel="holdEnd"
-          @pointerleave="holdEnd"
+          @open="open(row.mediaId)"
+          v-on="pressEvents(row)"
         />
       </HomeRail>
 
@@ -1420,15 +1355,8 @@ watch(feedKey, (key) => {
             :play="row.play"
             :adult="row.adult"
             :regulated="row.regulated"
-            @open="openShelf(row.mediaId)"
-            @contextmenu.prevent="press = { mediaId: row.mediaId, title: row.title, canHide: true }"
-            @pointerdown="
-              holdStart({ mediaId: row.mediaId, title: row.title, canHide: true }, $event)
-            "
-            @pointermove="holdMove"
-            @pointerup="holdEnd"
-            @pointercancel="holdEnd"
-            @pointerleave="holdEnd"
+            @open="open(row.mediaId)"
+            v-on="pressEvents(row, true)"
           />
         </HomeRail>
       </section>
@@ -1459,15 +1387,8 @@ watch(feedKey, (key) => {
             :play="row.play"
             :adult="row.adult"
             :regulated="row.regulated"
-            @open="openShelf(row.mediaId)"
-            @contextmenu.prevent="press = { mediaId: row.mediaId, title: row.title, canHide: true }"
-            @pointerdown="
-              holdStart({ mediaId: row.mediaId, title: row.title, canHide: true }, $event)
-            "
-            @pointermove="holdMove"
-            @pointerup="holdEnd"
-            @pointercancel="holdEnd"
-            @pointerleave="holdEnd"
+            @open="open(row.mediaId)"
+            v-on="pressEvents(row, true)"
           />
         </ul>
 
@@ -1549,6 +1470,13 @@ watch(feedKey, (key) => {
 </template>
 
 <style scoped>
+.am-splash__shortcuts .am-tonight-open {
+  grid-column: 1 / -1;
+}
+.am-tonight-open .tonight-glyph {
+  width: 20px;
+  height: 20px;
+}
 .am-home {
   gap: 12px;
   min-width: 0;

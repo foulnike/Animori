@@ -113,6 +113,7 @@ function seen(): void {
         :key="brief.mediaId"
         v-seen="() => discovery.seen(brief)"
         :row="discovery.row(brief)"
+        :look="brief"
         :rank="rank"
         @open="openTitle"
       />
@@ -152,6 +153,7 @@ function seen(): void {
         :key="brief.mediaId"
         v-seen="() => discovery.seen(brief)"
         :row="discovery.row(brief)"
+        :look="brief"
         :rank="rank"
         @open="openTitle"
       />
