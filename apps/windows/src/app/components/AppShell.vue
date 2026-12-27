@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Рамка окна — рельс меню, шапка, сменный экран; о экранах знает только имена из routes.ts. Рельс всегда сложен: раскрывается под курсором или фокусом поверх сетки; мышью фокус снимается сразу.
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { visualTheme } from '../appearance'
 import { currentRoute, goBack, navigate, navDirection } from '../router'
@@ -9,6 +9,7 @@ import { flushTierLists } from '../screens/tier-lists'
 
 import AppMark from './AppMark.vue'
 import TileMark from './TileMark.vue'
+import WindowControls from './WindowControls.vue'
 
 const version = __ANIMORI_VERSION__
 
@@ -36,6 +37,7 @@ const canGoBack = computed(() => BACK_SCREENS.includes(active.value))
 
 /** Прокрутка каждого экрана: возврат с карточки не должен выбрасывать к началу списка. */
 const scrollByScreen = new Map<string, number>()
+const atTop = ref(window.scrollY <= 4)
 
 /** Сколько раз пробуем вернуть прокрутку: экран растёт порциями — заглушки, полки, картинки. */
 const SCROLL_TRIES = 20
@@ -82,6 +84,7 @@ function restoreScroll(top: number): void {
 
 // post: место возвращается после отрисовки нового экрана, иначе прокручивать некуда.
 function rememberScroll(): void {
+  atTop.value = window.scrollY <= 4
   scrollByScreen.set(active.value, window.scrollY)
 }
 
@@ -162,7 +165,7 @@ async function onReload(): Promise<void> {
     </aside>
 
     <div class="am-body">
-      <header class="am-top">
+      <header class="am-top" :class="{ 'am-top--start': atTop }" data-tauri-drag-region>
         <button
           v-if="canGoBack"
           v-tip="'Назад'"
@@ -176,7 +179,7 @@ async function onReload(): Promise<void> {
           </svg>
           <span class="am-top__word">Назад</span>
         </button>
-        <h1 class="am-top__title">{{ title }}</h1>
+        <h1 class="am-top__title" data-tauri-drag-region>{{ title }}</h1>
 
         <button
           v-tip="'Перезагрузить окно'"
@@ -187,6 +190,7 @@ async function onReload(): Promise<void> {
         >
           <TileMark name="reload" class="am-top__reload-mark" />
         </button>
+        <WindowControls />
       </header>
 
       <main class="am-view">
@@ -208,6 +212,7 @@ async function onReload(): Promise<void> {
 <style scoped>
 /* Колонка сохраняет ширину сложенного рельса при раскрытии меню. */
 .am-shell {
+  --am-feature-top: 52px;
   display: grid;
   grid-template-columns: var(--am-side-slim) minmax(0, 1fr);
   min-height: 100vh;
@@ -228,7 +233,7 @@ async function onReload(): Promise<void> {
   gap: 16px;
   width: var(--am-side-slim);
   height: 100vh;
-  padding: 18px var(--am-side-pad) 16px;
+  padding: 7px var(--am-side-pad) 16px;
   overflow: clip;
   border-right: 1px solid var(--am-line-soft);
   transition: width var(--am-mid) var(--am-ease);
@@ -401,8 +406,10 @@ async function onReload(): Promise<void> {
   display: flex;
   gap: 12px;
   align-items: center;
-  padding-block: 14px;
-  padding-inline: var(--am-page-gutter);
+  height: var(--am-feature-top);
+  flex-shrink: 0;
+  padding-inline-start: var(--am-page-gutter);
+  user-select: none;
 }
 
 /* Граница шапки — перетекание вниз, а не линия: жёсткий край резал плитки пополам.
@@ -416,6 +423,33 @@ async function onReload(): Promise<void> {
   -webkit-mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
   pointer-events: none;
+  transition: opacity var(--am-fast) var(--am-ease);
+}
+
+.am-shell--feature:has(.am-hero) .am-top--start::before {
+  opacity: 0;
+}
+
+.am-shell--feature:has(.am-hero) .am-top::after {
+  position: absolute;
+  inset: 0 0 -48px;
+  content: '';
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--am-bg) 86%, transparent),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity var(--am-fast) var(--am-ease);
+}
+
+.am-shell--feature:has(.am-hero) .am-top--start::after {
+  opacity: 1;
+}
+
+.am-shell--feature .am-top--start .am-top__reload {
+  color: var(--am-text);
 }
 
 .am-top > * {
@@ -511,10 +545,6 @@ async function onReload(): Promise<void> {
   padding: clamp(16px, 1.6vw, 30px) var(--am-page-gutter) 72px;
 }
 
-.am-shell--compact .am-top {
-  padding-block-end: 4px;
-}
-
 .am-shell--compact .am-top::before {
   inset-block-end: -10px;
 }
@@ -539,8 +569,8 @@ async function onReload(): Promise<void> {
   min-height: 0;
 }
 
-.am-shell--player .am-top {
-  flex-shrink: 0;
+:global(body:has(.am-play--wide) .am-top) {
+  visibility: hidden;
 }
 
 .am-shell--player .am-view {
@@ -551,15 +581,6 @@ async function onReload(): Promise<void> {
 .am-shell--player .am-view__hold {
   display: flex;
   flex-direction: column;
-}
-
-.am-shell--feature {
-  --am-feature-top: 60px;
-}
-
-.am-shell--feature .am-top {
-  min-height: var(--am-feature-top);
-  padding-block: 8px;
 }
 
 .am-shell--feature .am-view {
