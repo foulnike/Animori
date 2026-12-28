@@ -14,6 +14,7 @@ import { Logger } from '@/utils/logger'
 import EmptyMark from '../components/EmptyMark.vue'
 import ListSearch from '../components/ListSearch.vue'
 import MediaTile from '../components/MediaTile.vue'
+import TileMark from '../components/TileMark.vue'
 import { navigate } from '../router'
 import { searchWord } from '../search-keep'
 import { toPlayAsk, toTileRow, type TileRow } from '../tile-row'
@@ -34,7 +35,35 @@ const SEEN_PAUSE_MS = 200
 const HOLD_COUNT = 12
 
 // Слово переживает показ экрана: возврат с карточки не откатывает запрос.
-const word = searchWord
+const props = defineProps<{ mini?: boolean }>()
+const word = props.mini ? ref('') : searchWord
+const host = ref<HTMLElement | null>(null)
+const drawer = ref<HTMLElement | null>(null)
+const expanded = ref(false)
+const visible = computed(() => !props.mini || (expanded.value && !!asked.value))
+
+function dismissOutside(event: Event): void {
+  if (event.target instanceof Node && !host.value?.contains(event.target)) expanded.value = false
+}
+
+function onKey(event: KeyboardEvent): void {
+  if (!props.mini || event.isComposing) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    host.value?.querySelector('input')?.focus({ preventScroll: true })
+    expanded.value = false
+  } else if (event.key === 'ArrowDown' && event.target instanceof HTMLInputElement) {
+    event.preventDefault()
+    expanded.value = true
+    drawer.value?.querySelector<HTMLButtonElement>('.am-tile__hit')?.focus()
+  }
+}
+
+function showAll(): void {
+  searchWord.value = asked.value
+  navigate('search')
+}
 const rows = ref<TileRow[]>([])
 const busy = ref(false)
 const trouble = ref(false)
@@ -255,12 +284,14 @@ async function search(add = false, force = false): Promise<void> {
 
 /** Набор слова: запрос уходит после паузы, а не на каждую букву. */
 function onType(value: string): void {
+  expanded.value = true
   const previous = asked.value
   word.value = value
   if (asked.value === previous) return
   if (timer !== null) clearTimeout(timer)
   timer = null
 
+  if (drawer.value) drawer.value.scrollTop = 0
   // Запрос мог ещё идти, пока человек вводит новое слово.
   drop()
   if (!searchable.value) return
@@ -273,6 +304,7 @@ function onType(value: string): void {
 
 /** Enter: спросить набранное немедленно и как есть. Так ищут короткие имена и повторяют после отказа. */
 function onEnter(): void {
+  expanded.value = true
   if (busy.value || !asked.value) return
   if (timer !== null) clearTimeout(timer)
   timer = null
@@ -292,13 +324,19 @@ function open(mediaId: number): void {
 }
 
 onMounted(() => {
+  if (props.mini) {
+    document.addEventListener('pointerdown', dismissOutside, true)
+    document.addEventListener('focusin', dismissOutside)
+    // На главной список уже поднимается при загрузке полок.
+    return
+  }
   void (async () => {
     // Поиск бывает первым экраном запуска: без подъёма снимка память пуста, и своих меток на постерах не будет даже при полном списке на диске.
     try {
       await initCollection()
       redraw()
       // Возврат со слова в строке: выдача собирается заново по нему же.
-      if (asked.value !== '' && timer === null) void search()
+      if (asked.value !== '' && timer === null && !lastAsked.value) void search(false, true)
     } catch (e) {
       Logger('WARN', 'Поиск: свой список поднять не вышло', e)
     }
@@ -306,6 +344,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', dismissOutside, true)
+  document.removeEventListener('focusin', dismissOutside)
   if (timer !== null) clearTimeout(timer)
   timer = null
 
@@ -322,17 +362,25 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="am-page am-search" aria-label="Поиск по каталогу">
-    <header class="am-search__toolbar">
+  <section
+    ref="host"
+    class="am-search"
+    :class="{ 'am-search--mini': mini, 'am-page': !mini, 'am-search--open': mini && visible }"
+    aria-label="Поиск по каталогу"
+    @keydown="onKey"
+  >
+    <div class="am-search__toolbar" @focusin="expanded = true" @click="expanded = true">
       <ListSearch
-        label="Название аниме"
+        :label="mini ? 'Найти аниме' : 'Название аниме'"
+        :expanded="mini ? visible : undefined"
         :model-value="word"
-        :count="rows.length > 0 ? countText : undefined"
+        :count="!mini && rows.length > 0 ? countText : undefined"
         :count-hint="countTip"
         @update:model-value="onType"
         @submit="onEnter"
       />
       <button
+        v-if="!mini"
         class="am-btn am-btn--soft am-search__button"
         type="button"
         :disabled="!asked || busy"
@@ -340,79 +388,103 @@ onBeforeUnmount(() => {
       >
         Найти
       </button>
-    </header>
-
-    <div v-settle-layout class="am-search__results" :aria-busy="waiting">
-      <ul
-        v-if="waiting && rows.length === 0"
-        class="am-grid am-search__grid"
-        aria-label="Загрузка результатов"
-      >
-        <li v-for="n in HOLD_COUNT" :key="n" class="am-search__hold">
-          <span class="am-skeleton am-hold__art" />
-          <span class="am-skeleton am-search__hold-line" />
-        </li>
-      </ul>
-
-      <div v-else-if="!asked" class="am-empty am-search__empty">
-        <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-        <h2>Начните вводить название</h2>
-      </div>
-
-      <div v-else-if="trouble && rows.length === 0" class="am-empty am-search__empty">
-        <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-        <h2>Каталог не ответил</h2>
-        <button class="am-btn am-search__button" type="button" @click="onEnter">Повторить</button>
-      </div>
-
-      <div v-else-if="short" class="am-empty am-search__empty">
-        <span class="am-empty__mark"><EmptyMark name="keyboard" /></span>
-        <p>Автопоиск начинается от {{ MIN_WORD_LEN }} символов. Enter запускает поиск сразу.</p>
-      </div>
-
-      <div v-else-if="rows.length === 0" class="am-empty am-search__empty">
-        <span class="am-empty__mark"><EmptyMark name="magnifier" /></span>
-        <h2>Ничего не найдено</h2>
-      </div>
-
-      <ul v-else v-settle-layout class="am-grid am-search__grid">
-        <MediaTile
-          v-for="row in rows"
-          :key="row.mediaId"
-          v-seen="() => onSeen(row.mediaId)"
-          :title="row.title"
-          :facts="row.facts"
-          :cover="row.cover"
-          :color="row.color"
-          :score="row.score"
-          :list-status="row.listStatus"
-          :repeat="row.repeat"
-          :note="row.note"
-          :own="row.own"
-          :done="row.done"
-          :ongoing="row.ongoing"
-          :soon="row.soon"
-          :play="row.play"
-          :adult="row.adult"
-          :regulated="row.regulated"
-          @open="open(row.mediaId)"
-        />
-      </ul>
-
-      <div v-if="hasNext" class="am-search__more">
-        <p v-if="trouble" class="am-search__message" role="status">
-          Не удалось загрузить следующую страницу.
-        </p>
-        <button
-          class="am-btn am-btn--soft am-search__button"
-          type="button"
-          :disabled="busy"
-          @click="onMore"
-        >
-          {{ busy ? 'Загрузка…' : trouble ? 'Повторить' : 'Показать ещё' }}
-        </button>
-      </div>
     </div>
+
+    <Transition :name="mini ? 'am-drawer' : undefined">
+      <div
+        v-if="visible"
+        ref="drawer"
+        :id="mini ? 'home-search-results' : undefined"
+        :role="mini ? 'dialog' : undefined"
+        :aria-label="mini ? 'Результаты поиска' : undefined"
+        v-settle-layout
+        class="am-search__results"
+        :aria-busy="waiting"
+      >
+        <div v-if="mini && (rows.length || waiting)" class="am-search__summary">
+          <strong>Результаты</strong>
+          <span v-if="rows.length" v-tip="countTip" class="am-search__count">{{ countText }}</span>
+          <button v-if="rows.length" type="button" class="am-search__all" @click="showAll">
+            Все результаты <TileMark name="chevron" />
+          </button>
+          <span v-else role="status" class="am-search__loading">Поиск…</span>
+        </div>
+        <ul
+          v-if="waiting && rows.length === 0"
+          class="am-grid am-search__grid"
+          aria-label="Загрузка результатов"
+        >
+          <li v-for="n in mini ? 4 : HOLD_COUNT" :key="n" class="am-search__hold">
+            <span class="am-skeleton am-hold__art" />
+            <span class="am-skeleton am-search__hold-line" />
+          </li>
+        </ul>
+
+        <div v-else-if="!asked" class="am-empty am-search__empty">
+          <span v-if="!mini" class="am-empty__mark"><EmptyMark name="magnifier" /></span>
+          <h2>Начните вводить название</h2>
+        </div>
+
+        <div v-else-if="trouble && rows.length === 0" class="am-empty am-search__empty">
+          <span v-if="!mini" class="am-empty__mark"><EmptyMark name="magnifier" /></span>
+          <h2>Каталог не ответил</h2>
+          <button class="am-btn am-search__button" type="button" @click="onEnter">Повторить</button>
+        </div>
+
+        <div v-else-if="short" class="am-empty am-search__empty">
+          <p v-if="mini">Нажмите <kbd>Enter</kbd> для поиска короткого названия</p>
+          <template v-else>
+            <span class="am-empty__mark"><EmptyMark name="keyboard" /></span>
+            <p>
+              Автопоиск начинается от {{ MIN_WORD_LEN }} символов. Enter запускает поиск сразу.
+            </p></template
+          >
+        </div>
+
+        <div v-else-if="rows.length === 0" class="am-empty am-search__empty">
+          <span v-if="!mini" class="am-empty__mark"><EmptyMark name="magnifier" /></span>
+          <h2>Ничего не найдено</h2>
+        </div>
+
+        <ul v-else v-settle-layout class="am-grid am-search__grid">
+          <MediaTile
+            v-for="row in rows"
+            :key="row.mediaId"
+            v-seen="() => onSeen(row.mediaId)"
+            :title="row.title"
+            :facts="row.facts"
+            :cover="row.cover"
+            :color="row.color"
+            :score="row.score"
+            :list-status="row.listStatus"
+            :repeat="row.repeat"
+            :note="row.note"
+            :own="row.own"
+            :done="row.done"
+            :ongoing="row.ongoing"
+            :soon="row.soon"
+            :play="row.play"
+            :adult="row.adult"
+            :regulated="row.regulated"
+            @open="open(row.mediaId)"
+          />
+        </ul>
+
+        <div v-if="hasNext" class="am-search__more">
+          <p v-if="trouble" class="am-search__message" role="status">
+            Не удалось загрузить следующую страницу.
+          </p>
+          <button
+            class="am-btn am-btn--soft am-search__button"
+            type="button"
+            :disabled="busy"
+            @click="onMore"
+          >
+            {{ busy ? 'Загрузка…' : trouble ? 'Повторить' : 'Показать ещё' }}
+          </button>
+        </div>
+      </div>
+    </Transition>
   </section>
 </template>
 
@@ -486,5 +558,167 @@ onBeforeUnmount(() => {
 .am-search__message {
   color: var(--am-dim);
   font-size: 13px;
+}
+
+.am-search--mini .am-search__toolbar {
+  width: min(100%, clamp(300px, 25vw, 396px));
+  margin-inline: auto;
+  pointer-events: auto;
+}
+
+.am-search--mini:focus-within .am-search__toolbar,
+.am-search--open .am-search__toolbar {
+  width: 100%;
+}
+
+.am-search--mini .am-list-search {
+  min-height: 34px;
+  padding-inline: 12px 6px;
+  background: color-mix(in srgb, var(--am-bg) 64%, var(--am-glass));
+  backdrop-filter: blur(var(--am-blur));
+  border: 1px solid var(--am-fill-3);
+  border-radius: 6px;
+  transition:
+    background var(--am-fast),
+    border-color var(--am-fast);
+}
+
+.am-search--mini .am-list-search:hover {
+  border-color: var(--am-faint);
+}
+
+.am-search--mini .am-list-search:focus-within {
+  border-color: color-mix(in srgb, var(--am-accent) 54%, var(--am-line));
+  background: var(--am-panel);
+}
+
+.am-search--mini :deep(.am-list-search > .am-tile-mark) {
+  color: var(--am-dim);
+}
+
+.am-search--mini :deep(.am-list-search:focus-within > .am-tile-mark) {
+  color: var(--am-accent);
+}
+
+.am-search--open .am-list-search {
+  background: var(--am-panel);
+  border-radius: 8px 8px 0 0;
+  border-bottom-color: var(--am-line-soft);
+}
+
+.am-search--mini .am-search__results {
+  position: absolute;
+  inset: 100% 0 auto;
+  pointer-events: auto;
+  max-height: min(72vh, 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  padding: 0 16px 16px;
+  border: 1px solid var(--am-fill-3);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  background: var(--am-panel);
+  box-shadow: var(--am-sh-2);
+  scrollbar-width: thin;
+}
+
+.am-search--mini .am-search__grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px 12px;
+}
+
+@container (width < 590px) {
+  .am-search--mini .am-search__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .am-search__hold:nth-child(4) {
+    display: none;
+  }
+}
+
+.am-search--mini .am-search__empty {
+  min-height: 62px;
+  justify-content: center;
+  padding: 16px 0 0;
+}
+
+.am-search__empty kbd {
+  font: inherit;
+  color: var(--am-text);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--am-fill-2);
+  border: 1px solid var(--am-edge);
+}
+
+.am-search__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+}
+
+.am-search__summary strong,
+.am-search--mini .am-search__empty h2 {
+  font: 700 19px/1.2 var(--am-display-serif);
+  letter-spacing: -0.02em;
+}
+
+.am-search__count,
+.am-search__loading {
+  color: var(--am-dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.am-search__loading,
+.am-search__all {
+  margin-inline-start: auto;
+}
+
+.am-search__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 6px;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--am-dim);
+  background: transparent;
+  cursor: pointer;
+}
+
+.am-search__all .am-tile-mark {
+  color: inherit;
+  width: 14px;
+}
+
+.am-search__all:is(:hover, :focus-visible) {
+  color: var(--am-text);
+  background: var(--am-fill-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .am-search--mini .am-search__toolbar {
+    transition: width 220ms var(--am-ease);
+  }
+  .am-drawer-enter-active,
+  .am-drawer-leave-active {
+    transition:
+      opacity 140ms ease,
+      transform 180ms var(--am-ease);
+  }
+  .am-drawer-enter-from,
+  .am-drawer-leave-to {
+    opacity: 0;
+    transform: translateY(-4px);
+    pointer-events: none;
+  }
 }
 </style>

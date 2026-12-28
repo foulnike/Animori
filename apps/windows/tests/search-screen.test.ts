@@ -103,3 +103,43 @@ it('показывает короткий запрос по Enter, отбрас�
     resetMockBridge()
   }
 })
+
+it('мини-поиск оставляет запрос вкладки, закрывается по Escape и клику снаружи', async () => {
+  installMockBridge()
+  searchWord.value = 'Сохранённый запрос'
+  vi.mocked(searchCatalog)
+    .mockClear()
+    .mockResolvedValueOnce({ items: [brief], hasNext: false, total: 1 })
+  const host = document.createElement('main')
+  document.body.append(host)
+  const app = createApp(SearchScreen, { mini: true })
+  for (const name of ['tip', 'seen', 'settle-layout']) app.directive(name, () => undefined)
+  app.mount(host)
+  try {
+    const field = host.querySelector('input')!
+    field.focus()
+    expect(host.querySelector('#home-search-results')).toBeNull()
+    field.value = '86'
+    field.dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(searchCatalog).not.toHaveBeenCalled()
+    field.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }))
+    await vi.waitFor(() => expect(host.querySelector('.am-tile__name')?.textContent).toBe('86'))
+    expect(searchWord.value).toBe('Сохранённый запрос')
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(field.getAttribute('aria-expanded')).toBe('false')
+    field.click()
+    await nextTick()
+    expect(field.getAttribute('aria-expanded')).toBe('true')
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await nextTick()
+    expect(field.getAttribute('aria-expanded')).toBe('false')
+    expect(searchCatalog).toHaveBeenCalledTimes(1)
+  } finally {
+    app.unmount()
+    host.remove()
+    searchWord.value = ''
+    resetMockBridge()
+  }
+})

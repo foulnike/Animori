@@ -1240,9 +1240,6 @@ watch(feedKey, (key) => {
           >
             <TonightGlyph name="popcorn" /> Что посмотреть сегодня?
           </button>
-          <button class="am-btn am-btn--text am-hey__search" type="button" @click="toSearch">
-            Найти аниме
-          </button>
         </div>
         <TonightDialog
           v-if="tonight"
@@ -1715,18 +1712,13 @@ watch(feedKey, (key) => {
   gap: 10px;
 }
 
-.am-hey__lists::before,
-.am-hey__search::before {
+.am-hey__lists::before {
   content: '';
   flex: none;
   width: 19px;
   height: 19px;
   background: currentcolor;
   mask: url('./home-actions.png') left center / 200% 100% no-repeat;
-}
-
-.am-hey__search::before {
-  mask-position: right center;
 }
 
 .am-hey__acts .am-btn--soft {

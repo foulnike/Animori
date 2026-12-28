@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Рамка окна — рельс меню, шапка, сменный экран; о экранах знает только имена из routes.ts. Рельс всегда сложен: раскрывается под курсором или фокусом поверх сетки; мышью фокус снимается сразу.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { visualTheme } from '../appearance'
 import { currentRoute, goBack, navigate, navDirection } from '../router'
@@ -12,6 +12,7 @@ import AppMark from './AppMark.vue'
 import TileMark from './TileMark.vue'
 import WindowControls from './WindowControls.vue'
 
+const CatalogSearch = defineAsyncComponent(() => import('../screens/SearchScreen.vue'))
 const version = __ANIMORI_VERSION__
 
 const active = computed(() => currentRoute.value.name)
@@ -181,6 +182,8 @@ async function onReload(): Promise<void> {
           <span class="am-top__word">Назад</span>
         </button>
         <h1 class="am-top__title" data-tauri-drag-region>{{ title }}</h1>
+
+        <CatalogSearch v-if="active === 'home'" mini />
 
         <button
           v-tip="'Перезагрузить окно'"
@@ -456,6 +459,16 @@ async function onReload(): Promise<void> {
 .am-top > * {
   position: relative;
   z-index: 1;
+}
+
+.am-top > .am-search--mini {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  --search-span: min(708px, calc(100% - 424px));
+  width: var(--search-span);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .am-top__back {

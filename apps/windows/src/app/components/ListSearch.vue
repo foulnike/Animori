@@ -3,7 +3,15 @@ import { ref } from 'vue'
 
 import TileMark from './TileMark.vue'
 
-defineProps<{ label: string; count?: number | string; countHint?: string }>()
+withDefaults(
+  defineProps<{
+    label: string
+    expanded?: boolean | undefined
+    count?: number | string
+    countHint?: string
+  }>(),
+  { expanded: undefined, count: undefined, countHint: undefined },
+)
 const emit = defineEmits<{ submit: [] }>()
 const query = defineModel<string>({ required: true })
 const field = ref<HTMLInputElement | null>(null)
@@ -24,6 +32,10 @@ function clear(): void {
       type="search"
       :aria-label="label"
       :placeholder="label"
+      :role="expanded === undefined ? undefined : 'combobox'"
+      :aria-haspopup="expanded === undefined ? undefined : 'dialog'"
+      :aria-expanded="expanded"
+      :aria-controls="expanded ? 'home-search-results' : undefined"
       @keyup.enter="emit('submit')"
     />
     <span
