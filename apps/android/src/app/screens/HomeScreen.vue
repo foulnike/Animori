@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HomeArtCredit from '../../../../../packages/discovery/HomeArtCredit.vue'
 import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import '../../../../../packages/discovery/shelves/shelf-headings.css'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
@@ -1097,6 +1098,7 @@ watch(feedKey, (key) => {
             />
           </Transition>
           <div class="am-home-hero__veil" />
+          <HomeArtCredit :media-id="hero.mediaId" />
           <button
             class="am-home-hero__open"
             type="button"
@@ -1628,6 +1630,16 @@ watch(feedKey, (key) => {
   outline: 2px solid var(--am-accent);
   outline-offset: -3px;
 }
+.am-home-hero__slide .am-art-credit {
+  right: clamp(12px, 3.4vw, 18px);
+  bottom: calc(clamp(12px, 3.4vw, 18px) - 4px);
+  font-size: 10px;
+}
+.am-art-credit ~ .am-home-hero__dots {
+  margin-right: 104px;
+  justify-content: flex-start;
+}
+
 .am-home-hero__dots {
   display: flex;
   grid-column: 1 / -1;

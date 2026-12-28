@@ -61,8 +61,8 @@ const collection = [
     format: 'MOVIE',
     length: '107 мин',
     score: 8.6,
-    focus: '51% 48%',
-    artWidth: '65%',
+    focus: '50% 50%',
+    artWidth: '79%',
     tint: '#3751a5',
     tags: [
       {
@@ -83,9 +83,9 @@ const collection = [
     format: 'TV',
     length: '37 серий',
     score: 8.4,
-    focus: '53% 14%',
-    artWidth: '74%',
-    tint: '#923747',
+    focus: '51% 9%',
+    artWidth: '75%',
+    tint: '#832339',
     tags: [],
   },
   {

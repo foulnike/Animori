@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HomeArtCredit from '../../../../../packages/discovery/HomeArtCredit.vue'
 import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import '../../../../../packages/discovery/shelves/shelf-headings.css'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
@@ -1134,6 +1135,7 @@ watch(feedKey, (key) => {
       class="am-hero"
       :style="{ '--hero-tint': hero.tint, '--am-hero-duration': `${HERO_STEP_MS}ms` }"
     >
+      <HomeArtCredit :media-id="hero.mediaId" />
       <Transition name="am-hero-image">
         <HomeHeroArt v-if="hero" :key="hero.mediaId" class="am-hero__art" :slide="hero" />
       </Transition>
@@ -2179,6 +2181,20 @@ watch(feedKey, (key) => {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   text-overflow: ellipsis;
+}
+
+.am-home--standard .am-hero .am-art-credit {
+  right: var(--am-page-gutter);
+  bottom: 17px;
+  transition: transform var(--am-mid) var(--am-ease);
+}
+.am-home--standard .am-hero:is(:hover, :focus-within) .am-art-credit {
+  transform: translateX(-86px);
+}
+@media (hover: none) {
+  .am-home--standard .am-hero .am-art-credit {
+    transform: translateX(-86px);
+  }
 }
 
 .am-hero__navigation {

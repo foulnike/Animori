@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HomeArtCredit from '../../../../../packages/discovery/HomeArtCredit.vue'
 import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import '../../../../../packages/discovery/shelves/shelf-headings.css'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
@@ -1003,6 +1004,7 @@ watch(feedKey, () => {
           <HomeHeroArt v-if="hero" :key="hero.mediaId" class="am-home-hero__art" :slide="hero" />
         </Transition>
         <div class="am-home-hero__veil" />
+        <HomeArtCredit :media-id="hero.mediaId" />
         <div class="am-home-hero__body">
           <h1
             id="am-home-hero-title"
@@ -1457,6 +1459,12 @@ watch(feedKey, () => {
     ),
     linear-gradient(0deg, var(--am-panel), transparent 44%);
 }
+.am-home-hero .am-art-credit {
+  right: 2%;
+  bottom: 10px;
+  font-size: clamp(14px, 1.1vw, 23px);
+}
+
 .am-home-hero__body {
   position: relative;
   z-index: 2;
