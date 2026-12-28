@@ -149,7 +149,7 @@ small,
   background: var(--am-fill-1);
   flex: none;
 }
-.cover img {
+.cover .franchise-cover-image {
   display: block;
   width: 100%;
   height: 100%;

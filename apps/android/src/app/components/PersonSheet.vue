@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogImage from '../../../../../packages/discovery/shelves/CatalogImage.vue'
 import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Окошко персонажа или автора поверх интерфейса. Слой окошка подменяем (app/person-layer.ts), поэтому загрузка висит и на смене свойства.
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
@@ -426,16 +427,12 @@ onBeforeUnmount(() => {
       <div ref="box" class="am-sheet__body">
         <div class="am-ps-top">
           <div class="am-ps-portrait">
-            <img
-              v-if="largeImage()"
+            <CatalogImage
               class="am-ps-portrait__img"
-              :src="largeImage()!"
+              :src="largeImage()"
               :alt="fullName()"
               decoding="async"
             />
-            <span v-else class="am-ps-portrait__img am-ps-portrait__img--empty" aria-hidden="true">
-              {{ fullName().slice(0, 1) }}
-            </span>
           </div>
 
           <div class="am-ps-names">
@@ -519,17 +516,13 @@ onBeforeUnmount(() => {
               type="button"
               @click="openWork(work.mediaId)"
             >
-              <img
-                v-if="work.cover"
+              <CatalogImage
                 class="am-ps-work__art"
                 :src="work.cover"
                 :alt="workName(work)"
                 loading="lazy"
                 decoding="async"
               />
-              <span v-else class="am-ps-work__art am-ps-work__art--empty" aria-hidden="true">
-                {{ workName(work).slice(0, 1) }}
-              </span>
               <span class="am-ps-work__name">{{ workName(work) }}</span>
               <span v-if="work.year" class="am-ps-work__year">{{ work.year }}</span>
             </button>
@@ -545,17 +538,13 @@ onBeforeUnmount(() => {
               type="button"
               @click="openVoice(va)"
             >
-              <img
-                v-if="va.image?.medium || va.image?.large"
+              <CatalogImage
                 class="am-ps-va__art"
-                :src="(va.image.medium ?? va.image.large)!"
+                :src="va.image?.medium ?? va.image?.large"
                 :alt="va.name.full"
                 loading="lazy"
                 decoding="async"
               />
-              <span v-else class="am-ps-va__art am-ps-va__art--empty" aria-hidden="true">
-                {{ va.name.full.slice(0, 1) }}
-              </span>
               <span class="am-ps-va__name">{{ vaName(va) }}</span>
               <!-- Стрелка нарисована, а не набрана знаком → из шрифта: глиф шёл тоньше остального интерфейса. -->
               <span class="am-ps-va__go" aria-hidden="true">
@@ -662,13 +651,6 @@ onBeforeUnmount(() => {
   background: var(--am-fill-2);
   border: 1px solid var(--am-line-soft);
   border-radius: var(--am-poster-radius);
-}
-
-.am-ps-portrait__img--empty {
-  display: grid;
-  place-items: center;
-  font-size: 32px;
-  color: var(--am-faint);
 }
 
 .am-ps-names {
@@ -783,13 +765,6 @@ onBeforeUnmount(() => {
     transform var(--am-fast) var(--am-ease);
 }
 
-.am-ps-work__art--empty {
-  display: grid;
-  place-items: center;
-  font-size: 26px;
-  color: var(--am-faint);
-}
-
 .am-ps-work:hover:where(:not(.am-lite *)) .am-ps-work__art,
 .am-ps-work:focus-visible .am-ps-work__art {
   border-color: rgb(var(--am-accent-rgb) / 0.55);
@@ -871,13 +846,6 @@ onBeforeUnmount(() => {
   object-fit: cover;
   background: var(--am-fill-2);
   border-radius: var(--am-r-cap);
-}
-
-.am-ps-va__art--empty {
-  display: grid;
-  place-items: center;
-  font-size: 16px;
-  color: var(--am-faint);
 }
 
 .am-ps-va__name {

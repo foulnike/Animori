@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogImage from '../../../../../packages/discovery/shelves/CatalogImage.vue'
 import FranchiseTimeline from '../../../../../packages/discovery/shelves/FranchiseTimeline.vue'
 import { vPosterArrival } from '../../../../../packages/discovery/poster-motion'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
@@ -194,16 +195,12 @@ watch(card, (now) => {
             <div class="am-hero__lead">
               <!-- Постер и оценки площадок одной колонкой: ярлычки стоят под картинкой и по её ширине, как подпись. -->
               <div class="am-hero__stack">
-                <img
-                  v-if="card.cover"
+                <CatalogImage
                   class="am-hero__cover"
                   :src="card.cover"
                   :alt="mainTitle"
                   decoding="async"
                 />
-                <span v-else class="am-hero__cover am-hero__cover--empty" aria-hidden="true"
-                  >?</span
-                >
 
                 <!-- Площадка названа знаком, а не словом: так ярлычок вдвое короче, и три встают в ряд под постером. -->
                 <ul v-if="ratings.length > 0" class="am-hero__marks">

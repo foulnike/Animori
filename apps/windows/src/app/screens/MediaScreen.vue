@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogImage from '../../../../../packages/discovery/shelves/CatalogImage.vue'
 import FranchiseTimeline from '../../../../../packages/discovery/shelves/FranchiseTimeline.vue'
 import { vPosterArrival } from '../../../../../packages/discovery/poster-motion'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
@@ -176,19 +177,12 @@ watch(mediaId, () => {
               <!-- Постер и оценки площадок одной колонкой: ярлычки стоят под
                    картинкой и читаются её подписью, а не рядом пилюль у названия. -->
               <div class="am-hero__stack">
-                <img
-                  v-if="heroCover"
+                <CatalogImage
                   class="am-poster am-hero__cover"
                   :src="heroCover"
                   :alt="mainTitle"
                   decoding="async"
                 />
-                <span
-                  v-else
-                  class="am-poster am-hero__cover am-hero__cover--empty"
-                  aria-hidden="true"
-                  >?</span
-                >
 
                 <!-- Площадка названа знаком, а не словом: так ярлычок вдвое короче,
                      название осталось в подсказке. -->

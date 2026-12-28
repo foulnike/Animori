@@ -1,23 +1,23 @@
 <script setup lang="ts">
+import { isDefaultArt } from '../../../../../packages/discovery/shelves/catalog-art'
+import MissingArt from '../../../../../packages/discovery/shelves/MissingArt.vue'
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{ src?: string | null }>()
 const emit = defineEmits<{ failed: [url: string] }>()
 const shown = ref<string | null>(null)
 const failed = ref<string | null>(null)
+const source = computed(() => (isDefaultArt(props.src) ? null : props.src))
 const pending = computed(() => {
-  const url = props.src
+  const url = source.value
   return url && url !== shown.value && url !== failed.value ? url : null
 })
 const layers = computed(() => [shown.value, pending.value].filter((url): url is string => !!url))
 
-watch(
-  () => props.src,
-  (url) => {
-    failed.value = null
-    if (!url) shown.value = null
-  },
-)
+watch(source, (url) => {
+  failed.value = null
+  if (!url) shown.value = null
+})
 
 async function show(url: string, event: Event): Promise<void> {
   const image = event.currentTarget
@@ -36,7 +36,8 @@ function reject(url: string): void {
 
 <template>
   <span class="am-artwork" aria-hidden="true">
-    <slot v-if="!shown" name="placeholder" :pending="!!pending" />
+    <MissingArt v-if="isDefaultArt(src)" />
+    <slot v-else-if="!shown" name="placeholder" :pending="!!pending" />
     <TransitionGroup name="am-artwork">
       <img
         v-for="url in layers"

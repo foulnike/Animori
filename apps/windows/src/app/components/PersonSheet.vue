@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogImage from '../../../../../packages/discovery/shelves/CatalogImage.vue'
 import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Окошко персонажа или автора: русское докидывается фоном из person-title.ts и media-title.ts. Слой окошка подменяет человека ссылкой из описания, поэтому загрузка висит и на смене свойства.
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
@@ -480,20 +481,12 @@ onBeforeUnmount(() => {
       <div ref="box" class="am-card-window__body am-ps-body">
         <div class="am-ps-top">
           <div class="am-ps-portrait">
-            <img
-              v-if="largeImage()"
+            <CatalogImage
               class="am-poster am-ps-portrait__img"
-              :src="largeImage()!"
+              :src="largeImage()"
               alt=""
               decoding="async"
             />
-            <span
-              v-else
-              class="am-poster am-ps-portrait__img am-ps-portrait__img--empty"
-              aria-hidden="true"
-            >
-              {{ fullName().slice(0, 1) }}
-            </span>
           </div>
 
           <div class="am-ps-names">
@@ -609,21 +602,13 @@ onBeforeUnmount(() => {
                 type="button"
                 @click="openWork(work.mediaId)"
               >
-                <img
-                  v-if="work.cover"
+                <CatalogImage
                   class="am-poster am-ps-work__art"
                   :src="work.cover"
                   :alt="workName(work)"
                   loading="lazy"
                   decoding="async"
                 />
-                <span
-                  v-else
-                  class="am-poster am-ps-work__art am-ps-work__art--empty"
-                  aria-hidden="true"
-                >
-                  {{ workName(work).slice(0, 1) }}
-                </span>
                 <span class="am-ps-work__name">{{ workName(work) }}</span>
                 <span v-if="work.year" class="am-ps-work__year">{{ work.year }}</span>
               </button>
@@ -638,15 +623,11 @@ onBeforeUnmount(() => {
               type="button"
               @click="openCharacter(item)"
             >
-              <img
-                v-if="item.node.image?.medium || item.node.image?.large"
+              <CatalogImage
                 class="am-ps-va__art"
                 :src="item.node.image?.medium ?? item.node.image?.large ?? undefined"
                 :alt="characterName(item)"
               />
-              <span v-else class="am-ps-va__art am-ps-va__art--empty" aria-hidden="true">{{
-                characterName(item).slice(0, 1)
-              }}</span>
               <span class="am-ps-va__name">{{ characterName(item) }}</span>
               <small v-if="characterWork(item)" class="am-ps-va__role">{{
                 characterWork(item)
@@ -667,17 +648,13 @@ onBeforeUnmount(() => {
                 type="button"
                 @click="openVoice(va)"
               >
-                <img
-                  v-if="va.image?.medium || va.image?.large"
+                <CatalogImage
                   class="am-ps-va__art"
-                  :src="(va.image.medium ?? va.image.large)!"
+                  :src="va.image?.medium ?? va.image?.large"
                   :alt="va.name.full"
                   loading="lazy"
                   decoding="async"
                 />
-                <span v-else class="am-ps-va__art am-ps-va__art--empty" aria-hidden="true">
-                  {{ va.name.full.slice(0, 1) }}
-                </span>
                 <span class="am-ps-va__name">{{ vaName(va) }}</span>
                 <!-- Стрелка нарисована, а не набрана знаком → из шрифта:
                      глиф шёл тоньше интерфейса и висел в строке без своего места. -->
@@ -782,13 +759,6 @@ onBeforeUnmount(() => {
   display: block;
   width: clamp(74px, 7vw, 112px);
   background: var(--am-fill-2);
-}
-
-.am-ps-portrait__img--empty {
-  display: grid;
-  place-items: center;
-  font-size: 32px;
-  color: var(--am-faint);
 }
 
 .am-ps-names {
@@ -942,13 +912,6 @@ onBeforeUnmount(() => {
   transition: transform var(--am-fast) var(--am-ease);
 }
 
-.am-ps-work__art--empty {
-  display: grid;
-  place-items: center;
-  font-size: 26px;
-  color: var(--am-faint);
-}
-
 .am-ps-work:hover .am-ps-work__art,
 .am-ps-work:focus-visible .am-ps-work__art {
   transform: translateY(-2px);
@@ -1015,13 +978,6 @@ onBeforeUnmount(() => {
   object-fit: cover;
   background: var(--am-fill-2);
   border-radius: 4px;
-}
-
-.am-ps-va__art--empty {
-  display: grid;
-  place-items: center;
-  font-size: 16px;
-  color: var(--am-faint);
 }
 
 .am-ps-va__name {

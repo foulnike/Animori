@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isDefaultArt } from '../../../../../packages/discovery/shelves/catalog-art'
+import MissingArt from '../../../../../packages/discovery/shelves/MissingArt.vue'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Плитка аниме: постер, название и метки. Одна на списки, поиск и полки; своих данных не добывает.
 // Наведение — на всей плитке, не на кнопке открытия: иначе переход на крестик читался уходом с плитки.
@@ -86,9 +88,6 @@ const artStyle = computed(() => ({
   background: props.color ?? 'linear-gradient(160deg, var(--am-panel-2), var(--am-bg-2))',
 }))
 
-/** Первая буква названия — для аниме без обложки. */
-const letter = computed(() => props.title.trim().charAt(0).toUpperCase() || '?')
-
 /** Ширина полосы счёта; за края шкалы не выходим даже при чужом странном счёте. */
 const donePart = computed(() => `${Math.round(Math.min(1, Math.max(0, props.done)) * 100)}%`)
 
@@ -130,7 +129,7 @@ const playHint = computed(() =>
     >
       <span class="am-tile__art" :style="artStyle">
         <img
-          v-if="cover && !imageFailed"
+          v-if="cover && !isDefaultArt(cover) && !imageFailed"
           class="am-tile__img"
           :src="cover"
           alt=""
@@ -138,7 +137,7 @@ const playHint = computed(() =>
           decoding="async"
           @error="imageFailed = true"
         />
-        <span v-else class="am-tile__letter" aria-hidden="true">{{ letter }}</span>
+        <MissingArt v-else />
 
         <slot name="poster" />
         <slot name="rank" />
@@ -313,17 +312,6 @@ const playHint = computed(() =>
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.am-tile__letter {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 34px;
-  font-weight: 700;
-  color: color-mix(in srgb, var(--am-on-art) 30%, transparent);
 }
 
 /* Блик пробегает по постеру один раз на наведение: постоянное свечение в сетке на сотню плиток было бы рябью. */

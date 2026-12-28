@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogImage from '../../../../../packages/discovery/shelves/CatalogImage.vue'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Строка списка: то же аниме, что на плитке, но в один этаж; два вида — без постера и с миниатюрой.
 // Кнопка правки — сестра строки, а не её содержимое: кнопку в кнопку вложить нельзя, браузер выкидывает её наружу.
@@ -67,17 +68,14 @@ const badge = computed(() => statusList().find((status) => status.key === props.
 <template>
   <li class="am-row" :class="{ 'am-row--art': art, 'am-row--edit': editable }">
     <button v-tip="title" class="am-row__hit" type="button" @click="emit('open')">
-      <img
-        v-if="art && cover"
+      <CatalogImage
+        v-if="art"
         class="am-row__art"
         :src="cover"
         :alt="title"
         loading="lazy"
         decoding="async"
       />
-      <span v-else-if="art" class="am-row__art am-row__art--empty" aria-hidden="true">
-        {{ title.slice(0, 1) }}
-      </span>
 
       <span v-if="badge" role="img" :aria-label="badge.title" :data-status="badge.key"
         ><TileMark :name="badge.glyph"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogImage from './CatalogImage.vue'
 import { computed, ref, watch } from 'vue'
 import type { FranchiseWork } from '../../core/src/core/franchise'
 import { franchiseLines } from '../../core/src/core/franchise-lines'
@@ -266,14 +267,13 @@ const availability: Record<string, string> = {
                 <template v-else>{{ i + 1 }}</template>
               </span>
               <span class="cover" data-poster>
-                <img
-                  v-if="work.coverLarge || work.cover"
+                <CatalogImage
+                  class="franchise-cover-image"
                   :src="work.coverLarge || work.cover || undefined"
                   alt=""
                   loading="lazy"
                   decoding="async"
                 />
-                <span v-else>{{ work.name.slice(0, 1) }}</span>
                 <AgeBadge
                   v-if="work.isAdult || work.regulated"
                   class="age"

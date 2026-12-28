@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogImage from '../shelves/CatalogImage.vue'
 import { computed, ref, onBeforeUnmount, onMounted, watch, nextTick } from 'vue'
 import type { MediaBrief } from '@/api/anilist-media'
 import { useTonightSession, reset } from './session'
@@ -276,7 +277,9 @@ const total = computed(() => (quiz.value ? steps.value.length : pairs.value.leng
               :aria-pressed="votes[step] === i"
               @click="votes[step] = i"
             >
-              <img :src="t.cover" alt="" /><strong>{{ t.name }}</strong>
+              <CatalogImage class="catalog-cover" :src="t.cover" alt="" /><strong>{{
+                t.name
+              }}</strong>
               <TonightGlyph v-if="votes[step] === i" class="tick" name="check" />
             </button>
           </div>
@@ -337,7 +340,7 @@ const total = computed(() => (quiz.value ? steps.value.length : pairs.value.leng
           <div v-if="shown.length > j * 4" class="cards">
             <article v-for="{ t, reasons, missed } in shown.slice(j * 4, j * 4 + 4)" :key="t.id">
               <button class="poster" :data-poster="t.id" @click="openPoster(t.id)">
-                <img :src="t.cover" alt="" />
+                <CatalogImage class="catalog-cover" :src="t.cover" alt="" />
                 <span
                   v-if="t.score !== null"
                   class="rating"
@@ -533,6 +536,7 @@ p {
   border: 0;
 }
 .scene img,
+.scene .catalog-cover,
 .scene:after,
 .scene:before {
   position: absolute;
@@ -824,7 +828,7 @@ p {
   height: 11px;
   color: #d7c08d;
 }
-.poster img {
+.poster .catalog-cover {
   width: 100%;
   aspect-ratio: 2/3;
   object-fit: cover;
@@ -835,7 +839,7 @@ p {
   outline-offset: 2px;
   transition: outline-color 0.15s;
 }
-.poster:is(:hover, :focus-visible) img {
+.poster:is(:hover, :focus-visible) .catalog-cover {
   outline-color: var(--am-accent);
 }
 .poster:is(:hover, :focus-visible) b {

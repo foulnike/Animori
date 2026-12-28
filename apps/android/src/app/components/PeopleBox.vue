@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogImage from '../../../../../packages/discovery/shelves/CatalogImage.vue'
 // Люди аниме под двумя колонками карточки. Окошко человека — в общем слое person-layer.ts.
 // Подпись режется по двум строкам: ширина трека жёсткая, слитное имя вылезало за плитку.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
@@ -89,11 +90,6 @@ function crewWord(role: string | null): string {
     .filter((part) => part !== '')
     .map((part) => CREW_WORDS[part] ?? part)
     .join(', ')
-}
-
-/** Первая буква имени: стоит на месте не приехавшего портрета. */
-function letter(name: string): string {
-  return name.slice(0, 1).toUpperCase()
 }
 
 function personKey(kind: PersonKind, personId: number): string {
@@ -213,17 +209,13 @@ watch(crew, () => {
             @click="onShow('character', person)"
           >
             <span class="am-face__frame">
-              <img
-                v-if="person.image"
+              <CatalogImage
                 class="am-face__art"
                 :src="person.image"
                 :alt="person.name"
                 loading="lazy"
                 decoding="async"
               />
-              <span v-else class="am-face__art am-face__art--empty" aria-hidden="true">
-                {{ letter(person.name) }}
-              </span>
 
               <span v-if="roleWord(person.role)" class="am-face__role">
                 {{ roleWord(person.role) }}
@@ -255,17 +247,13 @@ watch(crew, () => {
               type="button"
               @click="onShow('staff', person)"
             >
-              <img
-                v-if="person.image"
+              <CatalogImage
                 class="am-mate__art"
                 :src="person.image"
                 :alt="person.name"
                 loading="lazy"
                 decoding="async"
               />
-              <span v-else class="am-mate__art am-mate__art--empty" aria-hidden="true">
-                {{ letter(person.name) }}
-              </span>
 
               <span class="am-mate__text">
                 <span class="am-mate__name">{{ displayName('staff', person) }}</span>
@@ -364,13 +352,6 @@ watch(crew, () => {
   object-fit: cover;
   background: var(--am-fill-2);
   border-radius: var(--am-r-cap);
-}
-
-.am-mate__art--empty {
-  display: grid;
-  place-items: center;
-  font-size: 17px;
-  color: var(--am-faint);
 }
 
 .am-mate__text {

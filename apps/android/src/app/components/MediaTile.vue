@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MissingArt from '../../../../../packages/discovery/shelves/MissingArt.vue'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Плитка аниме. Действия витрины доступны через меню долгого нажатия.
 import { computed } from 'vue'
@@ -73,9 +74,6 @@ const artStyle = computed(() => ({
   background: props.color ?? 'linear-gradient(160deg, var(--am-panel-2), var(--am-bg-2))',
 }))
 
-/** Первая буква названия — для аниме без обложки. */
-const letter = computed(() => props.title.trim().charAt(0).toUpperCase() || '?')
-
 const compactCount = computed(() => props.own?.replace(/\s*\/\s*/g, '/').replace(/\s*эп\.$/, ''))
 
 /** Ширина полосы счёта. За края шкалы не выходим даже при чужом странном счёте. */
@@ -108,7 +106,7 @@ const listHint = computed(() => statusWord(props.listStatus))
         <span class="am-tile__visual">
           <ArtworkImage class="am-tile__cover" :src="cover" :style="artStyle">
             <template #placeholder="{ pending }">
-              <span v-if="!pending" class="am-tile__letter" aria-hidden="true">{{ letter }}</span>
+              <MissingArt v-if="!pending" />
             </template>
           </ArtworkImage>
           <span class="am-tile__sheen" aria-hidden="true" />
@@ -271,17 +269,6 @@ const listHint = computed(() => statusWord(props.listStatus))
 
 .am-tile__visual > .am-tile__cover {
   inset: calc(-1 * var(--poster-bleed));
-}
-
-.am-tile__letter {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 34px;
-  font-weight: 700;
-  color: color-mix(in srgb, var(--am-on-art) 30%, transparent);
 }
 
 /* Обратная связь по нажатию задаётся общей темой, без наведения мыши. */
