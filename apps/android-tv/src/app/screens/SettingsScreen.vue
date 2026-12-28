@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -536,7 +537,7 @@ onMounted(() => {
         <dl class="am-settings-facts">
           <div>
             <dt>Источник</dt>
-            <dd class="am-settings-actions">
+            <dd v-flow class="am-settings-actions">
               <button
                 v-for="name in sources"
                 :key="name"
@@ -643,6 +644,7 @@ onMounted(() => {
 
       <template v-else-if="openDoor === 'look'">
         <div
+          v-flow
           class="am-skins"
           role="group"
           aria-label="Цветовая тема"
@@ -662,6 +664,7 @@ onMounted(() => {
           </button>
         </div>
         <div
+          v-flow
           class="am-family"
           role="group"
           aria-label="Скин"
@@ -689,7 +692,7 @@ onMounted(() => {
       </template>
 
       <template v-else-if="openDoor === 'adult'">
-        <div class="am-adult-control" role="radiogroup" aria-label="Фильтрация контента 18+">
+        <div v-flow class="am-adult-control" role="radiogroup" aria-label="Фильтрация контента 18+">
           <button
             v-for="mode in adultModes"
             :key="mode.value"

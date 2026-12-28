@@ -1,16 +1,7 @@
 // Состояние списка — из памяти коллекции, а не из ответа: список односторонний, правда живёт здесь.
 // Возврат назад ничего не добирает; чужие службы спрашиваем о плитках, попавших в окно (v-seen).
 
-import {
-  computed,
-  nextTick,
-  onScopeDispose,
-  ref,
-  useTemplateRef,
-  type ComputedRef,
-  type Ref,
-  type ShallowRef,
-} from 'vue'
+import { computed, onScopeDispose, ref, type ComputedRef, type Ref } from 'vue'
 
 import { fetchMediaCard, type MediaCard } from '@/api/anilist-media'
 import { setupVideoSources } from '@/api/video-sources'
@@ -91,7 +82,6 @@ export interface MediaCardView {
   card: Ref<MediaCard | null>
   busy: Ref<boolean>
   trouble: Ref<string>
-  franList: Readonly<ShallowRef<HTMLElement | null>>
   status: ComputedRef<string>
   score10: ComputedRef<number>
   progress: ComputedRef<number>
@@ -186,9 +176,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
 
   /** Счётчик добора имени из датасета: заставляет пересчитать заголовок. */
   const nameStamp = ref(0)
-
-  /** Полка франшизы: к нынешнему аниме она прокручивается сама. */
-  const franList = useTemplateRef<HTMLElement>('franList')
 
   /** Счётчик правок этого показа: заставляет пересчитать взятое из памяти. */
   const editStamp = ref(0)
@@ -436,23 +423,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     )
   })
 
-  /** Прокручивает полку франшизы к нынешнему аниме — и только её: `scrollIntoView` доводил до видимости
-   *  всех прокручиваемых родителей и увозил карточку с баннера. Вертикаль страницы не трогаем. */
-  function scrollToHere(): void {
-    void nextTick(() => {
-      const box = franList.value
-      const hit = box?.querySelector<HTMLElement>('.am-face__hit--here')
-      if (!box || !hit) return
-
-      const place = hit.getBoundingClientRect()
-      const frame = box.getBoundingClientRect()
-      box.scrollTo({
-        left: box.scrollLeft + place.left - frame.left - (frame.width - place.width) / 2,
-        behavior: 'smooth',
-      })
-    })
-  }
-
   function forgetShown(): void {
     card.value = null
     russian.value = null
@@ -579,7 +549,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     if (mine !== run || works === null) return
 
     franchise.value = works
-    scrollToHere()
 
     // Манга из дерева не показывается: ни имён, ни меток ей не нужно.
     const ids = works.flatMap((w) => (w.type !== 'MANGA' && w.mediaId !== null ? [w.mediaId] : []))
@@ -627,7 +596,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
       nameStamp.value += 1
       franchiseStamp.value += 1
       playStamp.value += 1
-      scrollToHere()
       return
     }
 
@@ -809,7 +777,6 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
     card,
     busy,
     trouble,
-    franList,
     status,
     score10,
     progress,

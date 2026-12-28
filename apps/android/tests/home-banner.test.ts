@@ -30,6 +30,7 @@ function mountHome(ids: number[]): App {
       poster: '/cover-' + mediaId + '.webp',
       tint: '#496273',
       focus: '50% 50%',
+      artWidth: '65%',
       year: 2025,
       score: 8,
       format: 'MOVIE',

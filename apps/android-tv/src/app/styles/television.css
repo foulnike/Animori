@@ -513,8 +513,7 @@ html[data-am-skin='light'] .am-lists__tabs [data-status] {
 .am-sheet :is(.am-meta, .am-ps-work__year, .am-field__name) {
   font-size: var(--tv-small);
 }
-.am-tv-ui
-  :is(.am-about, .am-face__name, .am-mate__name, .am-log__text, .am-acts__play, .am-acts__save),
+.am-tv-ui :is(.am-face__name, .am-mate__name, .am-log__text, .am-acts__play, .am-acts__save),
 .am-sheet :is(.am-ps-desc, .am-ps-tab, .am-ps-work__name, .am-input) {
   font-size: var(--tv-copy);
 }
@@ -601,21 +600,6 @@ html[data-am-skin='light'] .am-lists__tabs [data-status] {
   width: 20px;
   height: 20px;
 }
-.am-tv-ui .am-rail.am-fran__rail {
-  grid-auto-columns: var(--am-tile);
-}
-.am-tv-ui .am-fran__rail .am-face {
-  width: 100%;
-}
-.am-tv-ui .am-fran__rail .am-face__frame {
-  aspect-ratio: 2 / 3;
-}
-.am-tv-ui .am-fran__rail .am-face__name {
-  height: 2.5em;
-  line-height: 1.25;
-  font-family: var(--am-heading-font);
-}
-
 .am-tv-ui .am-tv-home .am-home-studios__head .am-h3 {
   font: 700 var(--tv-title)/1.16 var(--am-heading-font);
   color: var(--am-text);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Окошко персонажа или автора поверх интерфейса. Слой окошка подменяем (app/person-layer.ts), поэтому загрузка висит и на смене свойства.
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
 
@@ -464,7 +465,7 @@ onBeforeUnmount(() => {
         />
 
         <!-- Ряд разделов. Одному разделу делить площадь не с кем, и ряд не показывается вовсе. -->
-        <div v-if="!busy && tabs.length > 1" class="am-ps-tabs" role="tablist">
+        <div v-if="!busy && tabs.length > 1" v-flow class="am-ps-tabs" role="tablist">
           <button
             v-for="one in tabs"
             :key="one"

@@ -14,14 +14,14 @@ import { holdDialog } from '../dialog-focus'
 import TileMark from './TileMark.vue'
 
 const props = defineProps<{
+  paired?: boolean
   mediaId: number
   malId: number | null
   /** Трейлер из карточки; null — сервер его не знает. */
   trailer: MediaTrailer | null
 }>()
 
-/** Клеток восемь в четыре колонки: только так ряд ложится ровно без дыры,
- *  а высота плитки сходится с франшизой (560 против 558) и со стеной галереи. */
+/** Последняя клетка открывает галерею, если все кадры не помещаются. */
 const GRID_SHOTS = 8
 
 const shots = ref<MediaShot[]>([])
@@ -279,7 +279,7 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
 <template>
   <!-- Плитка молчит, пока кадры едут: заглушки стоят ровно на месте сетки,
        и появление кадров не перекладывает доску. -->
-  <div v-if="busy && empty" class="am-panel am-shots">
+  <div v-if="busy && empty" class="am-panel am-shots" :class="{ paired }">
     <h3 class="am-h3">Кадры</h3>
     <div class="am-shots__grid">
       <span v-for="at in GRID_SHOTS" :key="at" class="am-skeleton am-shots__hold" />
@@ -288,7 +288,7 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
 
   <!-- Ни кадров, ни трейлера — плитки нет вовсе: пустая коробка «Кадры»
        у половины старых тайтлов была бы честной, но бесполезной. -->
-  <div v-else-if="!empty" class="am-panel am-shots">
+  <div v-else-if="!empty" class="am-panel am-shots" :class="{ paired }">
     <!-- Кнопки трейлера в шапке нет: кадр ролика стоит тут же, и вторая
          дверь в него — лишняя. -->
     <div class="am-bar">
@@ -666,6 +666,78 @@ watch(reel, (open) => track(open, reelRoot.value, reelHold), { flush: 'post' })
   /* Строка «кадры не загрузились» — во всю плитку, а не в узкий столбец. */
   .am-shots__body:has(.am-shots__reel) > .am-meta {
     grid-column: 1 / -1;
+  }
+}
+
+/* В паре с франшизой обе панели занимают один ряд независимо от числа кадров. */
+.am-shots.paired {
+  height: var(--paired-height, auto);
+  box-sizing: border-box;
+}
+@media (min-width: 1001px) {
+  .am-shots.paired {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .paired .am-bar {
+    min-height: 32px;
+  }
+  .paired .am-shots__body,
+  .paired .am-shots__grid {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    gap: 6px;
+    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .paired .am-shots__body:has(.am-shots__reel):has(.am-shots__grid) {
+    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .paired .am-shots__grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: stretch;
+  }
+  .paired .am-shots__cell,
+  .paired .am-shots__hold,
+  .paired .am-shots__reel {
+    min-width: 0;
+    min-height: 0;
+    aspect-ratio: auto;
+    margin: 0;
+    position: relative;
+  }
+  .paired .am-shots__cell,
+  .paired .am-shots__hold {
+    flex: 1 0 calc(25% - 5px);
+  }
+  .paired .am-shots__more {
+    line-height: 0;
+  }
+  .paired .am-shots__art,
+  .paired .am-shots__reelart {
+    position: absolute;
+    inset: 0;
+  }
+  .paired .am-shots__body:has(.am-shots__reel):not(:has(.am-shots__grid)) {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+  @container (min-width:850px) {
+    .paired .am-shots__body:has(.am-shots__reel):has(.am-shots__grid) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .paired .am-shots__reel + .am-shots__grid .am-shots__cell {
+      flex-basis: calc(33.333% - 4px);
+    }
   }
 }
 

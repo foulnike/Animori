@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Свой список одним экраном; данные — в коллекции, сборка строки — в lists-row, здесь отбор. Правка записи — окном поверх списка из памяти коллекции; метки доступности — по показу плиток (v-seen).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -412,7 +413,7 @@ onBeforeUnmount(() => {
 <template>
   <section v-settle-layout class="am-page am-lists" aria-label="Мои списки">
     <header class="am-lists__top">
-      <div class="am-lists__tabs" role="group" aria-label="Закладки списка">
+      <div v-flow class="am-lists__tabs" role="group" aria-label="Закладки списка">
         <button
           v-for="tab in statusTabs"
           :key="tab.key"
@@ -450,7 +451,7 @@ onBeforeUnmount(() => {
           @update:model-value="pickSort"
         />
 
-        <div class="am-look" role="group" aria-label="Вид списка">
+        <div v-flow class="am-look" role="group" aria-label="Вид списка">
           <button
             v-for="tab in VIEW_TABS"
             :key="tab.key"

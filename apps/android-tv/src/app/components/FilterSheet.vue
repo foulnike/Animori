@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Меню отбора подбора для главной: жанры, годы, форматы, порядок, теги. Правит черновик и
 // отдаёт его одним «Готово»: иначе каждое нажатие чипа било бы в сеть. Взрослого нет.
@@ -459,7 +460,7 @@ onBeforeUnmount(() => {
 
             <section class="am-part">
               <h3 class="am-h3">Порядок</h3>
-              <div class="am-seg">
+              <div v-flow class="am-seg">
                 <button
                   v-for="item in SORT_CHOICES"
                   :key="item.key"

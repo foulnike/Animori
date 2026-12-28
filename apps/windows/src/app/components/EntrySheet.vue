@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Окно правки записи. Правит черновик, наружу — только «Готово»; телепорт в body, чтобы fixed не мерился от предка с трансформом. Потолок счёта сам ставит «Просмотрено».
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
@@ -317,7 +318,7 @@ onBeforeUnmount(() => {
       <div class="am-sheet__body">
         <section class="am-field am-field--wide">
           <span class="am-field__name">Закладка</span>
-          <div class="am-sheet__tabs" role="group" aria-label="Закладка">
+          <div v-flow class="am-sheet__tabs" role="group" aria-label="Закладка">
             <button
               v-for="item in statuses"
               :key="item.key"
@@ -357,7 +358,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <div class="am-score" role="group" aria-label="Быстрая оценка">
+          <div v-flow class="am-score" role="group" aria-label="Быстрая оценка">
             <button
               v-for="mark in QUICK_MARKS"
               :key="mark"

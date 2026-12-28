@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Свой список одним экраном. Здесь остаётся отбор: закладка, слово, потолок и вид показа. Правка записи идёт из списка: то же окно открывается поверх, запись берётся из памяти коллекции.
 
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -428,7 +429,7 @@ onBeforeUnmount(() => {
     </div>
 
     <SettingsSheet title="Вид и порядок списка" :open="optionsOpen" @close="optionsOpen = false">
-      <section class="am-lists__settings" aria-label="Вид">
+      <section v-flow class="am-lists__settings" aria-label="Вид">
         <h3 class="am-h3">Вид</h3>
         <button
           v-for="tab in VIEW_TABS"
@@ -443,7 +444,7 @@ onBeforeUnmount(() => {
           <TileMark v-if="tab.key === view" name="check" />
         </button>
       </section>
-      <section class="am-lists__settings" aria-label="Сортировка">
+      <section v-flow class="am-lists__settings" aria-label="Сортировка">
         <h3 class="am-h3">Сортировка</h3>
         <button
           v-for="item in SORT_TABS"
@@ -459,7 +460,7 @@ onBeforeUnmount(() => {
       </section>
     </SettingsSheet>
 
-    <div v-show="!searching" class="am-lists__tabs" role="group" aria-label="Закладки">
+    <div v-flow v-show="!searching" class="am-lists__tabs" role="group" aria-label="Закладки">
       <button
         v-for="tab in statusTabs"
         :key="tab.key"

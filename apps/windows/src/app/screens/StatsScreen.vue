@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Вкладка «Статистика»: сводка по своему списку и графики. Числа считает stats-count.ts по памяти коллекции —
 // ни запроса, ни ожидания. Чего нет в памяти, экран ведёт добором по складу обликов.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -679,6 +680,7 @@ onBeforeUnmount(() => {
               <div class="am-stats__head">
                 <h3 class="am-stat-details__heading"><TileMark name="grid" />Форматы</h3>
                 <div
+                  v-flow
                   class="am-stats__switch"
                   role="group"
                   aria-label="Область распределения по форматам"
@@ -795,7 +797,12 @@ onBeforeUnmount(() => {
                     К годам
                   </button>
                 </div>
-                <div class="am-stats__switch" role="group" aria-label="Метрика по годам просмотра">
+                <div
+                  v-flow
+                  class="am-stats__switch"
+                  role="group"
+                  aria-label="Метрика по годам просмотра"
+                >
                   <button
                     v-for="tab in YEAR_TABS"
                     :key="tab.key"
@@ -855,7 +862,12 @@ onBeforeUnmount(() => {
               </div>
               <p class="am-stat-details__muted">По году выпуска аниме</p>
               <template v-if="stats.releases.length > 0">
-                <div class="am-stats__switch" role="group" aria-label="Метрика по году выпуска">
+                <div
+                  v-flow
+                  class="am-stats__switch"
+                  role="group"
+                  aria-label="Метрика по году выпуска"
+                >
                   <button
                     v-for="tab in YEAR_TABS"
                     :key="tab.key"

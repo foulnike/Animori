@@ -20,6 +20,7 @@ import AppShell from './components/AppShell.vue'
 import DesktopDialogs from './components/DesktopDialogs.vue'
 import NetToast from './components/NetToast.vue'
 import { closePerson, shownPerson } from './person-layer'
+import { usePosterMotion } from '../../../../packages/discovery/poster-motion'
 import { currentRoute, startRouter } from './router'
 import type { ScreenName } from './router/routes'
 import './styles/theme.css'
@@ -43,6 +44,8 @@ const SCREENS: Record<ScreenName, Component> = {
 
 // Окошко грузится по надобности: большая часть запусков обходится без него.
 const PersonSheet = defineAsyncComponent(() => import('./components/PersonSheet.vue'))
+
+usePosterMotion(currentRoute)
 
 const screen = computed<Component>(() => SCREENS[currentRoute.value.name])
 const appReady = ref(false)

@@ -1,14 +1,8 @@
 <script setup lang="ts">
+import FranchiseTimeline from '../../../../../packages/discovery/shelves/FranchiseTimeline.vue'
+import { vPosterArrival } from '../../../../../packages/discovery/poster-motion'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
-import {
-  computed,
-  defineAsyncComponent,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  useTemplateRef,
-  watch,
-} from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { visualTheme } from '../appearance'
 import BrandMark from '../components/BrandMark.vue'
@@ -19,7 +13,7 @@ import RichText from '../components/RichText.vue'
 import ShotBox from '../components/ShotBox.vue'
 import TileMark from '../components/TileMark.vue'
 import TuneBox from '../components/TuneBox.vue'
-import { genreWord, playMarkLabel, releaseWord } from '../labels'
+import { statusList, genreWord, releaseWord } from '../labels'
 import { openDescriptionLink } from '../rich-open'
 import { currentRoute, navigate } from '../router'
 
@@ -110,11 +104,6 @@ const listProgress = computed(() =>
 )
 const releaseStatus = computed(() => releaseWord(card.value?.status ?? null))
 const regulated = computed(() => regulatedByTags(card.value?.tags))
-const franList = useTemplateRef<HTMLElement>('franList')
-const franchiseIndex = computed(() =>
-  franchiseRows.value.findIndex((work) => work.mediaId === mediaId.value),
-)
-
 // Просмотр — отдельный экран со своим адресом, а не окно поверх карточки: его можно обновить, а тяжёлая карточка не висит в памяти под видео.
 function openPlayer(): void {
   if (mediaId.value > 0) navigate('player', { id: String(mediaId.value) })
@@ -140,19 +129,6 @@ watch(mediaId, () => {
   studio.value = null
   void load()
 })
-
-watch(
-  [mediaId, franchiseIndex, franList],
-  ([, index, list]) => {
-    if (!list || index < 0) return
-    const row = list.children[index]?.getBoundingClientRect()
-    if (!row) return
-    const bounds = list.getBoundingClientRect()
-    if (row.top < bounds.top) list.scrollTop += row.top - bounds.top
-    else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom
-  },
-  { flush: 'post' },
-)
 </script>
 
 <template>
@@ -167,13 +143,29 @@ watch(
       <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
       <div v-if="busy && !card" class="am-wait" aria-busy="true">
+        <div
+          v-poster-arrival.preview="mediaId"
+          class="am-hero am-flight-preview"
+          aria-hidden="true"
+        >
+          <div class="am-hero__body">
+            <div class="am-hero__stack">
+              <span class="am-hero__cover am-poster" />
+            </div>
+          </div>
+        </div>
         <span class="am-skeleton am-wait__hero" />
         <span class="am-skeleton am-wait__line" />
         <span class="am-skeleton am-wait__line am-wait__line--short" />
       </div>
 
       <template v-if="card">
-        <header class="am-hero" :class="{ 'am-hero--told': wide }" aria-labelledby="am-media-title">
+        <header
+          v-poster-arrival="mediaId"
+          class="am-hero"
+          :class="{ 'am-hero--told': wide }"
+          aria-labelledby="am-media-title"
+        >
           <div class="am-hero__art" :style="heroStyle" />
           <div class="am-hero__veil" />
 
@@ -373,7 +365,12 @@ watch(
             </div>
           </div>
 
-          <ShotBox :media-id="mediaId" :mal-id="card.malId" :trailer="card.trailer" />
+          <ShotBox
+            :paired="franchisePending || franchiseRows.length > 0"
+            :media-id="mediaId"
+            :mal-id="card.malId"
+            :trailer="card.trailer"
+          />
 
           <div
             v-if="franchisePending || franchiseRows.length > 0"
@@ -381,79 +378,26 @@ watch(
             class="am-panel am-fran"
             :aria-busy="franchisePending && franchiseRows.length === 0"
           >
-            <h3 class="am-h3">Франшиза</h3>
-
-            <!-- v-seen сообщает о первом показе плитки: источники видео спрашиваются
-                 только о показанных частях. Директива в app/see-tile.ts, глобально в main.ts. -->
-            <div v-if="franchiseRows.length > 0" ref="franList" class="am-rail">
-              <!-- Ключ по записи, а не по узлу Шикимори: у раздробленной части
-                   строк несколько, и все они при одном номере MAL. -->
-              <article
-                v-for="work in franchiseRows"
-                :key="work.mediaId ?? work.malId ?? work.name"
-                v-seen="() => onPartSeen(work)"
-                class="am-part"
-                :aria-current="work.mediaId === mediaId ? 'true' : undefined"
-              >
-                <component
-                  :is="work.mediaId !== null && work.mediaId !== mediaId ? 'button' : 'div'"
-                  v-tip="franchiseHint(work)"
-                  class="am-part__hit"
-                  :class="{
-                    'am-part__hit--still': work.mediaId === null || work.mediaId === mediaId,
-                    'am-part__hit--here': work.mediaId === mediaId,
-                  }"
-                  :type="work.mediaId !== null && work.mediaId !== mediaId ? 'button' : undefined"
-                  @click="openFranchiseWork(work)"
-                >
-                  <img
-                    v-if="work.cover"
-                    class="am-poster am-part__art"
-                    :src="work.cover"
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span
-                    v-else
-                    class="am-poster am-part__art am-part__art--empty"
-                    aria-hidden="true"
-                  >
-                    {{ work.name.slice(0, 1) }}
-                  </span>
-                  <span class="am-part__year">{{ work.year ?? '···' }}</span>
-                  <span class="am-part__name">{{ franchiseName(work) }}</span>
-                  <span
-                    v-if="work.isAdult || work.regulated"
-                    class="am-pill am-pill--age am-part__age"
-                    :class="{ 'am-pill--regulated': !work.isAdult }"
-                    role="img"
-                    :aria-label="
-                      work.isAdult
-                        ? '18+. Сексуальный контент'
-                        : '18+. Потенциально неприемлемые теги'
-                    "
-                    >18+</span
-                  >
-                  <span
-                    v-if="franchisePlay(work) !== null"
-                    v-tip="playMarkLabel(franchisePlay(work))"
-                    class="am-part__play"
-                    :class="{
-                      'am-part__play--none': franchisePlay(work) === 'no',
-                      'am-play-checking': franchisePlay(work) === 'checking',
-                    }"
-                    role="img"
-                    :aria-label="playMarkLabel(franchisePlay(work))"
-                  />
-                  <span v-if="franchiseStatus(work)" class="am-part__status">
-                    {{ franchiseStatus(work) }}
-                  </span>
-                </component>
-              </article>
-            </div>
-
-            <div v-else-if="franchisePending" class="am-fran__hold" aria-hidden="true">
+            <FranchiseTimeline
+              v-if="franchiseRows.length"
+              :key="mediaId"
+              platform="windows"
+              :rows="franchiseRows"
+              :current="mediaId"
+              :name-of="franchiseName"
+              :status-of="franchiseStatus"
+              :statuses="statusList()"
+              :hint="franchiseHint"
+              :play="franchisePlay"
+              :seen="onPartSeen"
+              :open="openFranchiseWork"
+            />
+            <h3 v-else class="am-h3">Франшиза</h3>
+            <div
+              v-if="!franchiseRows.length && franchisePending"
+              class="am-fran__hold"
+              aria-hidden="true"
+            >
               <span v-for="row in 3" :key="row" class="am-skeleton" />
             </div>
           </div>
@@ -514,44 +458,6 @@ watch(
 <!-- Основное оформление в media-screen.css. Здесь метка доступности, ярлычки оценок
      и раскладка доски: правила рядом с разметкой, которая их завела. -->
 <style scoped>
-/* Тот же знак, что на плитках, только мельче. Постер здесь — сама картинка,
-   а не слой с углами, поэтому знак стоит строкой под ней, а не поверх. */
-.am-part__play {
-  display: grid;
-  place-items: center;
-  align-self: center;
-  width: 16px;
-  height: 16px;
-  color: var(--am-accent);
-}
-
-/* clip-path, а не рамки: так треугольник остаётся ровно в центре своего
-   квадрата и поверх него можно положить перечёркивание. */
-.am-part__play:not(.am-play-checking)::before {
-  grid-area: 1 / 1;
-  width: 9px;
-  height: 11px;
-  content: '';
-  background: currentcolor;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-}
-
-/* «Нет в каталоге»: тот же знак, но серый и перечёркнутый. Это отсутствие
-   в нашем плеере, а не свойство аниме. */
-.am-part__play--none {
-  color: var(--am-dim);
-}
-
-.am-part__play--none::after {
-  grid-area: 1 / 1;
-  width: 17px;
-  height: 2px;
-  content: '';
-  background: currentcolor;
-  border-radius: 1px;
-  transform: rotate(-45deg);
-}
-
 /* Колонка постера: ширина живёт здесь, а не на картинке, чтобы ярлычки
    под ней переносились ровно по её краю, а не по своей сумме. */
 .am-hero__stack {
@@ -631,32 +537,7 @@ watch(
   mask-composite: intersect;
 }
 
-/* Плитки доски берут свою высоту, а не тянутся по соседу: растянутая панель оставляет пустоту.
-   `:deep` у кадров: у компонента пять корней, Vue не передаёт ему признак области (filterSingleRoot). */
-.am-board > :deep(.am-shots),
-.am-board > .am-fran {
-  align-self: start;
-}
-
-/* Рядом с кадрами франшиза тянется по ряду: высоту задают кадры, и низы сходятся на любой ширине.
-   `contain: size` — содержимое списка не задаёт высоту ряда: иначе кадры стояли бы в пустой панели. */
-.am-board:has(.am-shots) > .am-fran {
-  align-self: stretch;
-  contain: size;
-}
-
-/* Потолка у списка рядом с кадрами нет: высоту ему задаёт ряд. */
-.am-board:has(.am-shots) .am-fran .am-rail {
-  max-height: none;
-}
-
-/* Доска: ряд из двух равных колонок вместо плотного потока по измерению — для трёх плиток
- * скрипт-измеритель был ценой без выгоды: перекладки и лесенка. */
 .am-board {
-  /* Высота строки хронологии: миниатюра 32px при 2/3 плюс поля. Потолок плитки
-     считается строками, а не долей экрана: доля давала то три, то шесть строк. */
-  --am-fran-row: 58px;
-
   grid-auto-flow: row;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
@@ -695,6 +576,12 @@ watch(
   .am-board:has(> .am-shots):has(> .am-fran) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: var(--am-gap);
+    --paired-height: clamp(420px, 17vw, 480px);
+    --story-height: calc(var(--paired-height) - 34px);
+  }
+  .am-board:has(> .am-shots) > .am-fran {
+    height: var(--paired-height);
+    box-sizing: border-box;
   }
 }
 
@@ -706,58 +593,11 @@ watch(
   }
 }
 
-/* Хронология в плитке-одиночке — мозаикой два на два: иначе справа пустая полоса.
-   Сетка жёсткая по осям: раньше третье наименование уходило третьим столбцом и обрезалось краем. */
-.am-board:not(:has(.am-shots)) .am-fran .am-rail {
-  display: grid;
-  grid-auto-flow: row;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: var(--am-fran-row);
-  gap: 2px 14px;
-  align-content: start;
-  max-height: calc(2 * var(--am-fran-row) + 2px);
-  overflow-x: hidden;
-  overflow-y: auto;
-}
-
-/* Строка мозаики не должна вылезать за свой столбец: без обрезки длинное
-   название растягивало столбец и ломало равенство колонок. */
-.am-board:not(:has(.am-shots)) .am-fran .am-rail .am-part {
-  min-width: 0;
-  overflow: hidden;
-}
-
-/* Список берёт высоту строки, но не выше четырёх наименований: дальше прокрутка.
-   Прежний потолок долей экрана резал последнюю строку посередине. */
-.am-board .am-fran .am-rail {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: calc(4 * var(--am-fran-row) + 6px);
-}
-
-/* Узкое окно — одна колонка: сетка кадров и строки франшизы в половине
-   такой ширины уже не читаются. */
 @media (max-width: 1000px) {
   .am-board {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  /* В одну колонку высоту франшизе взять не у кого: тянуться по соседу она может
-     только в паре с кадрами. Здесь снова считаем содержимое и возвращаем потолок строками. */
-  .am-board:has(.am-shots) > .am-fran {
-    contain: none;
-  }
-
-  .am-board:has(.am-shots) .am-fran .am-rail {
-    max-height: calc(4 * var(--am-fran-row) + 6px);
-  }
-
-  .am-board:not(:has(.am-shots)) .am-fran .am-rail {
-    display: flex;
-    max-height: calc(4 * var(--am-fran-row) + 6px);
-  }
 }
-
 @media (max-width: 1180px) {
   .am-hero__stack {
     width: clamp(108px, 16vw, 168px);

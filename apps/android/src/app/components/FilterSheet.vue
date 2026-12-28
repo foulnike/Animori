@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Меню отбора подбора для главной: жанры, годы, форматы, порядок, теги. Правит черновик и
 // отдаёт его одним «Готово»: иначе каждое нажатие чипа било бы в сеть. Взрослого нет.
 
@@ -416,7 +417,7 @@ watch(
     <section class="am-part">
       <h3 class="am-h3">Порядок</h3>
       <!-- Чипы, а не единый сегмент: строка не влезала в узкое окно, и «Новинки» торчали за край. -->
-      <div class="am-wrap">
+      <div v-flow class="am-wrap">
         <button
           v-for="item in SORT_CHOICES"
           :key="item.key"

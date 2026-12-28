@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { Bridge } from '@/bridge'
@@ -1121,7 +1122,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
         </div>
         <div class="am-set__col">
           <SettingSection v-model:open="openPanels.look" title="Оформление" icon="look">
-            <div class="am-set-choice" role="group" aria-label="Цветовая тема">
+            <div v-flow class="am-set-choice" role="group" aria-label="Цветовая тема">
               <button
                 v-for="item in APPEARANCES"
                 :key="item.name"
@@ -1137,6 +1138,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
             </div>
 
             <div
+              v-flow
               class="am-set-choice am-set-choice--family"
               role="group"
               aria-label="Оформление интерфейса"
@@ -1172,6 +1174,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
             "
           >
             <div
+              v-flow
               class="am-set-choice am-adult-control"
               role="group"
               aria-label="Фильтрация контента 18+"

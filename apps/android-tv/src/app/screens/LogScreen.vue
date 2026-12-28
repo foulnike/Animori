@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Читатель журнала. Экран не отладочный по замыслу: «пришлите, что в журнале» — единственный внятный
 // вопрос человеку, у которого что-то не работает. Здесь же два счётчика бережливости.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
@@ -214,7 +215,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="am-log__kinds">
-      <div class="am-seg">
+      <div v-flow class="am-seg">
         <button
           class="am-seg__btn"
           :class="{ 'am-seg__btn--on': kind === 'all' }"

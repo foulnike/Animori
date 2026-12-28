@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import '../../../../../packages/discovery/shelves/shelf-headings.css'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Главная — витрина рекомендаций: своя полка из памяти коллекции, витрина — через core/recs. Три полки каталога едут одним запросом; «не интересно» добирает полку; метки — по показу плиток.
@@ -7,6 +8,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { pickKey, type CatalogPick } from '@/api/anilist-catalog'
 import { homeEntryLook, type HomeEntry } from '../../../../../packages/discovery/shelves/home-entry'
 import type { MediaBrief } from '@/api/anilist-media'
+import HomeHeroArt from '../../../../../packages/discovery/HomeHeroArt.vue'
 import { HERO_STEP_MS, useHomeHero } from '../../../../../packages/discovery/use-home-hero'
 import { setupVideoSources } from '@/api/video-sources'
 import { genreAllowed, keepAllowed } from '@/core/adult'
@@ -1133,13 +1135,7 @@ watch(feedKey, (key) => {
       :style="{ '--hero-tint': hero.tint, '--am-hero-duration': `${HERO_STEP_MS}ms` }"
     >
       <Transition name="am-hero-image">
-        <div
-          v-if="hero"
-          :key="hero.mediaId"
-          class="am-hero__art"
-          :style="{ backgroundImage: 'url(' + hero.image + ')', backgroundPosition: hero.focus }"
-          aria-hidden="true"
-        />
+        <HomeHeroArt v-if="hero" :key="hero.mediaId" class="am-hero__art" :slide="hero" />
       </Transition>
       <button
         v-if="hero"
@@ -1316,7 +1312,7 @@ watch(feedKey, (key) => {
         />
       </div>
 
-      <div class="am-cal__strip" role="group" aria-label="Дни расписания">
+      <div v-flow class="am-cal__strip" role="group" aria-label="Дни расписания">
         <button
           v-for="day in calendarDays"
           :key="day.key"
@@ -2000,11 +1996,6 @@ watch(feedKey, (key) => {
 
 .am-hero__art {
   z-index: 0;
-  left: 26%;
-  mask-image: linear-gradient(90deg, transparent, black 24%);
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
   opacity: var(--am-hero-art-opacity, 0.82);
 }
 

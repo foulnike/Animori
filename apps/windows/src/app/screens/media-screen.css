@@ -216,7 +216,6 @@
 /* Кегль плавающий и заметно крупнее панельного: полоса описания в шапке шириной в полбаннера, и
  * 13.5px терялись в ней мелочью, оставляя под коротким текстом пустую полосу во всю высоту. */
 .am-about--art {
-  font-size: clamp(14.5px, 1.05vw, 17px);
   line-height: 1.62;
   color: color-mix(in srgb, var(--am-on-art) 86%, transparent);
 }
@@ -465,6 +464,7 @@
 .am-about {
   max-width: 78ch;
   margin: 0;
+  font-size: clamp(17px, 1.22vw, 20px);
   line-height: 1.65;
   color: color-mix(in srgb, var(--am-text) 88%, transparent);
 }
@@ -531,168 +531,9 @@
   padding-top: 14px;
 }
 
-/* Франшиза — хронология строками. Полка больших постеров здесь не работала: три тайтла съедали
- * полэкрана, а год, название и метки под каждым постером вставали лесенкой. */
 .am-fran {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-}
-
-/* Хронология прокручивается внутри плитки: без потолка франшиза на три десятка частей вытягивала доску на экраны.
-   Потолок задаёт scoped-блок MediaScreen.vue; overscroll-behavior оставляет колесо внутри списка. */
-.am-fran .am-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-
-.am-part {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
 }
-
-.am-part__hit {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-  min-height: var(--am-touch);
-  padding: 5px 10px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--am-media-radius);
-  transition:
-    background-color var(--am-fast) var(--am-ease),
-    box-shadow var(--am-fast) var(--am-ease);
-}
-
-.am-part__hit:not(.am-part__hit--still):is(:hover, :focus-visible) {
-  background: var(--am-fill-2);
-}
-
-/* Текущий тайтл — просто строка, не переход. */
-.am-part__hit--still {
-  cursor: default;
-}
-
-/* Миниатюра вместо постера: узнать часть франшизы по обложке хватает
-   и так, а ряд из них читается списком, а не витриной. */
-.am-part__art {
-  flex: none;
-  width: 32px;
-  background: var(--am-panel-2);
-  outline: 1px solid transparent;
-  outline-offset: -1px;
-  transition: outline-color var(--am-fast) var(--am-ease);
-}
-
-.am-part__art--empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  color: var(--am-faint);
-}
-
-.am-part__hit:not(.am-part__hit--still):is(:hover, :focus-visible) .am-part__art {
-  outline-color: rgb(var(--am-accent-rgb) / 0.55);
-}
-
-.am-part__hit--here .am-part__art {
-  outline: 2px solid var(--am-accent);
-  outline-offset: -2px;
-}
-
-/* Год своей колонкой фиксированной ширины: названия соседних строк
-   начинаются с одного и того же места. */
-.am-part__year {
-  flex: none;
-  width: 38px;
-  font-size: 12px;
-  color: var(--am-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Имя в одну строку с многоточием: две строки раздули бы каждую
-   строку хронологии вдвое. Полное название остаётся в подсказке. */
-.am-part__name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Знак доступности и метка состояния уходят к правому краю строки. Просвет забирает первый из них,
- * остальные идут за ним вплотную: иначе пустота делилась бы между ними и разводила их по строке. */
-.am-fran .am-part__hit > .am-part__play,
-.am-fran .am-part__hit > .am-part__status {
-  flex: none;
-  align-self: center;
-  margin-left: auto;
-}
-
-.am-fran .am-part__hit > .am-part__play ~ .am-part__status {
-  margin-left: 0;
-}
-
-.am-part__status {
-  max-width: 36%;
-  padding: 3px 6px;
-  overflow: hidden;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border-radius: 4px;
-}
-
-.am-part__age {
-  flex: none;
-  padding: 2px 3px;
-  font-size: 10px;
-  line-height: 1;
-}
-
-.am-part__status {
-  color: var(--am-dim);
-  background: var(--am-fill-2);
-}
-
-.am-media :deep(.am-panel) {
-  border-radius: var(--am-media-panel-radius);
-  box-shadow: none;
-}
-
-.am-media :deep(.am-h3) {
-  font-size: clamp(16px, 1.15vw, 21px);
-}
-
-.am-media :deep(:is(.am-shots__cell, .am-shots__hold, .am-shots__reel, .am-shots__count)),
-.am-media :deep(:is(.am-folk .am-btn--more, .am-tune__open, .am-tune__step)) {
-  border-radius: var(--am-media-radius);
-}
-
-.am-media :deep(.am-tune) {
-  border-radius: var(--am-media-panel-radius);
-}
-
 /* Спокойное движение: системная просьба сильнее наших красот. */
 @media (prefers-reduced-motion: reduce) {
   .am-acts__play:hover,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import { computed, ref, watch } from 'vue'
 
 import type { SnapshotEntry } from '@/core/snapshot'
@@ -239,7 +240,7 @@ const metrics = computed<
           <h3 class="am-stat-details__heading">
             <TileMark name="scatter" />Мои оценки и оценки зрителей
           </h3>
-          <div class="am-stat-details__switch" role="group" aria-label="Источник рейтинга">
+          <div v-flow class="am-stat-details__switch" role="group" aria-label="Источник рейтинга">
             <button
               v-for="item in ratingSources"
               :key="item.key"
@@ -253,7 +254,12 @@ const metrics = computed<
             </button>
           </div>
           <template v-if="points.length > 0">
-            <div class="am-stat-details__switch" role="group" aria-label="График сравнения оценок">
+            <div
+              v-flow
+              class="am-stat-details__switch"
+              role="group"
+              aria-label="График сравнения оценок"
+            >
               <button
                 type="button"
                 class="am-stat-details__option"
@@ -375,6 +381,7 @@ const metrics = computed<
             <TileMark :name="result.icon" />{{ result.title }}
           </h3>
           <div
+            v-flow
             v-if="result.key === 'differences'"
             class="am-stat-details__switch"
             role="group"

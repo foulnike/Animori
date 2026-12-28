@@ -215,6 +215,7 @@ const listHint = computed(() => statusWord(props.listStatus))
   </li>
 </template>
 
+<style scoped src="../../../../../packages/discovery/shelves/poster-marks.css"></style>
 <style scoped>
 /* Цвета поверх постера не тематические: завеса тёмная во всех темах.
    --am-art-deep — плотный вариант: полупрозрачный фон у самоналоженных фигур шёл бы швами. */
@@ -386,46 +387,6 @@ html[data-am-family='standard'] .am-tile__hit {
   min-width: 0;
 }
 
-.am-tile__list-status {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  color: #c5cedd;
-}
-
-.am-tile__list-status .am-tile-mark {
-  width: 17px;
-  height: 17px;
-  color: inherit;
-  stroke-width: 2;
-}
-
-.am-tile__list-status[data-list-status='CURRENT'] {
-  color: #8bc5ff;
-}
-
-.am-tile__list-status[data-list-status='REPEATING'] {
-  color: #c6adff;
-}
-
-.am-tile__list-status[data-list-status='PLANNING'] {
-  color: #f5d17b;
-}
-
-.am-tile__list-status[data-list-status='COMPLETED'] {
-  color: #87dcab;
-}
-
-.am-tile__list-status[data-list-status='PAUSED'] {
-  color: #ffad7b;
-}
-
-.am-tile__list-status[data-list-status='DROPPED'] {
-  color: #ff91a4;
-}
-
 .am-tile__soon > span,
 .am-tile__own {
   overflow: hidden;
@@ -453,85 +414,6 @@ html[data-am-family='standard'] .am-tile__hit {
 
 .am-tile .am-tile__score .am-tile-mark {
   color: #d7c08d;
-}
-
-/* Метка доступности: голый Play с тенью, без слов и без оправы — объёмная монета перетягивала
- * взгляд с обложек. */
-.am-tile__play {
-  --am-play-shade: drop-shadow(0 1px 3px var(--am-veil));
-
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 12px;
-  height: 14px;
-  color: color-mix(in srgb, var(--am-on-art) 86%, transparent);
-  filter: var(--am-play-shade);
-  transition:
-    color var(--am-fast) var(--am-ease),
-    filter var(--am-mid) var(--am-ease),
-    transform var(--am-mid) var(--am-ease);
-}
-
-/* Сам знак: clip-path держит треугольник в центре и позволяет перечёркивание поверх;
-   полпикселя вправо — оптическая правка центра тяжести. */
-.am-tile__play:not(.am-play-checking)::before {
-  grid-area: 1 / 1;
-  width: 9px;
-  height: 11px;
-  content: '';
-  background: currentcolor;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-  transform: translateX(0.5px);
-}
-
-.am-tile:is(:hover, :has(:focus-visible)) .am-tile__play:where(:not(.am-play-checking)) {
-  color: var(--am-on-art);
-  filter: var(--am-play-shade) drop-shadow(0 0 7px rgb(var(--am-accent-rgb) / 0.55));
-  transform: scale(1.12);
-}
-
-/* «Нет в каталоге»: погашенный перечёркнутый знак. Это про наш плеер, а не про аниме,
-   поэтому метка молчит — ни ореола, ни роста под курсором. */
-.am-tile__play--none {
-  color: color-mix(in srgb, var(--am-on-art) 40%, transparent);
-}
-
-.am-tile:hover .am-tile__play--none,
-.am-tile:has(:focus-visible) .am-tile__play--none {
-  color: color-mix(in srgb, var(--am-on-art) 62%, transparent);
-  filter: var(--am-play-shade);
-  transform: none;
-}
-
-/* Черта от края до края: короткий штрих читался царапиной. Тёмная обводка
-   отделяет её от знака: два светлых слоя одного цвета слиплись бы в пятно. */
-.am-tile__play--none::after {
-  grid-area: 1 / 1;
-  width: 17px;
-  height: 1.5px;
-  content: '';
-  background: currentcolor;
-  border-radius: 1px;
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--am-veil) 78%, transparent);
-  transform: rotate(-45deg);
-}
-
-.am-tile__line {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  background: color-mix(in srgb, var(--am-on-art) 18%, transparent);
-}
-
-.am-tile__fill {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, var(--am-accent), var(--am-accent-2));
-  box-shadow: 0 0 10px rgb(var(--am-accent-rgb) / 0.5);
-  transition: width var(--am-slow) var(--am-ease);
 }
 
 .am-tile__caption {

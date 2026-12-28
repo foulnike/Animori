@@ -4,7 +4,11 @@
 }
 
 .am-home--standard .am-hero {
-  height: clamp(374px, calc(210px + 13vw), 448px);
+  --hero-height: clamp(374px, max(210px + 13vw, 24vw), max(448px, 46vh));
+  /* На широких окнах текст и рисунок остаются в одной центральной композиции. */
+  --hero-inset: max(0px, calc(50cqw - var(--hero-height) * 2.19));
+  container-type: inline-size;
+  height: var(--hero-height);
   margin-inline: calc(-1 * var(--am-page-gutter));
   padding-inline: var(--am-page-gutter);
   background: var(--am-bg);
@@ -22,7 +26,8 @@
 
 .am-home--standard .am-hero__art {
   --am-hero-art-opacity: 1;
-  left: 26%;
+  inset-inline: var(--hero-inset);
+  mask-image: linear-gradient(270deg, transparent, black min(16%, var(--hero-inset)));
 }
 
 .am-home--standard .am-hero::after {
@@ -39,6 +44,7 @@
 }
 
 .am-home--standard .am-hero__body {
+  margin-inline-start: var(--hero-inset);
   width: min(68%, 800px);
   height: auto;
   min-height: 0;
@@ -111,6 +117,7 @@
 }
 
 .am-home--standard .am-hero__description {
+  font-size: clamp(14px, 0.8vw, 18px);
   max-width: 70ch;
   height: auto;
   margin-top: 12px;
@@ -150,6 +157,7 @@
 
 .am-home--standard .am-hero__dots {
   order: -1;
+  margin-inline-start: var(--hero-inset);
   margin-inline-end: auto;
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import '../../../../../packages/discovery/shelves/shelf-headings.css'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Главная — витрина рекомендаций. Своя полка из памяти коллекции, витрина — через core/recs: сети экран не знает. Пустой отбор — витрина из пяти полок, иначе вертикальная лента.
@@ -15,6 +16,7 @@ import {
 
 import { pickKey, type CatalogPick } from '@/api/anilist-catalog'
 import type { MediaBrief } from '@/api/anilist-media'
+import HomeHeroArt from '../../../../../packages/discovery/HomeHeroArt.vue'
 import { HERO_STEP_MS, useHomeHero } from '../../../../../packages/discovery/use-home-hero'
 import { setupVideoSources } from '@/api/video-sources'
 import { genreAllowed, keepAllowed } from '@/core/adult'
@@ -998,12 +1000,7 @@ watch(feedKey, () => {
       />
       <template v-if="hero">
         <Transition name="am-home-hero-crossfade" mode="out-in" :duration="650">
-          <div
-            v-if="hero"
-            :key="hero.mediaId"
-            class="am-home-hero__art"
-            :style="{ backgroundImage: 'url(' + hero.image + ')', backgroundPosition: hero.focus }"
-          />
+          <HomeHeroArt v-if="hero" :key="hero.mediaId" class="am-home-hero__art" :slide="hero" />
         </Transition>
         <div class="am-home-hero__veil" />
         <div class="am-home-hero__body">
@@ -1168,7 +1165,7 @@ watch(feedKey, () => {
       <div class="am-cal__bar">
         <h2 class="am-h2 am-shelf-heading">Выход серий</h2>
 
-        <div class="am-seg" role="group" aria-label="Показывать в календаре">
+        <div v-flow class="am-seg" role="group" aria-label="Показывать в календаре">
           <button
             v-for="item in CALENDAR_SCOPES"
             :key="item.key"
@@ -1445,11 +1442,9 @@ watch(feedKey, () => {
 }
 .am-home-hero__art {
   z-index: 0;
-  left: 26%;
-  mask-image: linear-gradient(90deg, transparent, black 24%);
-  background: center / cover no-repeat;
-  opacity: 0.82;
+  opacity: 0.96;
 }
+
 .am-home-hero__veil {
   z-index: 1;
   background:
@@ -1460,7 +1455,7 @@ watch(feedKey, () => {
       color-mix(in srgb, var(--am-panel) 78%, transparent) 48%,
       transparent
     ),
-    linear-gradient(0deg, var(--am-panel), transparent 65%);
+    linear-gradient(0deg, var(--am-panel), transparent 44%);
 }
 .am-home-hero__body {
   position: relative;

@@ -593,6 +593,7 @@ p {
   margin-top: 4px;
 }
 .switch i {
+  transition: background-color 220ms;
   background: var(--am-line);
   padding: 4px;
   border-radius: 22px;
@@ -608,7 +609,7 @@ p {
   height: 16px;
   border-radius: 50%;
   background: var(--am-text);
-  transition: 0.2s;
+  transition: transform 260ms var(--am-ease);
 }
 .switch[aria-checked='true'] i {
   background: rgb(var(--am-accent-rgb) / 0.65);

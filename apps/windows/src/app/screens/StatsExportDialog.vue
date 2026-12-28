@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 import { activityYear, activityYears, whenActivityReady, watchActivity } from '@/core/activity'
@@ -226,7 +227,7 @@ async function save() {
       <div class="am-stats-export__options">
         <fieldset :disabled="saving">
           <legend>Вид отчёта</legend>
-          <div class="am-stats-export__buttons">
+          <div v-flow class="am-stats-export__buttons">
             <button
               type="button"
               class="am-btn"
@@ -248,7 +249,7 @@ async function save() {
         </fieldset>
         <fieldset :disabled="saving">
           <legend>Формат файла</legend>
-          <div class="am-stats-export__buttons">
+          <div v-flow class="am-stats-export__buttons">
             <button
               v-for="item in formats"
               :key="item"

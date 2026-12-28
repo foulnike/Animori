@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import '../../../../../packages/discovery/shelves/shelf-headings.css'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Главная — витрина рекомендаций. Своя полка из памяти коллекции, витрина — через core/recs: сети экран не знает. Пустой отбор — витрина из пяти полок, иначе вертикальная лента.
@@ -1254,7 +1255,7 @@ watch(feedKey, (key) => {
         />
       </div>
 
-      <div ref="calendarStrip" class="am-cal__strip" role="group" aria-label="Дни выхода">
+      <div v-flow ref="calendarStrip" class="am-cal__strip" role="group" aria-label="Дни выхода">
         <button
           v-for="day in calendarDays"
           :key="day.key"

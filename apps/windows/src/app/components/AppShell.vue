@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Рамка окна — рельс меню, шапка, сменный экран; о экранах знает только имена из routes.ts. Рельс всегда сложен: раскрывается под курсором или фокусом поверх сетки; мышью фокус снимается сразу.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
@@ -141,7 +142,7 @@ async function onReload(): Promise<void> {
         <span class="am-side__name">AniMori</span>
       </div>
 
-      <nav class="am-side__menu">
+      <nav v-flow class="am-side__menu">
         <button
           v-for="item in MENU"
           :key="item.name"

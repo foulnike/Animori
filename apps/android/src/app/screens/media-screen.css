@@ -339,17 +339,6 @@ html:is([data-am-skin='dark'], [data-am-skin='amoled']) .am-studio__logo {
   border: 0;
 }
 
-.am-fran [aria-current='true'] :deep(.am-poster)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border: 2px solid var(--am-accent);
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 35%);
-  pointer-events: none;
-}
-
 @media (min-width: 560px) {
   .am-hero__body {
     grid-template-columns: 196px minmax(0, 1fr);

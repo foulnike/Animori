@@ -413,6 +413,9 @@ onMounted(() => {
 
 <style scoped>
 .am-proxy-switch__track {
+  transition:
+    background-color 200ms,
+    border-color 200ms;
   display: flex;
   align-items: center;
   width: 36px;
@@ -424,6 +427,9 @@ onMounted(() => {
 }
 
 .am-proxy-switch__track::before {
+  transition:
+    transform 230ms var(--am-ease),
+    background-color 180ms;
   width: 14px;
   height: 14px;
   content: '';
@@ -432,12 +438,12 @@ onMounted(() => {
 }
 
 .am-proxy-switch[aria-checked='true'] .am-proxy-switch__track {
-  justify-content: flex-end;
   background: var(--am-accent-soft);
   border-color: var(--am-accent);
 }
 
 .am-proxy-switch[aria-checked='true'] .am-proxy-switch__track::before {
+  transform: translateX(16px);
   background: var(--am-accent);
 }
 

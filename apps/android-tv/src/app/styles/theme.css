@@ -1175,11 +1175,6 @@ html.am-lite .am-side {
   padding: 10px 12px !important;
 }
 
-.am-lite .am-about--art {
-  font-size: 11.5px !important;
-  line-height: 1.45 !important;
-}
-
 .am-lite .am-hero__noteh {
   font-size: 11.5px !important;
 }
@@ -1230,20 +1225,12 @@ html.am-lite .am-side {
 }
 
 .am-lite .am-about {
-  font-size: 11.5px !important;
   line-height: 1.45 !important;
 }
 
 .am-lite .am-about__tail {
   font-size: 10.5px !important;
   margin-top: 8px !important;
-}
-
-/* Описание крупным планом: то же, что в плитке, но крупнее в полтора раза — окно открывают
-   ради чтения с трёх метров, и плиточный кегль в нём был бы насмешкой над затеей. */
-.am-lite .am-about--zoom {
-  font-size: 16px !important;
-  line-height: 1.55 !important;
 }
 
 /* Один контур вокруг всей плитки, без заливки и второй линии сверху. */

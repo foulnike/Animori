@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // На приставке нет входа в AniList, выгрузки в XML и плашки со звездой. Панели спрятаны за плитами мозаики: обход пульта получает шесть остановок, а панель открывается окном поверх экрана.
 
@@ -1012,7 +1013,7 @@ onMounted(() => {
       <div class="am-panel am-box">
         <h3 class="am-h3">Оформление</h3>
 
-        <div class="am-skins">
+        <div v-flow class="am-skins">
           <button
             v-for="item in APPEARANCES"
             :key="item.name"
@@ -1028,7 +1029,7 @@ onMounted(() => {
           </button>
         </div>
 
-        <div class="am-family" role="group" aria-label="Оформление интерфейса">
+        <div v-flow class="am-family" role="group" aria-label="Оформление интерфейса">
           <button
             class="am-family__btn"
             :class="{ 'am-family__btn--on': visualTheme === 'standard' }"
@@ -1060,7 +1061,7 @@ onMounted(() => {
       <div class="am-panel am-box">
         <h3 class="am-h3">Контент 18+</h3>
 
-        <div class="am-adult-control" role="radiogroup" aria-label="Фильтрация контента 18+">
+        <div v-flow class="am-adult-control" role="radiogroup" aria-label="Фильтрация контента 18+">
           <button
             class="am-adult-mode"
             :class="{ 'am-adult-mode--active': adultMode === 'full' }"

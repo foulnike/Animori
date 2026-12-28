@@ -1,0 +1,27 @@
+[data-am-flow] {
+  isolation: isolate;
+}
+[data-am-flow]:not(.am-dock) {
+  position: relative;
+}
+
+.am-flow-marker {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: -1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Цвет иконки меняется на месте, фон и рамка едут отдельным слоем. */
+  [data-am-flow] > button,
+  [data-am-flow] .am-side__badge {
+    transition-property: color, transform, opacity !important;
+  }
+}
+
+[data-am-moving]:not(.am-side__icon),
+.am-tv-ui .am-side .am-side__item [data-am-moving]::before {
+  background: transparent !important;
+  border-color: transparent !important;
+}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 
 import { runBackStop } from '../back-stop'
@@ -155,7 +156,7 @@ onBeforeUnmount(() => {
       </main>
     </div>
 
-    <nav class="am-dock" aria-label="Основная навигация">
+    <nav v-flow class="am-dock" aria-label="Основная навигация">
       <button
         v-for="item in MENU"
         :key="item.name"

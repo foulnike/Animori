@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import {
   computed,
   defineAsyncComponent,
@@ -760,7 +761,7 @@ onMounted(() => {
           </div>
           <div v-else class="am-tier-lists__shelf-head">
             <h3>{{ browsingAnime ? 'Выбор аниме' : 'Тайтлы' }}</h3>
-            <div class="am-tier-lists__sources" role="group" aria-label="Источник тайтлов">
+            <div v-flow class="am-tier-lists__sources" role="group" aria-label="Источник тайтлов">
               <button type="button" :aria-pressed="source === 'mine'" @click="source = 'mine'">
                 Моё
               </button>

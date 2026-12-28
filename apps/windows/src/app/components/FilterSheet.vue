@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Меню отбора для главной. Правит черновик и отдаёт одним «Готово», чтобы нажатия не били в сеть.
 // Группы тегов закрыты (справочник ~1000), взрослое режется в core/adult, у года свои стрелки.
@@ -512,7 +513,7 @@ onBeforeUnmount(() => {
 
             <section class="am-part am-part--wide">
               <h3 class="am-h3">Порядок</h3>
-              <div class="am-sheet__tabs" role="group" aria-label="Порядок">
+              <div v-flow class="am-sheet__tabs" role="group" aria-label="Порядок">
                 <button
                   v-for="item in SORT_CHOICES"
                   :key="item.key"

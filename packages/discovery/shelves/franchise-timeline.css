@@ -1,0 +1,523 @@
+.story {
+  --art: 82px;
+  line-height: 1.25;
+  --slot: 132px;
+  --hit: 32px;
+  --node: 21px;
+  --mint: var(--am-success, #43bf98);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  height: 402px;
+  gap: 8px;
+  color: var(--am-text);
+  font-size: 14px;
+}
+.story.android {
+  --art: 56px;
+  --hit: 40px;
+  height: 402px;
+}
+.story.android-tv {
+  --art: clamp(92px, 7vw, 132px);
+  --slot: clamp(172px, 12vw, 232px);
+  --hit: 44px;
+  --node: 28px;
+  height: calc(var(--art) * 1.5 + 350px);
+  font-size: clamp(17px, 1.14vw, 23px);
+}
+.head,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.head h3 {
+  margin: 0;
+}
+.count,
+small,
+.date {
+  font-size: 0.89em;
+  color: var(--am-dim);
+}
+.date {
+  margin-left: auto;
+}
+.story button,
+.work {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--am-dim);
+  font: inherit;
+  font-weight: 600;
+  min-height: var(--hit);
+  min-width: var(--hit);
+  cursor: pointer;
+  flex: none;
+}
+.story button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.head svg {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.head button {
+  padding: 0 6px;
+}
+.story button[aria-pressed='true'],
+.story button:active,
+.story.windows button:enabled:hover {
+  color: var(--am-text);
+  background: rgb(var(--am-accent-rgb) / 0.12);
+}
+.story button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px rgb(var(--am-accent-rgb) / 0.4);
+}
+.story button:focus-visible,
+.story.android-tv button:focus {
+  outline: 2px solid var(--am-accent);
+  outline-offset: -2px;
+  color: var(--am-text);
+}
+.tabs,
+.track,
+.viewport {
+  min-width: 0;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.tabs {
+  overflow: auto hidden;
+  padding: 2px 0;
+  gap: 4px;
+}
+.tabs button {
+  white-space: nowrap;
+}
+.viewport {
+  flex: auto;
+  min-height: 0;
+  overflow: hidden auto;
+  border-top: 1px solid var(--am-line-soft);
+  padding-top: 6px;
+}
+.caption {
+  font-weight: 650;
+  padding: 10px 6px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.story .work {
+  width: 100%;
+  gap: 14px;
+  padding: 7px;
+  position: relative;
+  text-align: left;
+  color: var(--am-text);
+  justify-content: flex-start;
+  min-width: 0;
+}
+.story div.work {
+  cursor: default;
+}
+.cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: var(--art);
+  aspect-ratio: 2/3;
+  border-radius: 4px;
+  background: var(--am-fill-1);
+  flex: none;
+}
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+.cover {
+  --am-on-art: #eef3fb;
+  container-type: inline-size;
+}
+.cover .age {
+  position: absolute;
+  top: clamp(2px, 5cqw, 8px);
+  left: clamp(2px, 5cqw, 8px);
+  --age-size: clamp(9px, 10cqw, 11px);
+}
+.edge {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  padding: 16px clamp(4px, 6cqw, 8px) 7px;
+  background: linear-gradient(transparent, #090e19ed 62%, #090e19);
+}
+.edge .am-tile__play {
+  margin-left: auto;
+}
+.edge .am-checking::before {
+  content: '';
+  grid-area: 1/1;
+}
+.node .am-tile-mark {
+  width: 80%;
+  height: 80%;
+  color: inherit;
+}
+@container (max-width:70px) {
+  .cover .age {
+    --age-size: 8px;
+  }
+  .edge {
+    padding: 10px 3px 4px;
+  }
+  .edge .am-tile__list-status,
+  .edge .am-tile__list-status .am-tile-mark {
+    width: 14px;
+    height: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story .work .am-tile__play {
+    transition: none;
+    transform: none;
+  }
+}
+.work[aria-current] .cover {
+  outline: 2px solid var(--am-accent);
+  outline-offset: 2px;
+}
+.work[aria-current] strong,
+.rel,
+.story .jump {
+  color: var(--am-accent);
+}
+.info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+}
+.info strong {
+  font-weight: 650;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.info small,
+.story .jump {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.story .jump {
+  display: block;
+  text-align: left;
+  max-width: 100%;
+  width: fit-content;
+}
+.node {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--node);
+  height: var(--node);
+  font-size: 0.85em;
+  border: 1px solid var(--am-line-soft);
+  color: var(--am-dim);
+}
+.done .node,
+.done .status {
+  color: var(--mint);
+  border-color: currentColor;
+}
+.work[aria-current] .node {
+  color: var(--am-accent);
+  border-color: currentColor;
+}
+.linked .work:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(50% + var(--node) / 2);
+  left: calc(7px + var(--node) / 2);
+  width: 1px;
+  height: calc(100% - var(--node));
+  background: var(--am-line-soft);
+}
+.linear .track {
+  display: flex;
+  overflow: auto hidden;
+  padding: 2px 0 6px;
+  align-items: stretch;
+}
+.linear .work {
+  flex: 1 0 var(--slot);
+  max-width: calc(var(--slot) * 1.45);
+  flex-direction: column;
+  text-align: center;
+  gap: 9px;
+}
+.linear .work:not(:last-child)::after {
+  top: calc(7px + var(--node) / 2);
+  left: calc(50% + var(--node) / 2);
+  width: calc(100% - var(--node));
+  height: 1px;
+}
+.linked .work.done::after {
+  background: var(--mint);
+}
+.viewport:not(.linear) .cover {
+  width: calc(var(--art) * 0.73);
+}
+.android .viewport .cover {
+  width: var(--art);
+}
+.android .date span {
+  display: none;
+}
+.android .work {
+  gap: 10px;
+}
+.android .viewport {
+  overscroll-behavior-y: auto;
+}
+@media (max-width: 370px) {
+  .android .head {
+    gap: 1px;
+  }
+  .android .count {
+    display: none;
+  }
+  .android .head button {
+    min-width: 34px;
+  }
+}
+
+/* На ПК ширина зависит от соседней плитки, высота — от наличия кнопки продолжения. */
+.story.windows {
+  container: franchise / inline-size;
+  height: var(--story-height, 402px);
+  --node: 10px;
+  --slot: 148px;
+  --art: 104px;
+  gap: 6px;
+}
+.windows .head {
+  gap: 8px;
+}
+.windows .head h3 {
+  color: var(--am-faint);
+  font-size: 16px;
+}
+.windows .count {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: var(--am-fill-1);
+}
+.windows .head button {
+  box-shadow: inset 0 0 0 1px var(--am-line-soft);
+}
+.windows .head .date {
+  padding: 0 12px;
+}
+.windows .tabs button {
+  padding: 0 13px;
+}
+.windows .tabs button[aria-pressed='true'] small {
+  color: var(--am-accent);
+}
+.windows .viewport {
+  flex: 1 1 0;
+  container-type: size;
+  padding-top: 0;
+}
+
+.step {
+  display: contents;
+}
+.windows .head .jump {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: 6px;
+  box-shadow: none;
+  padding-inline: 10px;
+}
+@container franchise (max-width:500px) {
+  .windows .head {
+    gap: 4px;
+  }
+  .windows .head .date {
+    padding-inline: 6px;
+  }
+  .windows .head .date span {
+    display: none;
+  }
+  .windows .head .jump {
+    margin-left: 0;
+    padding: 0 4px;
+  }
+  .windows .tabs button {
+    padding-inline: 9px;
+  }
+}
+@container franchise (max-width:350px) {
+  .windows .head .count {
+    display: none;
+  }
+  .windows .head .jump {
+    font-size: 12px;
+  }
+}
+.windows .linear .track {
+  max-width: calc(var(--parts) * 560px);
+  margin-inline: auto;
+  padding: 0;
+  scroll-snap-type: x proximity;
+}
+.windows .linear .work {
+  /* Равные ячейки без зазоров: расстояние между маркерами равно ширине ячейки. */
+  container: part / inline-size;
+  flex: 1 0 min(100%, max(148px, calc((100cqh - 136px) / 1.5 + 24px)));
+  max-width: none;
+  padding: 0;
+  overflow: visible;
+  scroll-snap-align: center;
+}
+.windows .linear .work::after {
+  content: none;
+}
+.windows .linear .step {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 32px auto auto;
+  justify-items: center;
+  align-content: start;
+  padding: 0 10px 6px;
+  flex: 1;
+}
+.windows .linear .node {
+  grid-area: 1/1;
+  align-self: center;
+  position: relative;
+  border: 2px solid var(--am-dim);
+}
+.windows .linear .work:not(:last-child) .node::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 1px);
+  left: calc(50% + 10px);
+  height: 2px;
+  width: calc(100cqw - 20px);
+  background: color-mix(in srgb, var(--am-dim) 38%, transparent);
+  pointer-events: none;
+}
+.windows .linear .done:not(:last-child) .node::after,
+.windows .linear .done .node {
+  background: var(--mint);
+  border-color: var(--mint);
+}
+.windows .linear .work[aria-current] .node {
+  background: var(--am-accent);
+  border-color: var(--am-accent);
+  outline: 1px solid var(--am-accent);
+  outline-offset: 3px;
+}
+.windows .linear .cover {
+  grid-area: 2/1;
+  width: min(100%, clamp(90px, calc((100cqh - 136px) / 1.5), 166px));
+}
+.windows .linear .info {
+  grid-area: 3/1;
+  margin-top: 9px;
+  gap: 3px;
+  max-width: 260px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.windows .linear strong {
+  font: 650 15px/1.22 var(--am-display-serif, serif);
+}
+.windows .order {
+  display: none;
+}
+.windows .linear .status {
+  font-weight: 600;
+}
+.windows .work[aria-current] .status {
+  color: var(--am-accent);
+}
+.windows .linear button.work:enabled:hover {
+  background: linear-gradient(180deg, transparent 9%, rgb(var(--am-accent-rgb) / 0.08));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .windows .linear .cover {
+    transition: transform 0.18s ease-out;
+  }
+  .windows .linear button:hover .cover {
+    transform: translateY(-2px);
+  }
+}
+/* Меняем компоновку по фактической ширине одной части, в том числе в одиночной плитке.
+   Точка и обложка остаются в одной колонке при любой длине заголовка. */
+@container part (min-width:340px) {
+  .windows .linear .step {
+    grid-template-columns: min(44cqw, calc((100cqh - 56px) / 1.5)) minmax(0, 260px);
+    grid-template-rows: 32px auto;
+    justify-content: center;
+    column-gap: clamp(14px, 4cqw, 24px);
+    padding-inline: clamp(12px, 4cqw, 22px);
+    text-align: left;
+  }
+  .windows .linear .cover {
+    width: 100%;
+  }
+  .windows .linear .info {
+    grid-area: 2/2;
+    align-self: center;
+    margin: 0;
+    gap: 7px;
+  }
+  .windows .linear .order {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .windows .linear .work[aria-current] .order {
+    color: var(--am-accent);
+  }
+  .windows .linear strong {
+    font-size: clamp(16px, 4cqw, 21px);
+    -webkit-line-clamp: 4;
+  }
+}

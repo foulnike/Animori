@@ -646,12 +646,12 @@
   background: var(--am-faint);
   border-radius: var(--am-r-cap);
   transition:
-    transform var(--am-mid) var(--am-ease),
+    transform 260ms cubic-bezier(0.22, 0.8, 0.18, 1),
     background-color var(--am-fast) var(--am-ease);
 }
 
 .am-switch__box:checked {
-  background: linear-gradient(135deg, var(--am-accent), var(--am-accent-2));
+  background-color: var(--am-accent);
   border-color: transparent;
 }
 

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import FranchiseTimeline from '../../../../../packages/discovery/shelves/FranchiseTimeline.vue'
+import { vPosterArrival } from '../../../../../packages/discovery/poster-motion'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Карточка аниме. Состояние списка берётся из памяти — она свежее чужого ответа. Данные в media-card.ts, оформление в media-screen.css. Плиток на доске три, любая может не прийти.
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import ArtworkImage from '../../../../../packages/discovery/shelves/ArtworkImage.vue'
-import MediaTile from '../components/MediaTile.vue'
 import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import AboutBox from '../components/AboutBox.vue'
 import BrandMark from '../components/BrandMark.vue'
@@ -17,7 +18,7 @@ import PeopleBox from '../components/PeopleBox.vue'
 import RichText from '../components/RichText.vue'
 import SettingsSheet from '../components/SettingsSheet.vue'
 import ShotBox from '../components/ShotBox.vue'
-import { genreWord } from '../labels'
+import { statusList, genreWord } from '../labels'
 import { currentRoute, navigate } from '../router'
 
 import { regulatedByTags } from '@/core/adult'
@@ -170,13 +171,24 @@ watch(about, () => void nextTick(measureAbout))
       <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
       <div v-if="busy && !card" class="am-wait">
+        <div
+          v-poster-arrival.preview="mediaId"
+          class="am-hero am-flight-preview"
+          aria-hidden="true"
+        >
+          <div class="am-hero__body">
+            <div class="am-hero__stack">
+              <span class="am-hero__cover am-poster" />
+            </div>
+          </div>
+        </div>
         <span class="am-skeleton am-wait__hero" />
         <span class="am-skeleton am-wait__line" />
         <span class="am-skeleton am-wait__line am-wait__line--short" />
       </div>
 
       <template v-if="card">
-        <div class="am-hero">
+        <div v-poster-arrival="mediaId" class="am-hero">
           <div class="am-hero__art" :style="heroStyle" />
           <div class="am-hero__veil" />
 
@@ -336,28 +348,23 @@ watch(about, () => void nextTick(measureAbout))
           <ShotBox :media-id="mediaId" :mal-id="card.malId" :trailer="card.trailer" />
 
           <div v-if="franchisePending || franchiseRows.length" class="am-panel am-fran">
-            <h3 class="am-h3">Франшиза</h3>
-            <ul v-if="franchiseRows.length" ref="franList" class="am-rail am-cards" data-am-row>
-              <MediaTile
-                v-for="work in franchiseRows"
-                :key="work.mediaId ?? work.malId ?? work.name"
-                v-seen="() => onPartSeen(work)"
-                :aria-current="work.mediaId === mediaId ? 'true' : undefined"
-                :aria-label="franchiseHint(work)"
-                :inactive="work.mediaId === null || work.mediaId === mediaId"
-                :title="franchiseName(work)"
-                :facts="work.year?.toString()"
-                :cover="work.coverLarge ?? work.cover"
-                :adult="work.isAdult"
-                :regulated="work.regulated"
-                :list-status="franchiseStatus(work)"
-                :play="franchisePlay(work)"
-                @open="openFranchiseWork(work)"
-              />
-            </ul>
-
+            <FranchiseTimeline
+              v-if="franchiseRows.length"
+              :key="mediaId"
+              platform="android"
+              :rows="franchiseRows"
+              :current="mediaId"
+              :name-of="franchiseName"
+              :status-of="franchiseStatus"
+              :statuses="statusList()"
+              :hint="franchiseHint"
+              :play="franchisePlay"
+              :seen="onPartSeen"
+              :open="openFranchiseWork"
+            />
+            <h3 v-else class="am-h3">Франшиза</h3>
             <div
-              v-else-if="franchisePending"
+              v-if="!franchiseRows.length && franchisePending"
               class="am-rail am-cards"
               aria-label="Загружаем франшизу"
             >

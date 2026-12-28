@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
 import type { SnapshotEntry } from '@/core/snapshot'
@@ -195,7 +196,7 @@ const segments = computed(() => {
       <section class="am-stat-details__block am-stat-details__genres">
         <h3 class="am-stat-details__heading"><TileMark name="tag" />Жанры</h3>
         <p class="am-stat-details__muted">Среди завершённых аниме</p>
-        <div class="am-stat-details__switch" role="group" aria-label="Статистика по жанрам">
+        <div v-flow class="am-stat-details__switch" role="group" aria-label="Статистика по жанрам">
           <button
             type="button"
             class="am-stat-details__option"
@@ -214,7 +215,12 @@ const segments = computed(() => {
           </button>
         </div>
         <template v-if="genreView === 'compare'">
-          <div class="am-stat-details__switch" role="group" aria-label="Источник оценок по жанрам">
+          <div
+            v-flow
+            class="am-stat-details__switch"
+            role="group"
+            aria-label="Источник оценок по жанрам"
+          >
             <button
               v-for="item in ratingSources"
               :key="item.key"
@@ -330,7 +336,12 @@ const segments = computed(() => {
           <h3 class="am-stat-details__heading"><TileMark name="trend" />Как менялся вкус</h3>
           <p class="am-stat-details__muted">Жанры по году завершения</p>
         </div>
-        <div class="am-stat-details__switch" role="group" aria-label="Метрика жанров по годам">
+        <div
+          v-flow
+          class="am-stat-details__switch"
+          role="group"
+          aria-label="Метрика жанров по годам"
+        >
           <button
             type="button"
             class="am-stat-details__option"

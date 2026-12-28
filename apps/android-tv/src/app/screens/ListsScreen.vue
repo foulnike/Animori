@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Свой список одним экраном. Здесь остаётся отбор: закладка, слово, потолок и вид показа. Правка записи идёт из списка: то же окно открывается поверх, запись берётся из памяти коллекции.
 
@@ -432,7 +433,7 @@ onBeforeUnmount(() => {
         @update:model-value="pickSort"
       />
 
-      <div class="am-seg am-look" role="group" aria-label="Вид показа">
+      <div v-flow class="am-seg am-look" role="group" aria-label="Вид показа">
         <button
           v-for="tab in VIEW_TABS"
           :key="tab.key"
@@ -449,7 +450,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="!searching" class="am-lists__tabs">
+    <div v-flow v-if="!searching" class="am-lists__tabs">
       <button
         v-for="tab in statusTabs"
         :key="tab.key"

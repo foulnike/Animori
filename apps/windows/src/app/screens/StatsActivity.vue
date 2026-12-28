@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import {
@@ -84,6 +85,7 @@ function monthTitle(year: number, monthIndex: number, count: number) {
     <div class="am-stat-details__head">
       <h3 class="am-stat-details__heading"><TileMark name="calendar" />Активность по месяцам</h3>
       <div
+        v-flow
         class="am-stat-details__switch"
         role="group"
         aria-label="Что показывает карта активности"

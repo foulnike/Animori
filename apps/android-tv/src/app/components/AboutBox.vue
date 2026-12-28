@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
 /* Кегль и полоса — под чтение с трёх метров, а не под сводку карточки: то же описание,
    но заметно крупнее. Остальное — абзацы, ссылки, спойлеры — одето самим RichText. */
 .am-about--zoom {
-  font-size: clamp(15px, 1.35vw, 18px);
+  font-size: clamp(22px, 1.6vw, 32px);
   line-height: 1.62;
   color: color-mix(in srgb, var(--am-text) 92%, transparent);
 }

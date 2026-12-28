@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Окошко персонажа или автора: русское докидывается фоном из person-title.ts и media-title.ts. Слой окошка подменяет человека ссылкой из описания, поэтому загрузка висит и на смене свойства.
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
 
@@ -532,7 +533,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <div v-if="!busy && shownTabs().length > 1" class="am-ps-tabs" role="tablist">
+          <div v-if="!busy && shownTabs().length > 1" v-flow class="am-ps-tabs" role="tablist">
             <button
               v-for="one in shownTabs()"
               :key="one"

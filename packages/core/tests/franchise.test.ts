@@ -148,10 +148,7 @@ async function tree(
 
   const mocks = await import('./mocks/bridge-module')
   const mock = mocks.installMockBridge()
-  mock.setHttpResponse(
-    `https://${SHIKI_HOST}/api/animes/${malId}/franchise`,
-    franchiseReply(nodes),
-  )
+  mock.setHttpResponse(`https://${SHIKI_HOST}/api/animes/${malId}/franchise`, franchiseReply(nodes))
   mock.bridge.anilist.query = async () => page(media)
 
   const { fetchFranchise } = await import('@/core/franchise')
@@ -230,4 +227,33 @@ describe('хронология франшизы: одному номеру MAL �
 
     expect(stagesOf(works, 61469).map((work) => work.year)).toEqual([2026, 2026])
   })
+})
+
+it('связывает части по MAL между страницами AniList и сохраняет эпизоды', async () => {
+  vi.resetModules()
+  const { installMockBridge } = await import('./mocks/bridge-module')
+  const mock = installMockBridge()
+  mock.setHttpResponse('https://' + SHIKI_HOST + '/api/animes/48661/franchise', {
+    text: JSON.stringify({
+      nodes: JOJO_NODES,
+      links: [{ source: 1, target: 0, source_id: 48661, target_id: 61469, relation: 'sequel' }],
+    }),
+  })
+  let calls = 0
+  mock.bridge.anilist.query = async () => {
+    calls++
+    if (calls === 1)
+      return {
+        ...page([]),
+        text: JSON.stringify({
+          data: { Page: { media: [STONE_OCEAN], pageInfo: { hasNextPage: true } } },
+        }),
+      }
+    return page([{ ...STAGE_1, episodes: 1 }, STAGE_2])
+  }
+  const { fetchFranchise } = await import('@/core/franchise')
+  const works = await fetchFranchise(131942, 48661)
+  expect(calls).toBe(2)
+  expect(works?.[0]?.links).toEqual([{ target: 61469, relation: 'sequel' }])
+  expect(works?.[1]?.episodes).toBe(1)
 })

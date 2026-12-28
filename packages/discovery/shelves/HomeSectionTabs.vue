@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="Key extends string">
+import { vFlow } from '../selection-motion'
 import TileMark from './TileMark.vue'
 
 defineProps<{
@@ -15,7 +16,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: Key] }>()
 </script>
 
 <template>
-  <div class="am-home-tabs" role="group" :aria-label="label">
+  <div v-flow class="am-home-tabs" role="group" :aria-label="label">
     <button
       v-for="option in options"
       :key="option.key"

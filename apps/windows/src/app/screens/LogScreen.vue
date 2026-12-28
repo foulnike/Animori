@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Читатель журнала: раньше записи шли в кольцевой буфер без читателя, а DB/API не доезжали никуда. Экран — единственный способ попросить «что в журнале»; здесь же счётчики бюджета источников и склада.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -244,7 +245,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="am-log__kinds">
-      <div class="am-seg">
+      <div v-flow class="am-seg">
         <button
           class="am-seg__btn"
           :class="{ 'am-seg__btn--on': kind === 'all' }"

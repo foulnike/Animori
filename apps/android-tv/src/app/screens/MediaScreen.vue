@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FranchiseTimeline from '../../../../../packages/discovery/shelves/FranchiseTimeline.vue'
+import { vPosterArrival } from '../../../../../packages/discovery/poster-motion'
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Карточка аниме. Состояние списка берётся из памяти — она свежее чужого ответа. Данные в media-card.ts, оформление в media-screen.css. Плиток на доске три, любая может не прийти.
@@ -12,7 +14,7 @@ import EntrySheet from '../components/EntrySheet.vue'
 import PeopleBox from '../components/PeopleBox.vue'
 import RichText from '../components/RichText.vue'
 import ShotBox from '../components/ShotBox.vue'
-import { genreWord } from '../labels'
+import { statusList, genreWord } from '../labels'
 import { isWeakPlatform } from '../platform'
 import { currentRoute, navigate } from '../router'
 
@@ -100,15 +102,6 @@ function openPlayer(): void {
   if (mediaId.value > 0) navigate('player', { id: String(mediaId.value) })
 }
 
-/** Подсказка метки доступности. Слов на самой метке нет: там только знак. */
-function playHint(state: 'yes' | 'no' | 'checking' | null): string {
-  return state === 'checking'
-    ? 'Проверяем доступность'
-    : state === 'yes'
-      ? 'Можно посмотреть'
-      : 'Нет в каталоге'
-}
-
 /** Клик по описанию раскрывает его окном. Нажатие по ссылке или по спойлеру внутри разметки —
  *  это их работа, а не «раскрыть»: такие пропускаем. */
 function onAboutHit(e: MouseEvent): void {
@@ -174,13 +167,24 @@ watch(card, (now) => {
       <p v-if="trouble" class="am-error">{{ trouble }}</p>
 
       <div v-if="busy && !card" class="am-wait">
+        <div
+          v-poster-arrival.preview="mediaId"
+          class="am-hero am-flight-preview"
+          aria-hidden="true"
+        >
+          <div class="am-hero__body">
+            <div class="am-hero__stack">
+              <span class="am-hero__cover am-poster" />
+            </div>
+          </div>
+        </div>
         <span class="am-skeleton am-wait__hero" />
         <span class="am-skeleton am-wait__line" />
         <span class="am-skeleton am-wait__line am-wait__line--short" />
       </div>
 
       <template v-if="card">
-        <div class="am-hero" :class="{ 'am-hero--told': wide }">
+        <div v-poster-arrival="mediaId" class="am-hero" :class="{ 'am-hero--told': wide }">
           <div class="am-hero__art" :style="heroStyle" />
           <div class="am-hero__veil" />
 
@@ -347,92 +351,19 @@ watch(card, (now) => {
           <ShotBox :media-id="mediaId" :mal-id="card.malId" :trailer="card.trailer" />
 
           <div v-if="franchiseRows.length > 0" class="am-panel am-fran">
-            <h3 class="am-h3">Франшиза</h3>
-
-            <!-- v-seen сообщает о первом показе плитки: источники видео спрашиваются только о показанных частях
-     дерева, а склад поднимается по всей полке — он даром (app/see-tile.ts). -->
-            <!-- Полка, а не вертикальный список: у франшизы на три десятка частей список требовал по нажатию на
-     часть, и до «Персонажей» внизу экрана доходили тридцать раз подряд. Ряд в одну строку доходит
-     туда за одно нажатие вниз, а сама франшиза обходится так же, как любая полка. Обход полки —
-     как на главной, без data-hold: тот центрировал бы каждую плитку и дёргал полку через одну. -->
-            <div ref="franList" class="am-rail am-cards am-fran__rail" data-am-row>
-              <!-- Ключ по записи, а не по узлу Шикимори: у раздробленной части строк несколько, и все при одном номере MAL. -->
-              <!-- Разметка карточки — ровно как у персонажей (`am-face`), правила общие, из theme.css. -->
-              <article
-                v-for="work in franchiseRows"
-                :key="work.mediaId ?? work.malId ?? work.name"
-                v-seen="() => onPartSeen(work)"
-                class="am-face"
-              >
-                <button
-                  v-if="work.mediaId !== null && work.mediaId !== mediaId"
-                  v-tip="franchiseHint(work)"
-                  class="am-face__hit"
-                  type="button"
-                  @click="openFranchiseWork(work)"
-                >
-                  <span class="am-face__frame">
-                    <img
-                      v-if="work.coverLarge || work.cover"
-                      class="am-face__art"
-                      :src="work.coverLarge ?? work.cover ?? undefined"
-                      :alt="work.name"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <span v-else class="am-face__art am-face__art--empty" aria-hidden="true">
-                      {{ work.name.slice(0, 1) }}
-                    </span>
-                  </span>
-                  <span class="am-face__name">{{ franchiseName(work) }}</span>
-                </button>
-                <div
-                  v-else
-                  v-tip="franchiseHint(work)"
-                  class="am-face__hit am-face__hit--still"
-                  :aria-current="work.mediaId === mediaId ? 'true' : undefined"
-                  :class="{ 'am-face__hit--here': work.mediaId === mediaId }"
-                >
-                  <span class="am-face__frame">
-                    <img
-                      v-if="work.coverLarge || work.cover"
-                      class="am-face__art"
-                      :src="work.coverLarge ?? work.cover ?? undefined"
-                      :alt="work.name"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <span v-else class="am-face__art am-face__art--empty" aria-hidden="true">
-                      {{ work.name.slice(0, 1) }}
-                    </span>
-                  </span>
-                  <span class="am-face__name">{{ franchiseName(work) }}</span>
-                </div>
-
-                <!-- Год — второй подписью, как озвучка у персонажа: своё место под названием, а не строкой над ним. -->
-                <span class="am-part__info">
-                  <span>{{ work.year ?? '···' }}</span>
-                  <AgeBadge
-                    v-if="work.isAdult || work.regulated"
-                    :tone="work.isAdult ? 'red' : 'blue'"
-                  />
-                  <span
-                    v-if="franchisePlay(work) !== null"
-                    v-tip="playHint(franchisePlay(work))"
-                    class="am-part__play"
-                    :class="{
-                      'am-part__play--none': franchisePlay(work) === 'no',
-                      'am-checking': franchisePlay(work) === 'checking',
-                    }"
-                    role="img"
-                    :aria-label="playHint(franchisePlay(work))"
-                  />
-                  <span v-if="franchiseStatus(work)" class="am-part__status">{{
-                    franchiseStatus(work)
-                  }}</span>
-                </span>
-              </article>
-            </div>
+            <FranchiseTimeline
+              :key="mediaId"
+              platform="android-tv"
+              :rows="franchiseRows"
+              :current="mediaId"
+              :name-of="franchiseName"
+              :status-of="franchiseStatus"
+              :statuses="statusList()"
+              :hint="franchiseHint"
+              :play="franchisePlay"
+              :seen="onPartSeen"
+              :open="openFranchiseWork"
+            />
           </div>
 
           <div class="am-board__folk">
@@ -481,35 +412,6 @@ watch(card, (now) => {
 <!-- Основное оформление живёт в media-screen.css. Здесь метка доступности, ярлычки оценок и
      новая раскладка доски: правила рядом с разметкой, которая их завела. -->
 <style scoped>
-/* Форма знака доступности: квадрат под треугольник. Цвет и тень — в media-screen.css, тут их быть не должно: знак лежит поверх обложки, и там решает общий слой. */
-.am-part__play {
-  display: grid;
-  place-items: center;
-  align-self: center;
-  width: 16px;
-  height: 16px;
-}
-
-/* clip-path, а не рамки: так треугольник остаётся ровно в центре квадрата и поверх него можно положить перечёркивание. */
-.am-part__play::before {
-  grid-area: 1 / 1;
-  width: 9px;
-  height: 11px;
-  content: '';
-  background: currentcolor;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-}
-
-.am-part__play--none::after {
-  grid-area: 1 / 1;
-  width: 17px;
-  height: 2px;
-  content: '';
-  background: currentcolor;
-  border-radius: 1px;
-  transform: rotate(-45deg);
-}
-
 /* Колонка постера: ширина живёт здесь, а не на картинке, чтобы ярлычки переносились по её краю, а не по своей сумме. */
 .am-hero__stack {
   display: flex;

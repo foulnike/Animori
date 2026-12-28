@@ -1,0 +1,63 @@
+.am-travelling-poster {
+  position: fixed;
+  z-index: 10000;
+  max-width: none;
+  object-fit: cover;
+  pointer-events: none;
+  transform-origin: top left;
+}
+
+[data-am-flight] .am-view__hold {
+  animation-duration: 1ms !important;
+  animation-delay: -1s !important;
+}
+
+[data-am-landing] {
+  visibility: hidden !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-am-flight] .am-wait {
+    animation: am-card-reveal 180ms ease 160ms backwards;
+  }
+
+  [data-am-arriving] > .am-hero {
+    animation: am-card-reveal 320ms ease-out 45ms backwards;
+  }
+
+  [data-am-arriving] :is(.am-hero__text, .am-hero__marks, .am-hero__note),
+  [data-am-arriving] > .am-hero ~ :is(.am-board, .am-panel, section, article) {
+    animation: am-card-rise 320ms cubic-bezier(0.2, 0.72, 0.24, 1) 110ms backwards;
+  }
+
+  [data-am-arriving] > .am-hero ~ :is(.am-board, .am-panel, section, article) {
+    animation-delay: 175ms;
+  }
+
+  /* На ТВ не компонуем длинную страницу целиком в отдельную текстуру. */
+  .am-tv-ui [data-am-arriving] > .am-hero ~ :is(.am-board, .am-panel, section, article) {
+    animation: am-card-reveal 190ms ease-out 120ms backwards;
+  }
+}
+
+@keyframes am-card-reveal {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes am-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+html:not([data-am-flight]) .am-flight-preview,
+[data-am-flight] .am-flight-preview + .am-wait__hero {
+  display: none;
+}
+
+.am-flight-preview .am-hero__cover {
+  display: block;
+  aspect-ratio: 2 / 3;
+}

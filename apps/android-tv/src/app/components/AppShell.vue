@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vFlow } from '../../../../../packages/discovery/selection-motion'
 // Рамка окна — рельс, шапка, сменный экран внутри; имена и подписи экранов в routes.ts. Рельс раскрывается поверх содержимого (fixed, не sticky).
 
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
@@ -135,7 +136,7 @@ onBeforeUnmount(() => {
 
         <!-- v-tip рисует плашку, но не даёт имени скринридеру: у молчаливых кнопок
              доступное имя задаётся явно, тем же текстом. -->
-        <div class="am-skin" role="group" aria-label="Тема оформления">
+        <div v-flow class="am-skin" role="group" aria-label="Тема оформления">
           <button
             v-for="item in APPEARANCES"
             :key="item.name"
@@ -185,7 +186,7 @@ onBeforeUnmount(() => {
         <span class="am-side__name">AniMori</span>
       </div>
 
-      <nav class="am-side__menu">
+      <nav v-flow class="am-side__menu">
         <!-- Подписи-всплывки у пунктов нет: рядом стоит её же текст, а на пульте плашка загораживает кнопку. -->
         <button
           v-for="item in MENU"
