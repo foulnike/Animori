@@ -344,6 +344,85 @@ function slide(box: HTMLElement, target: HTMLElement, horiz: boolean, center: bo
   })
 }
 
+function homeShelf(target: HTMLElement): HTMLElement | null {
+  const section = target.closest<HTMLElement>(
+    '.am-tv-home > :is(.am-shelf, .am-cal, .am-discovery, .am-ink, .am-home-hero, .am-now)',
+  )
+  if (!section || target.closest('[role="dialog"]') || section.querySelector(':scope > .am-grid'))
+    return null
+  return section
+}
+
+// Одна вертикальная позиция на полку, даже пока плавная прокрутка ещё идёт.
+// После догрузки постеров или изменения размера заново проверяем доступную высоту.
+function watchHomeShelf(): () => void {
+  let current: HTMLElement | null = null
+  let destination = NaN
+
+  function align(): void {
+    const target = document.activeElement
+    if (!current || !(target instanceof HTMLElement) || !current.contains(target)) return
+    const header = document.querySelector<HTMLElement>('.am-body > .am-top')?.offsetHeight ?? 0
+    const height = window.innerHeight - header
+    const available = height - 24
+    const bounds = current.getBoundingClientRect()
+    let box = { top: bounds.top, height: bounds.height }
+    if (current.classList.contains('am-home-studios')) {
+      // Размер списка работ меняется при выборе студии. Логотипы остаются на месте.
+      const logos = target.closest('.am-home-studios__logos')
+      if (logos) {
+        const title = current.querySelector('.am-h2')
+        const top = title?.getBoundingClientRect().top ?? bounds.top
+        box = { top, height: logos.getBoundingClientRect().bottom - top }
+      } else {
+        const head = current.querySelector('.am-home-studios__head')
+        if (head) {
+          const top = head.getBoundingClientRect().top
+          box = { top, height: bounds.bottom - top }
+        }
+      }
+    }
+    if (box.height > available) {
+      const row = target.closest<HTMLElement>(
+        '.am-rail, .am-bar, .am-cal__bar, .am-home-tabs, .am-ink__actions',
+      )
+      box = (row ?? target).getBoundingClientRect()
+      if (box.height > available) box = target.getBoundingClientRect()
+    }
+    const top = Math.max(0, window.scrollY + box.top + (box.height - height) / 2 - header)
+    if (Math.abs(destination - top) < 1) return
+    destination = top
+    window.scrollTo({ top, behavior: restoreFocusPending ? 'instant' : 'smooth' })
+  }
+
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(align)
+  function onFocus(event: FocusEvent): void {
+    const target = event.target
+    const section = target instanceof HTMLElement ? homeShelf(target) : null
+    if (section !== current) {
+      observer?.disconnect()
+      current = section
+      destination = NaN
+      if (section) {
+        observer?.observe(section)
+        if (section.parentElement) observer?.observe(section.parentElement)
+      }
+    }
+    if (section && target instanceof HTMLElement) {
+      align()
+      const rail = target.closest<HTMLElement>('.am-rail, .am-home-tabs, .am-ink__actions, .am-seg')
+      if (rail) slide(rail, target, true, true)
+    }
+  }
+  document.addEventListener('focusin', onFocus)
+  window.addEventListener('resize', align)
+  return () => {
+    observer?.disconnect()
+    document.removeEventListener('focusin', onFocus)
+    window.removeEventListener('resize', align)
+  }
+}
+
 /// Доводит фокус до середины кадра, у списка — до середины плитки. `root` — граница окна. `scrollIntoView` обходит прокручиваемых предков и уводит экран под окном, окно доводим сами.
 function bringToFocus(
   target: HTMLElement,
@@ -351,6 +430,7 @@ function bringToFocus(
   root: HTMLElement | null,
   previous: Element | null,
 ): void {
+  if (!root && homeShelf(target)) return
   // У всей франшизы одна вертикальная позиция. Повторный scrollIntoView
   // при переходе между рядами перебил бы и незавершённую прокрутку при входе.
   const franchise = !root && target.closest<HTMLElement>('.am-fran')
@@ -616,7 +696,8 @@ function restorePageFocus(): void {
     if (target) {
       target.focus({ preventScroll: true })
       if (document.activeElement === target) {
-        target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+        if (!homeShelf(target))
+          target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
         markTile(target)
         restoreFocusTimer = null
         restoreFocusPending = false
@@ -946,6 +1027,7 @@ export function startDpad(): () => void {
     if (e.target instanceof HTMLElement) releaseHeld(e.target)
   }
 
+  const stopShelf = watchHomeShelf()
   window.addEventListener('keydown', onKey)
 
   // Сторож пустого фокуса. По событиям его не дёрнуть: при смене экрана прежний владелец фокуса удаляется молча, и ни `focusout`, ни `focusin` не приходят. Проверка дешёвая — одно чтение `activeElement`.
@@ -960,6 +1042,7 @@ export function startDpad(): () => void {
   window.addEventListener('hashchange', onHashChange)
 
   return function () {
+    stopShelf()
     window.clearInterval(watch)
     window.removeEventListener('keydown', onKey)
     document.removeEventListener('focusin', planRail)

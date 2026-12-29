@@ -34,7 +34,6 @@
   --am-slow: 0.72s;
   --am-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --am-ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
-  --am-drift: 46s;
 }
 
 /* Тёмная: основная тема приложения. */
@@ -94,9 +93,9 @@
   --am-sh-2: 0 18px 40px rgb(2 5 10 / 0.55);
   --am-sh-glow: 0 0 40px rgb(88 166 255 / 0.18);
 
-  --am-aurora-1: rgb(88 166 255 / 0.16);
-  --am-aurora-2: rgb(164 134 255 / 0.14);
-  --am-aurora-3: rgb(61 220 151 / 0.08);
+  --am-aurora-1: transparent;
+  --am-aurora-2: transparent;
+  --am-aurora-3: transparent;
 
   --am-bar: rgb(9 13 20 / 0.72);
   --am-scroll: #24313f;
@@ -155,16 +154,16 @@
   --am-sh-2: 0 18px 40px rgb(16 24 40 / 0.14);
   --am-sh-glow: 0 0 40px rgb(42 96 229 / 0.16);
 
-  --am-aurora-1: rgb(42 96 229 / 0.12);
-  --am-aurora-2: rgb(109 81 224 / 0.1);
-  --am-aurora-3: rgb(13 120 78 / 0.07);
+  --am-aurora-1: transparent;
+  --am-aurora-2: transparent;
+  --am-aurora-3: transparent;
 
   --am-bar: rgb(246 248 253 / 0.78);
   --am-scroll: #c9d4e6;
   --am-scroll-on: #aebfd8;
 }
 
-/* AMOLED: чёрный ноль и никакой авроры. Смысл темы в том, что пиксель на таком экране
+/* AMOLED: чёрный ноль. Смысл темы в том, что пиксель на таком экране
    не светится вовсе, а серые подложки это съедают: раньше абсолютно чёрным был только
    фон окна, и плитки, панели, пилюли и шторки оставались серым — тема читалась как
    «тёмная с чёрной подложкой». Поэтому здесь чёрным становится всё, что может нести
@@ -297,36 +296,6 @@ body {
   position: absolute;
   inset: var(--am-dialog-top, 0px) 0 auto;
   block-size: 100dvh;
-}
-
-/* Запас анимации за краями фона не должен увеличивать область прокрутки документа. */
-.am-aurora {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: clip;
-  pointer-events: none;
-}
-
-.am-aurora::before {
-  position: absolute;
-  inset: -20vmax;
-  content: '';
-  background:
-    radial-gradient(38vmax 32vmax at 12% 8%, var(--am-aurora-1), transparent 60%),
-    radial-gradient(34vmax 30vmax at 88% 14%, var(--am-aurora-2), transparent 62%),
-    radial-gradient(30vmax 26vmax at 62% 92%, var(--am-aurora-3), transparent 64%);
-  filter: blur(28px);
-  animation: am-drift var(--am-drift) var(--am-ease-soft) infinite alternate;
-}
-
-@keyframes am-drift {
-  from {
-    transform: translate3d(-2%, -1%, 0) scale(1);
-  }
-  to {
-    transform: translate3d(2%, 2%, 0) scale(1.08);
-  }
 }
 
 /* Полосы прокрутки: Хромиум, встретив scrollbar-width, выбрасывает наши ::-webkit-scrollbar; они
@@ -479,7 +448,7 @@ html {
   }
 }
 
-/* Панель — стекло над авророй. Псевдоэлементов здесь нет нарочно:
+/* Стеклянная панель. Псевдоэлементов здесь нет нарочно:
    общий класс с ::before ломал бы разметку всюду, где он уже использован. */
 .am-panel {
   padding: 16px 18px;
@@ -884,7 +853,7 @@ img.am-poster,
 }
 
 /* Стекло без поддержки размытия — просто панель: полупрозрачный фон
-   без blur даёт нечитаемый текст поверх авроры. */
+   без blur даёт нечитаемый текст поверх содержимого. */
 @supports not (backdrop-filter: blur(1px)) {
   .am-panel,
   .am-glass {
@@ -908,9 +877,5 @@ img.am-poster,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-  }
-
-  .am-aurora::before {
-    animation: none;
   }
 }

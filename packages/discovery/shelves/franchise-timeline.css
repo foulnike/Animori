@@ -329,8 +329,23 @@ small,
 .android-tv .work[aria-current] {
   cursor: default;
 }
-.android-tv .work:focus {
-  background: rgb(var(--am-accent-rgb) / 0.09);
+.story.android-tv button.work:focus,
+.story.android-tv button.work:focus-visible {
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+}
+.android-tv .work:focus .cover {
+  outline: var(--tv-focus, 2px) solid var(--am-accent);
+  outline-offset: 1px;
+}
+.android-tv .work:focus .node {
+  background: var(--am-accent);
+  border-color: var(--am-accent);
+  color: var(--am-bg);
+}
+.android-tv .work[aria-current]:focus .cover {
+  outline-color: var(--am-text);
 }
 .android-tv .info small {
   min-width: 0;

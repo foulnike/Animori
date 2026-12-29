@@ -767,3 +767,95 @@ it('центрирует франшизу только при входе, вну
   press('ArrowUp')
   expect(panel.scrollIntoView).toHaveBeenCalledTimes(2)
 })
+
+it.each(['am-discovery am-home-studios', 'am-cal', 'am-shelf'])(
+  'центрирует %s целиком, на низком экране переходит к ряду',
+  (classes) => {
+    document.body.innerHTML = `
+      <div class="am-body">
+        <header class="am-top"></header>
+        <main class="am-tv-home">
+          <section class="${classes}">
+            <div class="am-bar"><button>Выбор</button></div>
+            <ul class="am-rail" data-am-row style="overflow-x:auto">
+              <li><button>Первый</button></li><li><button>Второй</button></li>
+            </ul>
+          </section>
+        </main>
+      </div>`
+    const panel = document.querySelector('section')!
+    const rail = document.querySelector('ul')!
+    const buttons = document.querySelectorAll('button')
+    Object.defineProperty(document.querySelector('header'), 'offsetHeight', { value: 60 })
+    Object.defineProperties(rail, { clientWidth: { value: 200 }, scrollWidth: { value: 400 } })
+    place(panel, 0, 600, 800, 500)
+    place(rail, 0, 750, 200, 320)
+    place(buttons[0]!, 0, 620)
+    place(buttons[1]!, 0, 760, 180, 300)
+    place(buttons[2]!, 200, 760, 180, 300)
+    rail.scrollTo = vi.fn()
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const position = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(0)
+    const height = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(720)
+    try {
+      buttons[0]!.focus()
+      expect(scroll).toHaveBeenCalledWith({ top: 460, behavior: 'smooth' })
+      press('ArrowDown')
+      press('ArrowRight')
+      expect(document.activeElement).toBe(buttons[2])
+      expect(rail.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 190 }))
+      expect(scroll).toHaveBeenCalledTimes(1)
+      height.mockReturnValue(480)
+      window.dispatchEvent(new Event('resize'))
+      expect(scroll).toHaveBeenLastCalledWith({ top: 640, behavior: 'smooth' })
+      height.mockReturnValue(720)
+      window.dispatchEvent(new Event('resize'))
+      expect(scroll).toHaveBeenLastCalledWith({ top: 460, behavior: 'smooth' })
+    } finally {
+      position.mockRestore()
+      height.mockRestore()
+      scroll.mockRestore()
+    }
+  },
+)
+
+it('центрирует логотипы отдельно от заголовка, кнопки и работ студии', () => {
+  document.body.innerHTML = `
+    <main class="am-tv-home">
+      <section class="am-discovery am-home-studios">
+        <h2 class="am-h2">Студии</h2>
+        <ul class="am-rail am-home-studios__logos" data-am-row><li><button>Студия</button></li></ul>
+        <div class="am-bar am-home-studios__head"><button>Все работы</button></div>
+        <ul class="am-rail" data-am-row><li><button>Постер</button></li></ul>
+      </section>
+    </main>`
+  const buttons = document.querySelectorAll('button')
+  place(document.querySelector('section')!, 0, 600, 800, 560)
+  place(document.querySelector('h2')!, 0, 610, 800, 30)
+  place(document.querySelector('ul')!, 0, 640, 800, 120)
+  place(document.querySelector('.am-bar')!, 0, 780, 800, 50)
+  buttons.forEach((button, i) => place(button, 0, [660, 780, 840][i]!))
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  const position = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(0)
+  const height = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(540)
+  try {
+    buttons[0]!.focus()
+    expect(scroll).toHaveBeenLastCalledWith({ top: 415, behavior: 'smooth' })
+    press('ArrowDown')
+    expect(document.activeElement).toBe(buttons[1])
+    expect(scroll).toHaveBeenLastCalledWith({ top: 700, behavior: 'smooth' })
+    press('ArrowDown')
+    expect(document.activeElement).toBe(buttons[2])
+    press('ArrowUp')
+    expect(scroll).toHaveBeenCalledTimes(2)
+    press('ArrowUp')
+    expect(scroll).toHaveBeenLastCalledWith({ top: 415, behavior: 'smooth' })
+    height.mockReturnValue(900)
+    window.dispatchEvent(new Event('resize'))
+    expect(scroll).toHaveBeenLastCalledWith({ top: 235, behavior: 'smooth' })
+  } finally {
+    height.mockRestore()
+    position.mockRestore()
+    scroll.mockRestore()
+  }
+})

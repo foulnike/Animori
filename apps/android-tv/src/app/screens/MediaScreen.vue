@@ -310,7 +310,7 @@ watch(card, (now) => {
               </div>
 
               <p v-if="aboutSource !== ''" class="am-about__tail am-about__tail--art">
-                Описание отсюда: {{ aboutSource }}
+                {{ aboutSource }}
               </p>
             </div>
           </div>
@@ -342,7 +342,7 @@ watch(card, (now) => {
               <p v-else class="am-dim">Описание отсутствует</p>
 
               <p v-if="aboutSource !== ''" class="am-about__tail">
-                Описание отсюда: {{ aboutSource }}
+                {{ aboutSource }}
               </p>
             </div>
           </div>

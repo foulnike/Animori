@@ -15,7 +15,6 @@ html[data-am-family='lain'] {
   --am-blur-strong: 8px;
   --am-fast: 0.12s;
   --am-mid: 0.32s;
-  --am-drift: 18s;
   --am-accent: #8ee9ff;
   --am-accent-rgb: 142 233 255;
   --am-accent-2: #ff405f;
@@ -45,9 +44,6 @@ html[data-am-family='lain'][data-am-skin='dark'] {
   --am-fill-1: rgb(142 233 255 / 0.04);
   --am-fill-2: rgb(142 233 255 / 0.08);
   --am-fill-3: rgb(142 233 255 / 0.14);
-  --am-aurora-1: rgb(142 233 255 / 0.08);
-  --am-aurora-2: rgb(255 64 95 / 0.1);
-  --am-aurora-3: transparent;
   --am-sh-2: 0 18px 40px rgb(0 0 0 / 0.72), 0 0 24px rgb(142 233 255 / 0.06);
   --am-bar: rgb(5 10 14 / 0.9);
   --am-scroll: #1a333d;
@@ -73,9 +69,6 @@ html[data-am-family='lain'][data-am-skin='amoled'] {
   --am-fill-1: transparent;
   --am-fill-2: rgb(142 233 255 / 0.07);
   --am-fill-3: rgb(142 233 255 / 0.14);
-  --am-aurora-1: transparent;
-  --am-aurora-2: transparent;
-  --am-aurora-3: transparent;
   --am-sh-2: 0 18px 44px rgb(0 0 0 / 0.9), 0 0 24px rgb(142 233 255 / 0.06);
   --am-bar: rgb(0 0 0 / 0.92);
   --am-scroll: #14262d;
@@ -109,9 +102,6 @@ html[data-am-family='lain'][data-am-skin='light'] {
   --am-sakura: #c32942;
   --am-sakura-rgb: 195 41 66;
   --am-on-accent: #fff;
-  --am-aurora-1: rgb(0 107 131 / 0.1);
-  --am-aurora-2: rgb(195 41 66 / 0.1);
-  --am-aurora-3: transparent;
   --am-sh-2: 0 18px 40px rgb(10 23 27 / 0.2), 0 0 20px rgb(0 107 131 / 0.08);
   --am-bar: rgb(243 248 248 / 0.92);
   --am-scroll: #8ea8aa;
