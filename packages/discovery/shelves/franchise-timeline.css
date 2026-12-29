@@ -24,7 +24,7 @@
   --slot: clamp(172px, 12vw, 232px);
   --hit: 44px;
   --node: 28px;
-  height: calc(var(--art) * 1.5 + 350px);
+  height: auto;
   font-size: clamp(17px, 1.14vw, 23px);
 }
 .head,
@@ -298,6 +298,42 @@ small,
 }
 .android .viewport .cover {
   width: var(--art);
+}
+.android-tv .tabs .date {
+  margin-left: 0;
+}
+.android-tv .tabs button {
+  font-size: var(--tv-small);
+  min-height: var(--am-touch);
+}
+.android-tv .viewport {
+  flex: none;
+  overflow: hidden;
+}
+.android-tv .track,
+.android-tv .tabs {
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.android-tv .track::-webkit-scrollbar,
+.android-tv .tabs::-webkit-scrollbar {
+  display: none;
+}
+.android-tv .linear .work {
+  justify-content: flex-start;
+  scroll-margin-inline: 8px;
+}
+.android-tv .linear .work.branch-end::after {
+  content: none;
+}
+.android-tv .work[aria-current] {
+  cursor: default;
+}
+.android-tv .work:focus {
+  background: rgb(var(--am-accent-rgb) / 0.09);
+}
+.android-tv .info small {
+  min-width: 0;
 }
 .android .date span {
   display: none;

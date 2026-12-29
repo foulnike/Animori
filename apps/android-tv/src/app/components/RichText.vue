@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Описание разметкой источника: начертания, перекрёстные ссылки, спойлеры, цитаты и списки.
 // Разбор в core/rich-text.ts, здесь только показ. Компонент зовёт себя сам для вложенного уровня.
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, watchPostEffect } from 'vue'
 
 import { parseRich, type RichAim, type RichBlock, type RichPart } from '@/core/rich-text'
 
@@ -16,6 +16,7 @@ const props = defineProps<{
   blocks?: RichBlock[]
   /** Рисовать всё текстом, без единой ссылки. */
   plain?: boolean
+  preview?: boolean
 }>()
 
 /** Переход увёл на другой экран: окошку человека пора закрыться. */
@@ -88,10 +89,49 @@ watch(blocks, (list) => askNames(list), { immediate: true })
 async function follow(aim: RichAim): Promise<void> {
   if ((await followRichAim(aim)) === 'media') emit('inside')
 }
+
+// Одна строка разметки для общего ограничения на пять строк, без раскрытия спойлеров.
+const summary = computed(() => {
+  const text: string[] = []
+  let hidden = false
+  function collect(list: RichBlock[]) {
+    for (const block of list) {
+      if (block.kind === 'para') text.push(block.parts.map(label).join(''))
+      else if (block.kind === 'quote') collect(block.blocks)
+      else if (block.kind === 'list') {
+        for (const item of block.items) text.push(item.map(label).join(''))
+      } else if (block.kind === 'spoiler' || block.kind === 'image') hidden = true
+    }
+  }
+  collect(blocks.value)
+  return { text: text.join(' '), hidden }
+})
+const excerpt = ref<HTMLElement>()
+const clipped = ref(false)
+watchPostEffect((cleanup) => {
+  const el = excerpt.value
+  if (!el) return
+  const measure = () => {
+    clipped.value = el.scrollHeight > el.clientHeight + 1
+  }
+  measure()
+  const observer = new ResizeObserver(measure)
+  observer.observe(el)
+  const changes = new MutationObserver(measure)
+  changes.observe(el, { childList: true, characterData: true, subtree: true })
+  cleanup(() => {
+    observer.disconnect()
+    changes.disconnect()
+  })
+})
 </script>
 
 <template>
-  <div class="am-rich">
+  <div v-if="preview">
+    <div ref="excerpt" class="am-rich__excerpt">{{ summary.text }}</div>
+    <span v-if="clipped || summary.hidden" class="am-rich__more">Читать далее</span>
+  </div>
+  <div v-else class="am-rich">
     <template v-for="(block, at) in blocks" :key="at">
       <p v-if="block.kind === 'para'" class="am-rich__para">
         <template v-for="(part, i) in block.parts" :key="i">
@@ -162,6 +202,21 @@ async function follow(aim: RichAim): Promise<void> {
 </template>
 
 <style scoped>
+.am-rich__excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.am-rich__more {
+  display: block;
+  margin-top: 5px;
+  color: var(--am-accent);
+  font-size: 0.88em;
+  font-weight: 600;
+}
+
 /* Зазор между блоками держит раскладка: у абзацев маргины сняты, иначе спойлер и цитата вставали то вплотную, то с двойным отступом. */
 .am-rich {
   display: flex;

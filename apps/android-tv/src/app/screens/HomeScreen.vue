@@ -1001,7 +1001,13 @@ watch(feedKey, () => {
       />
       <template v-if="hero">
         <Transition name="am-home-hero-crossfade" mode="out-in" :duration="650">
-          <HomeHeroArt v-if="hero" :key="hero.mediaId" class="am-home-hero__art" :slide="hero" />
+          <HomeHeroArt
+            v-if="hero"
+            :key="hero.mediaId"
+            class="am-home-hero__art"
+            :class="{ 'am-home-hero__art--your-name': hero.mediaId === 21519 }"
+            :slide="hero"
+          />
         </Transition>
         <div class="am-home-hero__veil" />
         <HomeArtCredit :media-id="hero.mediaId" />
@@ -1445,6 +1451,14 @@ watch(feedKey, () => {
 .am-home-hero__art {
   z-index: 0;
   opacity: 0.96;
+}
+
+/* https://wallhaven.cc/w/odevvm */
+.am-home-hero__art.am-home-hero__art--your-name::after {
+  inset: 0 0 0 auto;
+  width: 76%;
+  background-image: url('./your-name-comet.webp');
+  background-position: 70% 65%;
 }
 
 .am-home-hero__veil {

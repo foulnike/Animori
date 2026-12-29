@@ -246,7 +246,7 @@ watch(() => [props.mediaId, props.malId], load)
     <!-- Кнопки трейлера в шапке нет: кадр ролика стоит тут же, и вторая дверь в него — лишняя. -->
     <div class="am-bar">
       <h3 class="am-h3">Кадры</h3>
-      <span v-if="shots.length > 0" class="am-shots__count">{{ shots.length }}</span>
+      <span v-if="shots.length > 0" class="am-board-count">{{ shots.length }}</span>
     </div>
 
     <!-- Трейлер и сетка одной обёрткой: на узкой плитке они друг под другом, на широкой — рядом.
@@ -329,7 +329,7 @@ watch(() => [props.mediaId, props.malId], load)
         >
           <header class="am-sheet__top">
             <h3 class="am-h3">Кадры</h3>
-            <span class="am-shots__count">{{ shots.length }}</span>
+            <span class="am-board-count">{{ shots.length }}</span>
             <span class="am-bar__gap" />
             <button
               class="am-dialog-close"
@@ -602,18 +602,6 @@ watch(() => [props.mediaId, props.malId], load)
   .am-shots__body:has(.am-shots__reel) > .am-meta {
     grid-column: 1 / -1;
   }
-}
-
-/* Счётчик кадров бледной пилюлей — как у музыки и персонажей. */
-.am-shots__count {
-  padding: 2px 8px;
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--am-faint);
-  background: var(--am-fill-1);
-  border: 1px solid var(--am-line-soft);
-  border-radius: var(--am-r-cap);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ГАЛЕРЕЯ. Тот же приём, что у подбора и списка тем: затемнение, коробка по центру, ездит

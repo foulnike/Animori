@@ -689,3 +689,81 @@ describe('полки на ТВ', () => {
     expect(focused()).toBe('menu')
   })
 })
+
+it('во франшизе пульт входит на текущий постер и возвращается к активной вкладке', () => {
+  document.body.innerHTML = `
+    <div class="story android-tv">
+      <div class="tabs" data-am-row><button class="date">По дате</button><button aria-pressed="true"></button><span></span></div>
+      <div class="track" data-am-row>
+        <button class="work"></button><button class="work" aria-current="true" aria-disabled="true"></button>
+        <button class="work"></button>
+      </div>
+    </div>
+    <button></button>`
+  const buttons = Array.from(document.querySelectorAll('button'))
+  buttons.forEach((button, i) =>
+    place(button, i < 2 ? i * 120 : (i - 2) * 120, i < 2 ? 10 : i < 5 ? 100 : 220, 100),
+  )
+  buttons[1]!.focus()
+  press('ArrowDown')
+  expect(document.activeElement).toBe(buttons[3])
+  press('ArrowRight')
+  expect(document.activeElement).toBe(buttons[4])
+  press('ArrowRight')
+  expect(document.activeElement).toBe(buttons[4])
+  press('ArrowUp')
+  expect(document.activeElement).toBe(buttons[1])
+  press('ArrowLeft')
+  expect(document.activeElement).toBe(buttons[0])
+  expect(document.activeElement?.textContent).toBe('По дате')
+  buttons[0]!.setAttribute('aria-pressed', 'true')
+  buttons[1]!.setAttribute('aria-pressed', 'false')
+  buttons[4]!.setAttribute('data-am-resume', '')
+  press('ArrowDown')
+  expect(document.activeElement).toBe(buttons[4])
+  press('ArrowLeft')
+  expect(document.activeElement).toBe(buttons[3])
+  press('ArrowDown')
+  expect(document.activeElement).toBe(buttons[5])
+})
+
+it('центрирует франшизу только при входе, внутри прокручивает только ленту', () => {
+  document.body.innerHTML = `
+    <button>Кадры</button>
+    <div class="am-fran">
+      <div class="story android-tv">
+        <div class="tabs" data-am-row><button aria-pressed="true">Линия</button></div>
+        <div class="track" data-am-row style="overflow-x:auto">
+          <button class="work">1</button><button class="work">2</button>
+        </div>
+      </div>
+    </div>
+    <button>Персонажи</button>`
+  const panel = document.querySelector<HTMLElement>('.am-fran')!
+  const track = document.querySelector<HTMLElement>('.track')!
+  const buttons = Array.from(document.querySelectorAll('button'))
+  place(track, 0, 200, 150)
+  Object.defineProperties(track, { clientWidth: { value: 150 }, scrollWidth: { value: 300 } })
+  buttons.forEach((button, i) => {
+    place(button, i === 3 ? 150 : 0, [0, 100, 200, 200, 350][i]!, 140)
+    button.scrollIntoView = vi.fn()
+  })
+  panel.scrollIntoView = vi.fn()
+  track.scrollTo = vi.fn()
+  buttons[0]!.focus()
+  press('ArrowDown')
+  expect(document.activeElement).toBe(buttons[1])
+  expect(panel.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+  press('ArrowDown')
+  press('ArrowRight')
+  expect(document.activeElement).toBe(buttons[3])
+  expect(track.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ left: 145, top: 0 }))
+  press('ArrowUp')
+  press('ArrowDown')
+  expect(panel.scrollIntoView).toHaveBeenCalledTimes(1)
+  for (const item of buttons.slice(1, 4)) expect(item.scrollIntoView).not.toHaveBeenCalled()
+  press('ArrowDown')
+  expect(document.activeElement).toBe(buttons[4])
+  press('ArrowUp')
+  expect(panel.scrollIntoView).toHaveBeenCalledTimes(2)
+})

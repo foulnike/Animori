@@ -289,13 +289,18 @@ watch(card, (now) => {
               </div>
             </div>
 
-            <!-- Описание в шапке: только на широком окне, иначе оно остаётся панелью ниже. Текст со своей
-     прокруткой: баннер не должен вытягиваться на два экрана из-за болтливого источника. -->
-            <div v-if="wide" class="am-hero__note">
+            <div
+              v-if="wide"
+              class="am-hero__note am-about__hit"
+              :role="about ? 'button' : undefined"
+              :tabindex="about ? 0 : undefined"
+              @click="onAboutHit"
+              @keydown="onAboutKey"
+            >
               <h3 class="am-h3 am-hero__noteh">Описание</h3>
 
               <div class="am-hero__scroll">
-                <RichText v-if="about" class="am-about am-about--art" :text="about" plain />
+                <RichText v-if="about" class="am-about am-about--art" :text="about" plain preview />
                 <div v-else-if="aboutWait" class="am-about__hold" aria-hidden="true">
                   <span class="am-skeleton am-about__hold-line" />
                   <span class="am-skeleton am-about__hold-line" />
@@ -328,7 +333,7 @@ watch(card, (now) => {
      Сплошным текстом: описания с Шикимори набиты ссылками на персонажей и другие аниме, и на
      приставке каждая становилась целью обхода посреди абзаца — пульт вставал на неё, а толку
      не было. На ПК те же ссылки живые, там на них есть куда идти. -->
-              <RichText v-if="about" class="am-about" :text="about" plain />
+              <RichText v-if="about" class="am-about" :text="about" plain preview />
               <div v-else-if="aboutWait" class="am-about__hold" aria-hidden="true">
                 <span class="am-skeleton am-about__hold-line" />
                 <span class="am-skeleton am-about__hold-line" />
@@ -475,9 +480,14 @@ watch(card, (now) => {
   height: auto;
 }
 
-/* Прокрутка у описания остаётся, но блок больше не занимает всю свободную высоту: растёт до потолка и стоит по центру. */
 .am-hero--told .am-hero__scroll {
-  flex: 0 1 auto;
+  flex: none;
+  overflow: visible;
+}
+.am-hero__note:focus {
+  outline: 2px solid var(--am-accent);
+  outline-offset: -3px;
+  border-radius: 6px;
 }
 
 /* Плитки доски берут свою высоту, а не тянутся по соседу: растянутая панель оставляет под содержимым

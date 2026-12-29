@@ -442,6 +442,11 @@
 .am-fran {
   min-width: 0;
 }
+
+/* Даже без персонажей и авторов после полки должно хватать места до края экрана. */
+.am-fran:focus-within + .am-board__folk {
+  min-height: max(0px, 50vh - 120px);
+}
 @media (max-width: 1180px) {
   .am-hero__cover {
     width: clamp(132px, 30vw, 168px);

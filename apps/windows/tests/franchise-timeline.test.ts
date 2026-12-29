@@ -46,8 +46,14 @@ it.each(['windows', 'android', 'android-tv'] as const)(
     try {
       await nextTick()
       const viewport = host.querySelector<HTMLElement>('.viewport')!
-      const tabs = host.querySelectorAll<HTMLButtonElement>('.tabs button')
+      const tabs = host.querySelectorAll<HTMLButtonElement>('.tabs button:not(.date)')
       expect(host.querySelectorAll('.head button:not(.date):not(.jump)')).toHaveLength(0)
+      if (platform === 'android-tv') {
+        expect(host.querySelector('.am-bar .am-board-count')?.textContent).toBe('103')
+        expect(host.querySelector('.tabs button:first-child')?.classList.contains('date')).toBe(
+          true,
+        )
+      }
       expect(viewport.classList.contains('linear')).toBe(platform !== 'android')
       expect(viewport.querySelectorAll('.work')).toHaveLength(2)
       expect(viewport.querySelector('[aria-current=true]')?.textContent).toContain('Часть 1')
@@ -67,18 +73,35 @@ it.each(['windows', 'android', 'android-tv'] as const)(
       expect(
         viewport.querySelector(platform === 'android-tv' ? '.am-checking' : '.am-play-checking'),
       ).not.toBeNull()
-      viewport.scrollTop = 432
+      if (platform === 'android-tv') {
+        expect(viewport.querySelectorAll('.track')).toHaveLength(1)
+        const track = viewport.querySelector<HTMLElement>('.track')!
+        track.scrollLeft = 432
+        track.querySelectorAll<HTMLButtonElement>('button')[4]!.focus()
+      } else viewport.scrollTop = 432
       tabs[0]!.click()
       await nextTick()
       tabs[1]!.click()
       await nextTick()
-      expect(viewport.scrollTop).toBe(432)
+      if (platform === 'android-tv') {
+        expect(viewport.scrollTop).toBe(0)
+        expect(viewport.querySelector('.track')?.scrollLeft).toBe(432)
+        expect(viewport.querySelector('[data-am-resume]')?.textContent).toContain('Часть 7')
+      } else expect(viewport.scrollTop).toBe(432)
       expect(open).not.toHaveBeenCalled()
       viewport.querySelector<HTMLButtonElement>('button.work')!.click()
       expect(open).toHaveBeenCalledWith(rows[2])
       host.querySelector<HTMLButtonElement>('button.date')!.click()
       await nextTick()
       expect(viewport.querySelectorAll('.work')).toHaveLength(103)
+      if (platform === 'android-tv') {
+        const current = viewport.querySelector<HTMLButtonElement>('[aria-current=true]')!
+        current.focus()
+        expect(document.activeElement).toBe(current)
+        current.click()
+        expect(open).toHaveBeenCalledTimes(1)
+        expect(viewport.classList.contains('linear')).toBe(true)
+      }
     } finally {
       app.unmount()
       host.remove()

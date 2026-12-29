@@ -217,6 +217,12 @@ function rowStart(
   if (row === null) return null
   if (row === from.closest(`[${ROW}]`)) return null
 
+  if (row.closest('.story.android-tv')) {
+    const remembered =
+      row.querySelector<HTMLElement>('[data-am-resume]') ??
+      row.querySelector<HTMLElement>('[aria-current=true], [aria-pressed=true]')
+    return remembered ?? row.querySelector<HTMLElement>('button')
+  }
   // При входе на ряд логотипов возвращаемся к выбранной студии.
   if (row.classList.contains('am-home-studios__logos')) {
     const selected = row.querySelector<HTMLElement>('button[aria-pressed="true"]')
@@ -306,7 +312,7 @@ function nudge(from: HTMLElement, dir: Dir, root: HTMLElement | null): boolean {
   return (horiz ? window.scrollX : window.scrollY) !== was
 }
 
-/// Пододвигает прокрутку контейнера так, чтобы элемент попал в середину (`center`) или стал виден (`nearest`). Контейнер, которому крутить нечего, не трогаем: у мозаики франшизы прокрутка только вертикальная.
+/// Пододвигает прокрутку контейнера так, чтобы элемент попал в середину (`center`) или стал виден (`nearest`). Контейнер, которому крутить нечего, не трогаем: например, у горизонтальных полок по вертикали.
 function slide(box: HTMLElement, target: HTMLElement, horiz: boolean, center: boolean): void {
   const overflow = horiz ? getComputedStyle(box).overflowX : getComputedStyle(box).overflowY
   // `hidden` обрезает, но не прокручивается: двигать `scrollLeft` у такого контейнера — портить раскладку.
@@ -339,7 +345,24 @@ function slide(box: HTMLElement, target: HTMLElement, horiz: boolean, center: bo
 }
 
 /// Доводит фокус до середины кадра, у списка — до середины плитки. `root` — граница окна. `scrollIntoView` обходит прокручиваемых предков и уводит экран под окном, окно доводим сами.
-function bringToFocus(target: HTMLElement, alongY: boolean, root: HTMLElement | null): void {
+function bringToFocus(
+  target: HTMLElement,
+  alongY: boolean,
+  root: HTMLElement | null,
+  previous: Element | null,
+): void {
+  // У всей франшизы одна вертикальная позиция. Повторный scrollIntoView
+  // при переходе между рядами перебил бы и незавершённую прокрутку при входе.
+  const franchise = !root && target.closest<HTMLElement>('.am-fran')
+  if (franchise) {
+    if (!franchise.contains(previous)) {
+      franchise.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+    }
+    const row = target.closest<HTMLElement>('.track, .tabs')
+    if (row) slide(row, target, true, true)
+    return
+  }
+
   const hold = target.closest<HTMLElement>('[data-hold]')
 
   if (hold !== null) slide(hold, target, !alongY, true)
@@ -375,10 +398,11 @@ function markTile(el: HTMLElement): void {
 /// Ставит фокус на цель и доводит её до кадра, проверяя, что цель его приняла: `focus()` элемент вправе не принять
 /// (у поля свежее соединение ввода, у кнопки перерисованный узел), и без проверки нажатие пропадало молча.
 function seat(target: HTMLElement, alongY: boolean, root: HTMLElement | null): void {
+  const previous = document.activeElement
   target.focus({ preventScroll: true })
   if (document.activeElement === target) {
     // Фокус доводится до середины кадра по оси перехода, по другой оси остаётся `nearest`: центрировать обе сразу значит сдвигать кадр каждый шаг.
-    bringToFocus(target, alongY, root)
+    bringToFocus(target, alongY, root, previous)
     markTile(target)
     return
   }
@@ -392,7 +416,7 @@ function seat(target: HTMLElement, alongY: boolean, root: HTMLElement | null): v
     target.focus({ preventScroll: true })
     if (document.activeElement !== target) return
 
-    bringToFocus(target, alongY, root)
+    bringToFocus(target, alongY, root, previous)
     markTile(target)
   }, 0)
 }
@@ -819,8 +843,35 @@ export function startDpad(): () => void {
     if (source instanceof HTMLElement && source !== document.body && items.indexOf(source) >= 0) {
       // На краю горизонтальной полки не перескакиваем по диагонали
       // на кнопки соседних секций. Влево с первой карточки — в меню.
+      const storyRow = source.closest('.story.android-tv .track, .story.android-tv .tabs')
       const rail = source.closest('.am-rail[data-am-row]')
-      if (rail && (dir === 'left' || dir === 'right')) {
+      if (storyRow && (dir === 'left' || dir === 'right')) {
+        const sibling = dir === 'left' ? source.previousElementSibling : source.nextElementSibling
+        target = sibling instanceof HTMLButtonElement ? sibling : null
+        if (!target && dir === 'left') target = railActive(items)
+        if (!target) {
+          e.preventDefault()
+          return
+        }
+      } else if (storyRow && dir === 'down' && storyRow.classList.contains('tabs')) {
+        target = storyRow.closest('.story')?.querySelector<HTMLElement>('.track .work') ?? null
+      } else if (
+        storyRow &&
+        dir === 'up' &&
+        storyRow.classList.contains('track') &&
+        storyRow.closest('.story')?.querySelector('.tabs')
+      ) {
+        target = storyRow.closest('.story')!.querySelector<HTMLElement>('.tabs button')
+      } else if (storyRow) {
+        // Выход из длинной ленты: соседняя секция может быть уже постерного ряда.
+        target = nearest(
+          source,
+          dir,
+          items.filter((item) => !storyRow.contains(item)),
+          measure,
+          true,
+        )
+      } else if (rail && (dir === 'left' || dir === 'right')) {
         const neighbours = items.filter((item) => rail.contains(item))
         target = nearest(source, dir, neighbours, measure)
         if (!target && dir === 'left' && !root) target = railActive(items)
@@ -870,7 +921,7 @@ export function startDpad(): () => void {
     // нажатие достаётся оболочке, а та водит фокус своим порядком и уводит его в рельс.
     if (!target) {
       e.preventDefault()
-      if (now instanceof HTMLElement) nudge(now, dir, root)
+      if (now instanceof HTMLElement && !now.closest('.am-fran')) nudge(now, dir, root)
       return
     }
 

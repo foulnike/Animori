@@ -39,6 +39,17 @@
   letter-spacing: -0.025em;
   color: var(--am-text);
 }
+.am-board-count {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--am-faint);
+  background: var(--am-fill-1);
+  border: 1px solid var(--am-line-soft);
+  border-radius: var(--am-r-cap);
+  font-variant-numeric: tabular-nums;
+}
+
 .am-tv-ui .am-h3,
 .am-sheet .am-h3 {
   font: 700 clamp(18px, 1.4vw, 30px)/1.2 var(--am-heading-font);

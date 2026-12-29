@@ -53,6 +53,31 @@ const groups = computed(() => {
   return graph.value.lines.filter((g) => all.value || g.key === active.value)
 })
 const sequence = computed(() => groups.value.flatMap((g) => g.works))
+const tv = computed(() => props.platform === 'android-tv')
+// На ТВ ветки идут подряд. Название и номер внутри ветки сохраняем на самом постере.
+const tracks = computed(() =>
+  tv.value ? [{ key: mode.value, label: '', works: sequence.value }] : groups.value,
+)
+const parts = computed(
+  () =>
+    new Map(
+      groups.value.flatMap((g) =>
+        g.works.map(
+          (work, index) =>
+            [work, { label: g.label, index, last: index === g.works.length - 1 }] as const,
+        ),
+      ),
+    ),
+)
+const focused = new Map<string, number>()
+function rememberFocus(event: FocusEvent) {
+  if (!tv.value || !(event.target instanceof HTMLElement)) return
+  const row = event.target.closest('.track')
+  if (!row) return
+  row.querySelector('[data-am-resume]')?.removeAttribute('data-am-resume')
+  event.target.setAttribute('data-am-resume', '')
+  focused.set(mode.value, Array.from(row.children).indexOf(event.target))
+}
 function entry(w: FranchiseWork) {
   return w.mediaId ? getEntry(w.mediaId) : undefined
 }
@@ -109,12 +134,14 @@ watch(
     if (tabsEl) reveal(tabsEl, tabsEl.querySelector<HTMLElement>('[aria-pressed=true]'))
     const saved = offsets.get(mode.value)
     const current = box.querySelector<HTMLElement>('[aria-current=true]')
-    box.scrollTop = saved?.[0] ?? 0
+    if (!tv.value) box.scrollTop = saved?.[0] ?? 0
     box.querySelectorAll<HTMLElement>('.track').forEach((el, i) => {
+      const resume = focused.get(mode.value)
+      if (tv.value && resume !== undefined) el.children[resume]?.setAttribute('data-am-resume', '')
       el.scrollLeft = saved?.[i + 1] ?? 0
       if (!saved && el.contains(current)) reveal(el, current)
     })
-    if (!saved) reveal(box, current, true)
+    if (!saved && !tv.value) reveal(box, current, true)
   },
   { flush: 'post', immediate: true },
 )
@@ -176,9 +203,9 @@ const availability: Record<string, string> = {
 
 <template>
   <div class="story" :class="platform">
-    <div class="head" data-am-row>
+    <div :class="tv ? 'am-bar' : 'head'" data-am-row>
       <h3 class="am-h3">Франшиза</h3>
-      <span class="count">{{ rows.length }}</span>
+      <span :class="tv ? 'am-board-count' : 'count'">{{ rows.length }}</span>
       <button
         v-if="platform === 'windows' && jump"
         type="button"
@@ -189,7 +216,7 @@ const availability: Record<string, string> = {
         {{ entry(jump)?.progress ? 'Продолжить' : 'Далее' }} · {{ nameOf(jump) }} →
       </button>
       <button
-        v-if="tabs.length"
+        v-if="!tv && tabs.length"
         class="date"
         type="button"
         aria-label="По дате выхода"
@@ -202,7 +229,7 @@ const availability: Record<string, string> = {
         </svg>
         <span>По дате</span>
       </button>
-      <span v-else class="date">По дате</span>
+      <span v-else-if="!tv" class="date">По дате</span>
     </div>
     <div
       v-if="tabs.length"
@@ -214,6 +241,17 @@ const availability: Record<string, string> = {
       role="group"
       aria-label="Линии сюжета"
     >
+      <button
+        v-if="tv"
+        class="date"
+        type="button"
+        aria-label="По дате выхода"
+        :aria-pressed="dates"
+        @click="dates = !dates"
+      >
+        <TileMark name="calendar" />
+        По дате
+      </button>
       <button
         v-for="tab in tabs"
         :key="tab.key"
@@ -232,29 +270,38 @@ const availability: Record<string, string> = {
         {{ graph.lines.length === 2 ? 'Обе линии' : 'Все линии' }}
       </button>
     </div>
-    <div ref="viewport" class="viewport" :class="{ linear: timeline && platform !== 'android' }">
-      <div v-for="group in groups" :key="group.key" class="group">
-        <div v-if="mode === 'all' || mode === 'extras'" class="caption">
+    <div
+      ref="viewport"
+      class="viewport"
+      :class="{ linear: tv || (timeline && platform !== 'android') }"
+    >
+      <div v-for="group in tracks" :key="group.key" class="group">
+        <div v-if="!tv && (mode === 'all' || mode === 'extras')" class="caption">
           {{ group.label }} <small>{{ group.works.length }}</small>
         </div>
         <div
           class="track"
+          @focusin="rememberFocus"
           @wheel="wheel"
-          :data-am-row="timeline && platform !== 'android' ? '' : undefined"
+          :data-am-row="tv || (timeline && platform !== 'android') ? '' : undefined"
           :class="{ linked: timeline }"
           :style="{ '--parts': group.works.length }"
         >
           <component
-            :is="work.mediaId === current ? 'div' : 'button'"
+            :is="work.mediaId === current && !tv ? 'div' : 'button'"
             v-for="(work, i) in group.works"
             :key="work.mediaId ?? work.name"
             v-seen="() => seen(work)"
             v-tip="hint(work)"
             class="work"
-            :class="{ done: entry(work)?.status === 'COMPLETED' }"
-            :type="work.mediaId === current ? undefined : 'button'"
+            :class="{
+              done: entry(work)?.status === 'COMPLETED',
+              'branch-end': tv && parts.get(work)?.last,
+            }"
+            :aria-disabled="tv && work.mediaId === current ? true : undefined"
+            :type="work.mediaId === current && !tv ? undefined : 'button'"
             :aria-current="work.mediaId === current ? 'true' : undefined"
-            @click="open(work)"
+            @click="work.mediaId !== current && open(work)"
           >
             <span class="step">
               <span
@@ -264,7 +311,7 @@ const availability: Record<string, string> = {
               ></span>
               <span v-else-if="timeline" class="node">
                 <TileMark v-if="entry(work)?.status === 'COMPLETED'" name="check" />
-                <template v-else>{{ i + 1 }}</template>
+                <template v-else>{{ tv ? (parts.get(work)?.index ?? i) + 1 : i + 1 }}</template>
               </span>
               <span class="cover" data-poster>
                 <CatalogImage
@@ -317,7 +364,10 @@ const availability: Record<string, string> = {
                 <small v-if="platform === 'windows' && timeline" class="order"
                   >Часть {{ i + 1 }}</small
                 >
-                <small v-if="!timeline && graph.labels.get(work)" class="rel">{{
+                <small v-if="tv && (mode === 'all' || mode === 'extras')" class="rel">{{
+                  parts.get(work)?.label
+                }}</small>
+                <small v-else-if="!timeline && graph.labels.get(work)" class="rel">{{
                   graph.labels.get(work)
                 }}</small>
                 <strong>{{ nameOf(work) }}</strong>
