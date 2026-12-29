@@ -34,7 +34,7 @@ const framing = computed(() => {
     '--art-image': 'url(' + image + ')',
     '--art-focus': focus,
     '--art-base': artWidth,
-    '--art-width': artWidth.replace('%', 'cqw'),
+    '--art-width': artWidth.replace(/%/g, 'cqw'),
     '--art-x': focus.split(' ')[0],
     '--art-y': y,
     '--art-limit': limit * 100 + 'cqh',
