@@ -23,7 +23,7 @@ armv7 собираются из одного дерева; пакеты, кот�
 
 Интерфейсный набор — верхняя граница: в него входят все рантайм-зависимости пакетов, а часть
 из них (компилятор шаблонов Vue) бандлер в сборку не берёт. Инструменты разработки — сборщик,
-тесты, линтер, 212 пакетов npm — в выпуски не входят и здесь не перечислены.
+тесты, линтер, 210 пакетов npm — в выпуски не входят и здесь не перечислены.
 
 ## Политика лицензий
 
@@ -84,27 +84,27 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| @babel/helper-string-parser | 7.29.17 |
-| @babel/helper-validator-identifier | 7.29.17 |
-| @babel/parser | 7.29.18 |
-| @babel/types | 7.29.18 |
+| @babel/helper-string-parser | 7.29.20 |
+| @babel/helper-validator-identifier | 7.29.20 |
+| @babel/parser | 7.29.21 |
+| @babel/types | 7.29.20 |
 | @jridgewell/sourcemap-codec | 1.6.0 |
-| @vue/compiler-core | 3.5.47 |
-| @vue/compiler-dom | 3.5.47 |
-| @vue/compiler-sfc | 3.5.47 |
-| @vue/compiler-ssr | 3.5.47 |
-| @vue/reactivity | 3.5.47 |
-| @vue/runtime-core | 3.5.47 |
-| @vue/runtime-dom | 3.5.47 |
-| @vue/server-renderer | 3.5.47 |
-| @vue/shared | 3.5.47 |
+| @vue/compiler-core | 3.5.48 |
+| @vue/compiler-dom | 3.5.48 |
+| @vue/compiler-sfc | 3.5.48 |
+| @vue/compiler-ssr | 3.5.48 |
+| @vue/reactivity | 3.5.48 |
+| @vue/runtime-core | 3.5.48 |
+| @vue/runtime-dom | 3.5.48 |
+| @vue/server-renderer | 3.5.48 |
+| @vue/shared | 3.5.48 |
 | anime4k-webgpu | 1.0.0 |
 | csstype | 3.2.4 |
 | estree-walker | 2.0.2 |
 | magic-string | 0.30.21 |
 | nanoid | 3.3.20 |
-| postcss | 8.5.34 |
-| vue | 3.5.47 |
+| postcss | 8.5.35 |
+| vue | 3.5.48 |
 
 #### MIT OR Apache-2.0 (1)
 
@@ -148,26 +148,26 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 
 | Пакет | Версия | |
 | --- | --- | --- |
-| @babel/helper-string-parser | 7.29.17 |
-| @babel/helper-validator-identifier | 7.29.17 |
-| @babel/parser | 7.29.18 |
-| @babel/types | 7.29.18 |
+| @babel/helper-string-parser | 7.29.20 |
+| @babel/helper-validator-identifier | 7.29.20 |
+| @babel/parser | 7.29.21 |
+| @babel/types | 7.29.20 |
 | @jridgewell/sourcemap-codec | 1.6.0 |
-| @vue/compiler-core | 3.5.47 |
-| @vue/compiler-dom | 3.5.47 |
-| @vue/compiler-sfc | 3.5.47 |
-| @vue/compiler-ssr | 3.5.47 |
-| @vue/reactivity | 3.5.47 |
-| @vue/runtime-core | 3.5.47 |
-| @vue/runtime-dom | 3.5.47 |
-| @vue/server-renderer | 3.5.47 |
-| @vue/shared | 3.5.47 |
+| @vue/compiler-core | 3.5.48 |
+| @vue/compiler-dom | 3.5.48 |
+| @vue/compiler-sfc | 3.5.48 |
+| @vue/compiler-ssr | 3.5.48 |
+| @vue/reactivity | 3.5.48 |
+| @vue/runtime-core | 3.5.48 |
+| @vue/runtime-dom | 3.5.48 |
+| @vue/server-renderer | 3.5.48 |
+| @vue/shared | 3.5.48 |
 | csstype | 3.2.4 |
 | estree-walker | 2.0.2 |
 | magic-string | 0.30.21 |
 | nanoid | 3.3.20 |
-| postcss | 8.5.34 |
-| vue | 3.5.47 |
+| postcss | 8.5.35 |
+| vue | 3.5.48 |
 
 #### MIT OR Apache-2.0 (1)
 
@@ -258,12 +258,12 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | tauri-plugin-clipboard-manager | 2.5.0 |
 | tauri-plugin-dialog | 2.9.0 |
 | tauri-plugin-fs | 2.8.0 |
-| tauri-plugin-http | 2.9.0 |
+| tauri-plugin-http | 2.10.0 |
 | tauri-plugin-log | 2.10.2 |
 | tauri-plugin-opener | 2.7.3 |
 | tauri-plugin-store | 2.5.1 |
 | tauri-plugin-updater | 2.14.1 |
-| tauri-plugin-window-state | 2.5.0 |
+| tauri-plugin-window-state | 2.5.1 |
 | tauri-runtime | 2.13.1 |
 | tauri-runtime-wry | 2.14.0 |
 | tauri-utils | 2.11.1 |
@@ -708,7 +708,7 @@ MPL-2.0 — copyleft на уровне файла: изменённые файл
 | tauri-plugin-clipboard-manager | 2.5.0 |
 | tauri-plugin-dialog | 2.9.0 |
 | tauri-plugin-fs | 2.8.0 |
-| tauri-plugin-http | 2.9.0 |
+| tauri-plugin-http | 2.10.0 |
 | tauri-plugin-log | 2.10.2 |
 | tauri-plugin-opener | 2.7.3 |
 | tauri-plugin-store | 2.5.1 |
