@@ -43,8 +43,15 @@ async function back(): Promise<void> {
   await nextTick()
 }
 
+// Маршрутизатор меняет экран после монтирования. Дожидаемся импорта до проверки DOM и фокуса.
+async function waitForScreen(): Promise<void> {
+  await nextTick()
+  await vi.dynamicImportSettled()
+}
+
 async function openSettings(): Promise<void> {
   clickButton(host, '.am-side__item', 'Настройки')
+  await waitForScreen()
   await vi.waitFor(() => {
     expect(errors).toEqual([])
     expect(host.querySelectorAll('.am-door')).toHaveLength(7)
@@ -98,6 +105,7 @@ describe('настройки Android TV', () => {
   it('открывает настройки 18+ и ставит фокус на выбранный режим по прямому адресу', async () => {
     window.history.replaceState(null, '', '#/settings/adult')
     app.mount(host)
+    await waitForScreen()
 
     await vi.waitFor(() => {
       const mode = document.querySelector('.am-adult-mode--active')
