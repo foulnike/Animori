@@ -44,6 +44,7 @@ export interface FranchiseWork {
   isAdult: boolean
   /** Регулируемое по тегам: синее 18+. */
   regulated: boolean
+  tags?: ReturnType<typeof readTags>
 }
 
 interface FranchiseMapEntry {
@@ -233,6 +234,7 @@ async function load(mediaId: number, malId: number): Promise<FranchiseWork[] | n
       const nodeYear = typeof node.year === 'number' ? node.year : null
       const entryYear = entry.startDate?.year
 
+      const tags = readTags(entry.tags)
       rows.push({
         work: {
           mediaId: entry.id,
@@ -250,7 +252,8 @@ async function load(mediaId: number, malId: number): Promise<FranchiseWork[] | n
           cover: entry.coverImage?.medium ?? entry.coverImage?.large ?? null,
           coverLarge: entry.coverImage?.large ?? null,
           isAdult: entry.isAdult === true,
-          regulated: entry.isAdult !== true && regulatedByTags(readTags(entry.tags)),
+          regulated: entry.isAdult !== true && regulatedByTags(tags),
+          ...(tags ? { tags } : {}),
         },
         stamp: startStamp(entry.startDate),
       })

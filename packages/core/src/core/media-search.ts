@@ -5,8 +5,8 @@ import { fetchBriefsByMal } from '../api/anilist-lookup'
 import { searchMedia, type MediaBrief, type SearchPage } from '../api/anilist-media'
 import { hasCyrillic, searchShikimori } from '../api/shikimori-search'
 import { Logger } from '../utils/logger'
-import { adultAllowed, hiddenCount, keepAllowed } from './adult'
-import { peekRegulated } from './media-looks'
+import { hiddenCount, keepAllowed } from './adult'
+import { mediaAllowed } from './media-looks'
 import { selectEntries } from './collection-view'
 import { peekRussianName, rememberRussianName, warmRussianNames } from './media-title'
 import type { SnapshotEntry } from './snapshot'
@@ -92,7 +92,7 @@ export async function searchOwnList(word: string, limit: number): Promise<OwnSea
       continue
     }
 
-    if (!adultAllowed(entry.isAdult, peekRegulated(entry.mediaId))) {
+    if (!mediaAllowed(entry.mediaId, entry.isAdult)) {
       hidden += 1
       continue
     }

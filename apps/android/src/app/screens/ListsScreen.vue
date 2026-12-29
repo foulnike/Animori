@@ -4,10 +4,9 @@ import { vFlow } from '../../../../../packages/discovery/selection-motion'
 
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { keepAllowed } from '@/core/adult'
 import { editEntry, getEntry, initCollection } from '@/core/collection'
 import { countByStatus, countEntries, selectEntries } from '@/core/collection-view'
-import { partsCeiling, peekLook, peekRegulated } from '@/core/media-looks'
+import { hydrateLooks, mediaAllowed, partsCeiling, peekLook } from '@/core/media-looks'
 import { searchOwnList } from '@/core/media-search'
 import type { SnapshotEntry } from '@/core/snapshot'
 import { Logger } from '@/utils/logger'
@@ -169,11 +168,7 @@ function redraw(): void {
   const raw = searching.value
     ? foundEntries
     : selectEntries(allEntries.value ? {} : { status: [activeStatus.value] })
-  const list = keepAllowed(
-    raw,
-    (entry) => entry.isAdult,
-    (entry) => (peekRegulated(entry.mediaId) ? [{ name: 'regulated', rank: 100 }] : null),
-  )
+  const list = raw.filter((entry) => mediaAllowed(entry.mediaId, entry.isAdult))
 
   counts.value = countByStatus({ hideAdult: true })
   total.value = countEntries({ hideAdult: true })
@@ -384,6 +379,8 @@ onMounted(() => {
     try {
       // Только снимок с диска: в сеть за списком экран сам не ходит. Перенос человек заводит в настройках.
       await initCollection()
+      // До первого показа учитываем и метки, которых нет в импортированном списке.
+      await hydrateLooks(selectEntries().map((entry) => entry.mediaId))
       refill()
       // Возврат с прежним словом: поиск по своему списку запускается заново.
       if (searching.value) void runSearch()

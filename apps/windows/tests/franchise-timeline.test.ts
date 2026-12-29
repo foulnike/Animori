@@ -46,6 +46,13 @@ it.each(['windows', 'android', 'android-tv'] as const)(
     try {
       await nextTick()
       const viewport = host.querySelector<HTMLElement>('.viewport')!
+      const panel = host.querySelector<HTMLElement>('.story')!
+      const animate = vi.fn(() => ({ cancel: vi.fn() }))
+      if (platform === 'android') {
+        panel.getBoundingClientRect = () =>
+          new DOMRect(0, 0, 320, viewport.querySelectorAll('.work').length <= 2 ? 300 : 402)
+        Object.defineProperty(panel, 'animate', { value: animate })
+      }
       const tabs = host.querySelectorAll<HTMLButtonElement>('.tabs button:not(.date)')
       expect(host.querySelectorAll('.head button:not(.date):not(.jump)')).toHaveLength(0)
       if (platform === 'android-tv') {
@@ -70,6 +77,11 @@ it.each(['windows', 'android', 'android-tv'] as const)(
       tabs[1]!.click()
       await nextTick()
       expect(viewport.querySelectorAll('.work')).toHaveLength(101)
+      if (platform === 'android')
+        expect(animate).toHaveBeenCalledWith(
+          [{ height: '300px' }, { height: '402px' }],
+          expect.anything(),
+        )
       expect(
         viewport.querySelector(platform === 'android-tv' ? '.am-checking' : '.am-play-checking'),
       ).not.toBeNull()
@@ -81,6 +93,11 @@ it.each(['windows', 'android', 'android-tv'] as const)(
       } else viewport.scrollTop = 432
       tabs[0]!.click()
       await nextTick()
+      if (platform === 'android')
+        expect(animate).toHaveBeenLastCalledWith(
+          [{ height: '402px' }, { height: '300px' }],
+          expect.anything(),
+        )
       tabs[1]!.click()
       await nextTick()
       if (platform === 'android-tv') {

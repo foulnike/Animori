@@ -17,7 +17,8 @@
 .story.android {
   --art: 56px;
   --hit: 40px;
-  height: 402px;
+  height: auto;
+  max-height: 402px;
 }
 .story.android-tv {
   --art: clamp(92px, 7vw, 132px);
@@ -322,6 +323,13 @@ small,
 .android-tv .linear .work {
   justify-content: flex-start;
   scroll-margin-inline: 8px;
+}
+/* Автополя делят только свободное место и не скрывают начало узкой ленты. */
+.android-tv .linear .work:first-child:nth-last-child(-n + 2) {
+  margin-inline-start: auto;
+}
+.android-tv .linear .work:last-child:nth-child(-n + 2) {
+  margin-inline-end: auto;
 }
 .android-tv .linear .work.branch-end::after {
   content: none;

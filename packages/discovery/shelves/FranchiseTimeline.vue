@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import CatalogImage from './CatalogImage.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { FranchiseWork } from '../../core/src/core/franchise'
 import { franchiseLines } from '../../core/src/core/franchise-lines'
 import { getEntry } from '../../core/src/core/collection'
@@ -103,6 +103,26 @@ function pick(key: string) {
   dates.value = false
   all.value = false
 }
+const story = ref<HTMLElement>()
+let resize: Animation | undefined
+let previousHeight = 0
+onBeforeUnmount(() => resize?.cancel())
+
+function animateHeight() {
+  const panel = story.value
+  if (!panel || !previousHeight || !panel.animate) return
+  const height = panel.getBoundingClientRect().height
+  if (
+    Math.abs(height - previousHeight) < 1 ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+    return
+  resize = panel.animate([{ height: previousHeight + 'px' }, { height: height + 'px' }], {
+    duration: 240,
+    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  })
+}
+
 const viewport = ref<HTMLElement>()
 const tabbar = ref<HTMLElement>()
 const offsets = new Map<string, number[]>()
@@ -116,6 +136,10 @@ function reveal(parent: HTMLElement, child: HTMLElement | undefined | null, vert
 watch(
   mode,
   (_, before) => {
+    if (props.platform === 'android' && story.value) {
+      previousHeight = story.value.getBoundingClientRect().height
+      resize?.cancel()
+    }
     const box = viewport.value
     if (box)
       offsets.set(before, [
@@ -142,6 +166,7 @@ watch(
       if (!saved && el.contains(current)) reveal(el, current)
     })
     if (!saved && !tv.value) reveal(box, current, true)
+    if (props.platform === 'android') animateHeight()
   },
   { flush: 'post', immediate: true },
 )
@@ -202,7 +227,7 @@ const availability: Record<string, string> = {
 </script>
 
 <template>
-  <div class="story" :class="platform">
+  <div ref="story" class="story" :class="platform">
     <div :class="tv ? 'am-bar' : 'head'" data-am-row>
       <h3 class="am-h3">Франшиза</h3>
       <span :class="tv ? 'am-board-count' : 'count'">{{ rows.length }}</span>

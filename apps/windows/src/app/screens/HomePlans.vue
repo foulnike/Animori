@@ -64,7 +64,9 @@ function matches(entry: SnapshotEntry, unknown: boolean): boolean {
 
 function canShow(entry: SnapshotEntry): boolean {
   const look = peekLook(entry.mediaId)
-  return adultAllowed(entry.isAdult || look?.isAdult, look?.regulated) && !notOutYet(look)
+  return (
+    adultAllowed(entry.isAdult || look?.isAdult, look?.tags ?? look?.regulated) && !notOutYet(look)
+  )
 }
 
 const candidates = computed(() => plans.value.filter((entry) => matches(entry, true)))

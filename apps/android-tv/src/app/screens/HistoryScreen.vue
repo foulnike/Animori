@@ -4,8 +4,7 @@
 
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { adultAllowed } from '@/core/adult'
-import { peekLook, peekRestricted, warmLooks } from '@/core/media-looks'
+import { peekLook, mediaAllowed, warmLooks } from '@/core/media-looks'
 import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
 import { getEntry } from '@/core/collection'
 import { Logger } from '@/utils/logger'
@@ -245,10 +244,7 @@ let titleRun = 0
 /** Прятать ли запись при выключенном 18+: метка из своего списка или из облика (красная и синяя). */
 function restricted(row: WatchRow): boolean {
   const entry = getEntry(row.mediaId)
-  return !adultAllowed(
-    entry?.isAdult === true,
-    peekRestricted(row.mediaId) && entry?.isAdult !== true,
-  )
+  return !mediaAllowed(row.mediaId, entry?.isAdult)
 }
 
 /** История подчиняется тумблеру, как своя полка и каталог; отбор до среза — иначе «ещё N» врёт. */

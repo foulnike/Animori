@@ -50,6 +50,7 @@ export interface StaffWork {
   isAdult: boolean
   /** Регулируемое по тегам: синее 18+. */
   regulated: boolean
+  tags?: ReturnType<typeof readTags>
 }
 
 interface NodeReply {
@@ -114,6 +115,7 @@ export async function fetchStaffWorks(personId: number): Promise<StaffWork[]> {
       continue
     }
 
+    const tags = readTags(node.tags)
     byMedia.set(node.id, {
       mediaId: node.id,
       name: textOrNull(node.title?.romaji) ?? textOrNull(node.title?.english) ?? `#${node.id}`,
@@ -122,7 +124,8 @@ export async function fetchStaffWorks(personId: number): Promise<StaffWork[]> {
       cover: textOrNull(node.coverImage?.large) ?? textOrNull(node.coverImage?.medium),
       color: textOrNull(node.coverImage?.color),
       isAdult: node.isAdult === true,
-      regulated: node.isAdult !== true && regulatedByTags(readTags(node.tags)),
+      regulated: node.isAdult !== true && regulatedByTags(tags),
+      ...(tags ? { tags } : {}),
     })
   }
 

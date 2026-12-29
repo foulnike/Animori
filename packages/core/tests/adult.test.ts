@@ -251,3 +251,43 @@ describe('условие hideAdult в отборе коллекции', () => {
 
 
 /** Запись снимка: для отбора важно только поле «взрослый». */
+
+it('фильтрует старые флаги и реальные теги одинаково при подсчёте и показе', () => {
+  const rows = [true, false, [tag('Incest', 95)], [tag('Yuri', 95)]]
+  function check(expected: typeof rows) {
+    expect(keepAllowed(rows, () => false, (r) => r)).toEqual(expected)
+    expect(hiddenCount(rows, () => false, (r) => r)).toBe(rows.length - expected.length)
+  }
+  check([false])
+  settings.adultMode = 'partial'
+  settings.adultTagRules.Yuri.hideInPartial = true
+  check([false, [tag('Incest', 95)]])
+  settings.adultMode = 'none'
+  check(rows)
+})
+
+it('учитывает кэш AniList даже при отсутствии отметок в импортированном списке', async () => {
+  const { rememberBrief, forgetLooks, mediaAllowed } = await import('@/core/media-looks')
+  const item = entry(567891, false)
+  const visible = () => matchesEntry(item, { hideAdult: true })
+  try {
+    const brief = {
+      mediaId: item.mediaId, isAdult: false, tags: [tag('Yuri', 95)],
+    } as Parameters<typeof rememberBrief>[0]
+    rememberBrief(brief)
+    expect(visible()).toBe(false)
+    expect(mediaAllowed(item.mediaId)).toBe(false)
+    settings.adultMode = 'partial'
+    expect(visible()).toBe(true)
+    settings.adultTagRules.Yuri.hideInPartial = true
+    expect(visible()).toBe(false)
+    settings.adultTagRules.Yuri.threshold = 100
+    expect(visible()).toBe(true)
+    rememberBrief({ ...brief, isAdult: true, tags: null })
+    expect(visible()).toBe(false)
+    settings.adultMode = 'none'
+    expect(visible()).toBe(true)
+  } finally {
+    forgetLooks()
+  }
+})

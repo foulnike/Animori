@@ -1,6 +1,5 @@
-import { adultAllowed } from '@/core/adult'
 import { getEntry } from '@/core/collection'
-import { peekLook, peekRestricted } from '@/core/media-looks'
+import { peekLook, mediaAllowed } from '@/core/media-looks'
 import { peekRussianName } from '@/core/media-title'
 import { getVideoSource, type VideoRequest } from '@/core/video'
 
@@ -9,10 +8,7 @@ import { peekSpot, resumeWatch, spotKey, type WatchRow } from '@/app/screens/pla
 
 export function watchAllowed(row: WatchRow): boolean {
   const entry = getEntry(row.mediaId)
-  return adultAllowed(
-    entry?.isAdult === true,
-    peekRestricted(row.mediaId) && entry?.isAdult !== true,
-  )
+  return mediaAllowed(row.mediaId, entry?.isAdult)
 }
 
 export function watchProgress(row: WatchRow): number | null {

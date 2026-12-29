@@ -1,6 +1,6 @@
 // Облик тайтла для сетки постеров и сводки: обложка, цвет, счёт серий и формат — память, склад, сеть. Снимок картинок не держит, поэтому вид живёт отдельно; хозяин обликов — этот модуль.
 
-import { regulatedByTags } from './adult'
+import { adultAllowed, regulatedByTags } from './adult'
 import { CACHE_TIME } from './constants'
 import { dbGet, dbGetMany, dbSet } from './db'
 import { localCover } from './posters'
@@ -42,6 +42,7 @@ export interface MediaLook {
   airingAt: number | null
   /** Регулируемое по тегам (синее 18+). У записи склада до 6.4 поля нет: такой облик переспрашивается. */
   regulated?: boolean
+  tags?: MediaBrief['tags']
   /** Метка 18+ сервера: история и чужие тайтлы без записи в списке знают её только отсюда. */
   isAdult?: boolean
 }
@@ -149,6 +150,7 @@ function fromBrief(brief: MediaBrief): MediaLook {
     status: brief.status,
     airingEpisode: brief.airingEpisode,
     airingAt: brief.airingAt,
+    tags: brief.tags,
     regulated: !brief.isAdult && regulatedByTags(brief.tags),
     isAdult: brief.isAdult,
   }
@@ -156,13 +158,14 @@ function fromBrief(brief: MediaBrief): MediaLook {
 
 /** Регулируемое ли по облику: неизвестный облик считается обычным, как неизвестный признак 18+. */
 export function peekRegulated(mediaId: number): boolean {
-  return memory.get(mediaId)?.regulated === true
+  const look = memory.get(mediaId)
+  return look?.tags ? !look.isAdult && regulatedByTags(look.tags) : look?.regulated === true
 }
 
-/** Прячется ли тайтл при выключенном 18+ по облику: красная или синяя метка. */
-export function peekRestricted(mediaId: number): boolean {
+/** В старых записях есть только флаг. В новых учитываем текущие пороги и выбор тегов. */
+export function mediaAllowed(mediaId: number, isAdult?: boolean): boolean {
   const look = memory.get(mediaId)
-  return look?.isAdult === true || look?.regulated === true
+  return adultAllowed(isAdult || look?.isAdult, look?.tags ?? look?.regulated)
 }
 
 /** Что известно прямо сейчас, без ожидания — разметка ждать не умеет. Обложка отдаётся локальной,

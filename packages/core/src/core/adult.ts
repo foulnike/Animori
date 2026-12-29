@@ -101,39 +101,22 @@ export function tagAllowed(tag: {
 export function keepAllowed<T>(
   items: readonly T[],
   isAdultOf: (item: T) => boolean | null | undefined,
-  tagsOf?: (item: T) => readonly { name: string; rank?: number | null }[] | null | undefined,
+  tagsOf?: (item: T) => Parameters<typeof adultAllowed>[1],
 ): readonly T[] {
-  const mode = adultMode()
-  if (mode === 'none') return items
-  return items.filter((item) => {
-    if (isAdultOf(item) === true) return false
-    if (
-      tagsOf &&
-      (mode === 'full' ? regulatedByTags(tagsOf(item)) : regulatedHiddenInPartial(tagsOf(item)))
-    )
-      return false
-    return true
-  })
+  if (adultShown()) return items
+  return items.filter((item) => adultAllowed(isAdultOf(item), tagsOf?.(item)))
 }
 
 /** Сколько находок спрятано: нужно подписи под выдачей, чтобы не выглядело потерей. */
 export function hiddenCount<T>(
   items: readonly T[],
   isAdultOf: (item: T) => boolean | null | undefined,
-  tagsOf?: (item: T) => readonly { name: string; rank?: number | null }[] | null | undefined,
+  tagsOf?: (item: T) => Parameters<typeof adultAllowed>[1],
 ): number {
-  const mode = adultMode()
-  if (mode === 'none') return 0
-
+  if (adultShown()) return 0
   let hidden = 0
   for (const item of items) {
-    if (
-      isAdultOf(item) === true ||
-      (tagsOf &&
-        (mode === 'full' ? regulatedByTags(tagsOf(item)) : regulatedHiddenInPartial(tagsOf(item))))
-    ) {
-      hidden += 1
-    }
+    if (!adultAllowed(isAdultOf(item), tagsOf?.(item))) hidden += 1
   }
   return hidden
 }

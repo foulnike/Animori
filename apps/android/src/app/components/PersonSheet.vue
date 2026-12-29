@@ -155,7 +155,7 @@ function shownWorks(): readonly StaffWork[] {
   return keepAllowed(
     works.value,
     (work) => work.isAdult,
-    (work) => (work.regulated ? [{ name: 'regulated', rank: 100 }] : null),
+    (work) => work.tags ?? work.regulated,
   )
 }
 

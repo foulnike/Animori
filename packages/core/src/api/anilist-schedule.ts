@@ -81,6 +81,7 @@ export interface AiringEntry {
   isAdult: boolean
   /** Регулируемое по тегам: синее 18+. */
   regulated: boolean
+  tags?: ReturnType<typeof readTags>
 }
 
 interface ScheduleAnswer {
@@ -156,6 +157,7 @@ export async function fetchAiringSchedules(
       const title = row.media?.title
       const media = row.media
 
+      const tags = readTags(row.media?.tags)
       out.push({
         mediaId,
         episode: typeof row.episode === 'number' ? row.episode : 0,
@@ -174,7 +176,8 @@ export async function fetchAiringSchedules(
         english: text(title?.english),
         // Неизвестный признак считается безопасным: хуже спрятать половину календаря из-за пустого поля.
         isAdult: row.media?.isAdult === true,
-        regulated: row.media?.isAdult !== true && regulatedByTags(readTags(row.media?.tags)),
+        regulated: row.media?.isAdult !== true && regulatedByTags(tags),
+        ...(tags ? { tags } : {}),
       })
     }
 

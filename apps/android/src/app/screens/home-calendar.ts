@@ -242,19 +242,20 @@ function applyFound(found: AiringEntry[]): void {
   hidden.value = hiddenCount(
     found,
     (entry) => entry.isAdult,
-    (entry) => (entry.regulated ? [{ name: 'regulated', rank: 100 }] : null),
+    (entry) => entry.tags ?? entry.regulated,
   )
 
   const hushed = new Set<number>()
   for (const entry of found) {
-    if (!adultAllowed(entry.isAdult, entry.regulated)) hushed.add(dayStart(entry.airingAt * 1000))
+    if (!adultAllowed(entry.isAdult, entry.tags ?? entry.regulated))
+      hushed.add(dayStart(entry.airingAt * 1000))
   }
   hiddenDays.value = hushed
 
   entries.value = keepAllowed(
     found,
     (entry) => entry.isAdult,
-    (entry) => (entry.regulated ? [{ name: 'regulated', rank: 100 }] : null),
+    (entry) => entry.tags ?? entry.regulated,
   ) as AiringEntry[]
 }
 
