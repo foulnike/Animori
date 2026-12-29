@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Значки пунктов рельса: нарисованы, а не набраны знаками Юникода — у тех своя величина и толщина.
-// Правило: вектор в клетке 20×20, одна толщина линии, цвет по тексту. Исключение — «Обновить».
+// Правило: вектор в клетке 20×20, одна толщина линии, цвет по тексту.
 
 import type { MenuIcon } from '../router/routes'
 
@@ -12,11 +12,7 @@ const props = defineProps<{ name: Kind }>()
 </script>
 
 <template>
-  <!-- «Обновить» — знаком, а не вектором: почему — в шапке файла. -->
-  <span v-if="props.name === 'reload'" class="am-railicon-utf" aria-hidden="true">⟳</span>
-
   <svg
-    v-else
     class="am-railicon"
     viewBox="0 0 20 20"
     fill="none"
@@ -64,6 +60,11 @@ const props = defineProps<{ name: Kind }>()
       <path d="M12.4 5 6.8 10l5.6 5" />
     </template>
 
+    <template v-else-if="props.name === 'reload'">
+      <path d="M15.2 6.1A6.5 6.5 0 1 0 16.5 10" />
+      <path d="M11.5 6.1h3.7V2.5" />
+    </template>
+
     <!-- Обновление: стрелка в лоток. От «Обновить» (⟳) знак отличается направлением:
          одно перезапускает окно, другое приносит новую версию. -->
     <template v-else-if="props.name === 'update'">
@@ -80,12 +81,5 @@ const props = defineProps<{ name: Kind }>()
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* Кегль знака ⟳ больше клетки: начертание занимает ~0.6 кегля, и на 22 px чернила выходят 14×13,
-   как у соседних векторов. line-height: 1 — иначе межстрочный просвет уводит знак с середины клетки. */
-.am-railicon-utf {
-  font-size: 22px;
-  line-height: 1;
 }
 </style>

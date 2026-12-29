@@ -97,8 +97,17 @@ function handleScrollKey(event: KeyboardEvent): void {
   target?.focus({ preventScroll: true })
 }
 
-function focusScroll(event: KeyboardEvent): void {
+function handleActionKey(event: KeyboardEvent): void {
   if (event.altKey || event.ctrlKey || event.metaKey) return
+  // На краях ряда не передаём повтор стрелки навигации WebView.
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault()
+    event.stopPropagation()
+    const target = event.key === 'ArrowLeft' ? (later.value ?? go.value) : go.value
+    target?.focus({ preventScroll: true })
+    return
+  }
+  if (event.key !== 'ArrowUp') return
   measureScroll()
   if (scrollEnd.value <= 1) return
   const target = canScrollDown.value ? scrollDown.value : scrollUp.value
@@ -304,7 +313,7 @@ onBeforeUnmount(() => {
             <p v-if="updateOffer && installNotice" class="am-up__warn" role="status">
               {{ installNotice }}
             </p>
-            <div class="am-modal__actions" @keydown.up="focusScroll">
+            <div class="am-modal__actions" @keydown="handleActionKey">
               <button
                 v-if="updateOffer"
                 ref="later"

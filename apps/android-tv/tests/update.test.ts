@@ -379,3 +379,36 @@ it('прокручивает список изменений с пульта и 
     host.remove()
   }
 })
+
+it('удерживает фокус в ряду действий обновления при повторных нажатиях влево и вправо', async () => {
+  const { default: UpdateBox } = await import('../src/app/components/UpdateBox.vue')
+  update.updateOffer.value = {
+    version: '3.4.3',
+    notes: 'Исправления',
+    url: 'https://example.invalid/a.apk',
+  }
+  const { app, host } = mountUpdateBox(UpdateBox)
+  const background = document.createElement('button')
+  document.body.append(background)
+  const escape = () => background.focus()
+  window.addEventListener('keydown', escape)
+  try {
+    await nextTick()
+    const install = document.querySelector<HTMLButtonElement>('.am-modal__actions .am-up__go')!
+    const later = document.querySelector<HTMLButtonElement>('.am-modal__actions .am-btn--ghost')!
+    expect(document.activeElement).toBe(install)
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      for (const repeat of [false, true]) {
+        const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true })
+        document.activeElement!.dispatchEvent(event)
+        expect(event.defaultPrevented).toBe(true)
+        expect(document.activeElement).toBe(key === 'ArrowLeft' ? later : install)
+      }
+    }
+  } finally {
+    window.removeEventListener('keydown', escape)
+    background.remove()
+    app.unmount()
+    host.remove()
+  }
+})
