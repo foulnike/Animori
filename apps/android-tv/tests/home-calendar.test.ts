@@ -586,7 +586,8 @@ describe('обложка выхода', () => {
 })
 
 describe('метки доступности', () => {
-  /** Поднимает модуль заново с перехваченной постановкой вопроса; подменяется только она:
+  let notifyMark: () => void
+  /** Перехватывает постановку вопроса и подписку на его результат:
    *  остальной склад настоящий и честно отвечает «не знаю» — склада в проверках нет. */
   async function withPlaySpy(): Promise<{ cal: Calendar; asked: PlayAsk[] }> {
     const asked: PlayAsk[] = []
@@ -596,6 +597,10 @@ describe('метки доступности', () => {
 
       return {
         ...real,
+        onPlayableChange: (listener: () => void) => {
+          notifyMark = listener
+          return () => {}
+        },
         requestPlayable: (asks: readonly PlayAsk[]) => {
           asked.push(...asks)
           return asks.length
@@ -609,6 +614,29 @@ describe('метки доступности', () => {
 
     return { cal: await import('../src/app/screens/home-calendar'), asked }
   }
+
+  it('обновляет доступность без замены календаря и строк под фокусом', async () => {
+    const { cal: fresh } = await withPlaySpy()
+    const play = await import('@/core/playable')
+    const mark = vi.spyOn(play, 'peekPlayableMark').mockReturnValue(null)
+    bridge.bridge.anilist.query = async (body: string) => {
+      const { query } = JSON.parse(body) as { query: string }
+      if (query.includes('airingSchedules')) return schedule([airing(21, 5, secs(Date.now()))])
+      return blank()
+    }
+    const view = fresh.useHomeCalendar()
+    mine(view)
+    await view.load([21])
+    const days = view.days.value
+    const row = view.shown.value?.rows[0]
+    expect(row?.play).toBeNull()
+    mark.mockReturnValue('yes')
+    notifyMark()
+    expect(view.days.value).toBe(days)
+    expect(view.shown.value?.rows[0]).toBe(row)
+    expect(row?.play).toBe('yes')
+    mark.mockRestore()
+  })
 
   it('спрашивает источники о выходах дня и добывает для них номера MAL', async () => {
     const { cal: fresh, asked } = await withPlaySpy()

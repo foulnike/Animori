@@ -1,7 +1,8 @@
 // Календарь выхода на Главной: «что выйдет завтра». Неделя календарная, прошедшие дни остаются, день — полка постеров.
 // Две области: «Моё» (список без брошеного) и «Популярное» (верхушка идущих — AniList не умеет «всё, что выходит в мире»).
 
-import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { refreshMarks, refreshNames } from '../../../../../packages/discovery/shelves/home-render'
+import { computed, reactive, ref, toRaw, type ComputedRef, type Ref } from 'vue'
 
 import { fetchMalIds } from '@/api/anilist-media'
 import { fetchAiringSchedules, fetchPopularOngoing, type AiringEntry } from '@/api/anilist-schedule'
@@ -341,8 +342,7 @@ const todayKey = ref(0)
 const hidden = ref(0)
 const hiddenDays = ref<Set<number>>(new Set())
 
-/** Счётчик добора: `peekRussianName`, `peekLook` и `peekPlayable` не реактивны,
-    и без него полка не пересобралась бы, когда приедет имя, обложка или метка. */
+/** Полная пересборка нужна при доборе обложек и метаданных. */
 const stamp = ref(0)
 
 /** Номера заходов: старый видит по своему номеру, что его ответ уже не нужен. */
@@ -358,7 +358,7 @@ const days = computed<WeekDay[]>(() => {
   void stamp.value
   return startKey.value === 0
     ? []
-    : buildDays(entries.value, startKey.value, todayKey.value, WINDOW_DAYS)
+    : reactive(buildDays(entries.value, startKey.value, todayKey.value, WINDOW_DAYS))
 })
 
 /** Показанный день: выбранный, а если его нет в этой неделе — сегодняшний, так смена недели сбрасывает выбор. */
@@ -394,10 +394,11 @@ async function warmNames(): Promise<void> {
     for (let from = 0; from < wanted.length; from += NAME_CHUNK) {
       if (mine !== nameRun) return
 
-      await prefetchRussianNames(wanted.slice(from, from + NAME_CHUNK))
+      const chunk = wanted.slice(from, from + NAME_CHUNK)
+      await prefetchRussianNames(chunk)
       if (mine !== nameRun) return
-
-      stamp.value += 1
+      const ids = new Set(chunk)
+      for (const current of days.value) refreshNames(current.rows, ids, peekRussianName)
     }
   } catch (e) {
     // Без перевода название останется на латинице — это не повод ругаться.
@@ -465,7 +466,7 @@ async function warmPlay(): Promise<void> {
   try {
     const primed = await primePlayable(wanted.map((entry) => entry.mediaId))
     if (mine !== playRun) return
-    if (primed > 0) stamp.value += 1
+    if (primed > 0) refreshCalendarMarks()
 
     const left = wanted.filter((entry) => peekPlayable(entry.mediaId) === null)
     if (left.length === 0) return
@@ -482,11 +483,19 @@ async function warmPlay(): Promise<void> {
 
 /** Подписка на ответы о доступности живёт вместе с модулем, а не с экраном: неделя переживает уход с Главной.
  *  Перерисовка заказывается лишь тогда, когда неделя собрана, — иначе каждый ответ гонял бы пустую пересборку. */
-onPlayableChange(() => {
+function refreshCalendarMarks(): void {
   if (startKey.value === 0 || entries.value.length === 0) return
-
-  stamp.value += 1
-})
+  // При переходе через момент выхода должны обновиться также подпись и статус серии.
+  const now = Date.now()
+  for (const day of days.value) {
+    if (toRaw(day.rows).some((row) => row.aired !== row.at <= now)) {
+      stamp.value++
+      return
+    }
+    refreshMarks(day.rows, peekPlayableMark)
+  }
+}
+onPlayableChange(refreshCalendarMarks)
 
 /** Номера для запроса расписания: свои из списка или верхушка популярности (берётся раз на сеанс). */
 async function idsFor(mediaIds: number[]): Promise<number[]> {

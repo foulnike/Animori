@@ -1,6 +1,7 @@
 // Календарь выхода на Главной: сегодня и по семь местных дат с каждой стороны.
 // Метку доступности ставит один Kodik (входит по номеру MAL, номера берутся лестницей `fetchMalIds`), спрашивается показанный день целиком; области — «Моё» (всё кроме брошенного) и «Популярное». Отбор 18+ стоит на входе: спрятанное не тянет доборы.
-import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { refreshMarks } from '../../../../../packages/discovery/shelves/home-render'
+import { computed, reactive, ref, type ComputedRef, type Ref } from 'vue'
 
 import { fetchMalIds } from '@/api/anilist-media'
 import { fetchAiringSchedules, fetchPopularOngoing, type AiringEntry } from '@/api/anilist-schedule'
@@ -309,7 +310,9 @@ let popularIds: number[] = []
 
 const days = computed<WeekDay[]>(() => {
   void stamp.value
-  return startKey.value === 0 ? [] : buildDays(entries.value, startKey.value, todayKey.value)
+  return startKey.value === 0
+    ? []
+    : reactive(buildDays(entries.value, startKey.value, todayKey.value))
 })
 
 /** Показанный день: выбранный или сегодняшний, если выбор вышел за пределы полосы. */
@@ -414,7 +417,7 @@ async function warmPlay(): Promise<void> {
   try {
     const primed = await primePlayable(wanted.map((entry) => entry.mediaId))
     if (mine !== playRun) return
-    if (primed > 0) stamp.value += 1
+    if (primed > 0) refreshCalendarMarks()
 
     const left = wanted.filter((entry) => peekPlayable(entry.mediaId) === null)
     if (left.length === 0) return
@@ -432,11 +435,11 @@ async function warmPlay(): Promise<void> {
 
 /** Подписка на ответы о доступности живёт с модулем, а не с экраном: неделя переживает уход с Главной, и метка
  * обязана быть на месте при возврате; перерисовка — только когда неделя собрана. */
-onPlayableChange(() => {
+function refreshCalendarMarks(): void {
   if (startKey.value === 0 || entries.value.length === 0) return
-
-  stamp.value += 1
-})
+  for (const day of days.value) refreshMarks(day.rows, peekPlayableMark)
+}
+onPlayableChange(refreshCalendarMarks)
 
 /** Номера для запроса расписания: свои из списка или верхушка популярности (берётся раз за сеанс). */
 async function idsFor(area: CalendarScope, mediaIds: number[]): Promise<number[]> {

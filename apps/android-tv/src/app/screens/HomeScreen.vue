@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { refreshNames, useHomeArt } from '../../../../../packages/discovery/shelves/home-render'
 import HomeArtCredit from '../../../../../packages/discovery/HomeArtCredit.vue'
 import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import '../../../../../packages/discovery/shelves/shelf-headings.css'
@@ -663,10 +664,12 @@ async function warmRecTitles(mine: number, key: string): Promise<void> {
     for (let from = 0; from < wanted.length; from += TITLE_CHUNK) {
       if (mine !== recsRun) return
 
-      await prefetchRussianNames(wanted.slice(from, from + TITLE_CHUNK))
+      const chunk = wanted.slice(from, from + TITLE_CHUNK)
+      await prefetchRussianNames(chunk)
       if (mine !== recsRun) return
-
-      queuePublish(mine)
+      const ids = new Set(chunk)
+      for (const shelf of recs.value) refreshNames(shelf.rows, ids, peekRussianName)
+      refreshNames(feedRows.value, ids, peekRussianName)
     }
   } catch (e) {
     Logger('WARN', 'Главная: названия витрины добрать не вышло', e)
@@ -716,10 +719,10 @@ async function warmFeed(mine: number, items: MediaBrief[]): Promise<void> {
     for (let from = 0; from < wanted.length; from += TITLE_CHUNK) {
       if (mine !== feedRun) return
 
-      await prefetchRussianNames(wanted.slice(from, from + TITLE_CHUNK))
+      const chunk = wanted.slice(from, from + TITLE_CHUNK)
+      await prefetchRussianNames(chunk)
       if (mine !== feedRun) return
-
-      drawFeed()
+      refreshNames(feedRows.value, new Set(chunk), peekRussianName)
     }
   } catch (e) {
     Logger('WARN', 'Главная: названия ленты добрать не вышло', e)
@@ -921,6 +924,7 @@ function toSettings(): void {
 }
 
 // Дадим WebView показать шапку и обработать ввод с пульта до создания тяжёлых полок.
+const { ready: artReady, vNearShelf } = useHomeArt()
 const stage = ref(0)
 let disposed = false
 let mountFrame = 0
@@ -1285,7 +1289,12 @@ watch(feedKey, () => {
     <template v-else>
       <!-- v-seen на плитке: метку доступности спрашиваем только про то, что попало в окно.
      Карусель едет вбок, и её хвост не виден вовсе, пока туда не прокрутят. -->
-      <section v-for="shelf in recs.slice(0, stage - 5)" :key="shelf.key" class="am-shelf">
+      <section
+        v-for="shelf in recs.slice(0, stage - 5)"
+        :key="shelf.key"
+        v-near-shelf="shelf.key"
+        class="am-shelf"
+      >
         <div class="am-bar">
           <h2 class="am-h2 am-shelf-heading">{{ shelf.title }}</h2>
         </div>
@@ -1293,6 +1302,7 @@ watch(feedKey, () => {
         <ul class="am-rail" data-am-row :aria-label="shelf.title">
           <MediaTile
             v-for="row in shelf.rows"
+            :defer-art="!artReady.has(shelf.key)"
             :key="row.mediaId"
             v-seen="() => onTileSeen(row.mediaId)"
             :title="row.title"
@@ -1319,7 +1329,7 @@ watch(feedKey, () => {
       </section>
 
       <!-- Лента подбора: тот же вид плиток, но сеткой и без конца. -->
-      <section v-if="feedShown && stage >= 6 + recs.length" class="am-shelf">
+      <section v-if="feedShown && stage >= 6 + recs.length" v-near-shelf="'feed'" class="am-shelf">
         <div class="am-bar">
           <h2 class="am-h2 am-shelf-heading">{{ feedTitle }}</h2>
         </div>
@@ -1327,6 +1337,8 @@ watch(feedKey, () => {
         <ul v-if="feedRows.length > 0" class="am-grid" data-am-row>
           <MediaTile
             v-for="row in feedRows"
+            v-memo="[row, row.title, row.play, picked, artReady.has('feed')]"
+            :defer-art="!picked && !artReady.has('feed')"
             :key="row.mediaId"
             v-seen="() => onTileSeen(row.mediaId)"
             :title="row.title"

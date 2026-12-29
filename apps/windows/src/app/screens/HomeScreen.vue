@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import {
+  refreshMarks,
+  refreshNames,
+  useHomeArt,
+} from '../../../../../packages/discovery/shelves/home-render'
 import HomeArtCredit from '../../../../../packages/discovery/HomeArtCredit.vue'
 import { vFlow } from '../../../../../packages/discovery/selection-motion'
 import '../../../../../packages/discovery/shelves/shelf-headings.css'
@@ -261,7 +266,20 @@ const refillRun = new Map<ShelfName, number>()
 let lookRun = 0
 let titleRun = 0
 let playRun = 0
+const { ready: artReady, vNearShelf } = useHomeArt()
+let disposed = false
 let recsRun = 0
+let queuedRun = 0
+// Полки из памяти приходят одновременно. Распределяем их один раз до отрисовки Vue.
+function queuePublish(mine: number) {
+  if (queuedRun === mine) return
+  queuedRun = mine
+  queueMicrotask(() => {
+    if (mine !== recsRun) return
+    queuedRun = 0
+    publish()
+  })
+}
 let feedRun = 0
 let askRun = 0
 
@@ -505,7 +523,7 @@ function loadOwnMarks(): void {
   const mine = ++playRun
   const job = primePlayable(ownEntries.map((entry) => entry.mediaId))
     .then((primed) => {
-      if (mine === playRun && primed > 0) redrawOwn()
+      if (mine === playRun && primed > 0) refreshMarks(ownRows.value, peekPlayableMark)
     })
     .catch((e) => {
       Logger('WARN', 'Главная: склад доступности своей полки не поднялся', e)
@@ -591,10 +609,13 @@ async function waitForRecs(): Promise<void> {
 }
 
 // Очередь доступности отвечает вразброд, и один ответ часто касается разом полки, витрины и ленты.
+function refreshShelves() {
+  for (const shelf of recs.value) refreshMarks(shelf.rows, peekPlayableMark)
+}
 const stopPlayWatch = onPlayableChange(() => {
-  redrawOwn()
-  publish()
-  drawFeed()
+  refreshMarks(ownRows.value, peekPlayableMark)
+  refreshShelves()
+  refreshMarks(feedRows.value, peekPlayableMark)
 })
 
 /** Вопрос об источниках по номеру плитки: у своей полки есть MAL из снимка, у каталога — бриф.
@@ -655,12 +676,7 @@ async function askSeen(): Promise<void> {
     // Реестр источников собирает не ядро, а слой api, и до плеера человек может и не дойти. Повторный зов ничего не стоит: сборка идёт один раз.
     setupVideoSources()
 
-    await requestPlayable(wanted)
-    if (mine !== askRun) return
-
-    redrawOwn()
-    publish()
-    drawFeed()
+    requestPlayable(wanted)
   } catch (e) {
     // Без ответа плитка останется без метки, а не с ложной: так и задумано.
     Logger('WARN', 'Главная: метки доступности не доехали', e)
@@ -693,10 +709,12 @@ async function warmRecTitles(mine: number, key: ShelfName): Promise<void> {
     for (let from = 0; from < wanted.length; from += TITLE_CHUNK) {
       if (mine !== recsRun) return
 
-      await prefetchRussianNames(wanted.slice(from, from + TITLE_CHUNK))
+      const chunk = wanted.slice(from, from + TITLE_CHUNK)
+      await prefetchRussianNames(chunk)
       if (mine !== recsRun) return
-
-      publish()
+      const ids = new Set(chunk)
+      for (const shelf of recs.value) refreshNames(shelf.rows, ids, peekRussianName)
+      refreshNames(feedRows.value, ids, peekRussianName)
     }
   } catch (e) {
     Logger('WARN', 'Главная: названия витрины добрать не вышло', e)
@@ -710,7 +728,7 @@ function primeShelfMarks(mine: number, key: ShelfName): void {
 
   const job = primePlayable(items.map((brief) => brief.mediaId))
     .then((primed) => {
-      if (mine === recsRun && primed > 0) publish()
+      if (mine === recsRun && primed > 0) refreshShelves()
     })
     .catch((e) => {
       Logger('WARN', 'Главная: склад доступности витрины не поднялся', e)
@@ -731,7 +749,7 @@ async function warmRecShelf(mine: number, key: ShelfName): Promise<void> {
 async function warmFeed(mine: number, items: MediaBrief[]): Promise<void> {
   const job = primePlayable(items.map((brief) => brief.mediaId))
     .then((primed) => {
-      if (mine === feedRun && primed > 0) drawFeed()
+      if (mine === feedRun && primed > 0) refreshMarks(feedRows.value, peekPlayableMark)
     })
     .catch((e) => {
       Logger('WARN', 'Главная: склад доступности ленты не поднялся', e)
@@ -747,10 +765,10 @@ async function warmFeed(mine: number, items: MediaBrief[]): Promise<void> {
     for (let from = 0; from < wanted.length; from += TITLE_CHUNK) {
       if (mine !== feedRun) return
 
-      await prefetchRussianNames(wanted.slice(from, from + TITLE_CHUNK))
+      const chunk = wanted.slice(from, from + TITLE_CHUNK)
+      await prefetchRussianNames(chunk)
       if (mine !== feedRun) return
-
-      drawFeed()
+      refreshNames(feedRows.value, new Set(chunk), peekRussianName)
     }
   } catch (e) {
     Logger('WARN', 'Главная: названия ленты добрать не вышло', e)
@@ -771,7 +789,7 @@ function loadRecs(): void {
       .then((items) => {
         if (mine !== recsRun || items.length === 0) return
         staged.set(def.key, items)
-        publish()
+        queuePublish(mine)
         void warmRecShelf(mine, def.key)
       })
       .catch((e) => {
@@ -985,7 +1003,6 @@ function redrawAll(): void {
   ownEntries = ownWatching()
   redrawOwn()
   publish()
-  drawFeed()
   refreshCalendarRows()
 }
 
@@ -1096,6 +1113,7 @@ onMounted(() => {
       return
     }
 
+    if (disposed) return
     busy.value = false
     buildOwn()
     loadRecs()
@@ -1104,6 +1122,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   window.clearInterval(calendarDateTimer)
   window.removeEventListener('focus', checkCalendarDate)
   lookRun++
@@ -1452,6 +1471,7 @@ watch(feedKey, (key) => {
       <section
         v-for="shelf in recs.filter((item) => item.key !== 'top')"
         :key="shelf.key"
+        v-near-shelf="shelf.key"
         class="am-shelf"
       >
         <div class="am-bar">
@@ -1460,6 +1480,7 @@ watch(feedKey, (key) => {
 
         <HomeRail :label="shelf.title">
           <MediaTile
+            :defer-art="!artReady.has(shelf.key)"
             v-for="row in shelf.rows"
             :key="row.mediaId"
             v-seen="() => onTileSeen(row.mediaId)"
@@ -1488,7 +1509,7 @@ watch(feedKey, (key) => {
       </section>
 
       <!-- Лента подбора: тот же вид плиток, но сеткой и без конца. -->
-      <section v-if="feedShown" class="am-shelf">
+      <section v-if="feedShown" v-near-shelf="'feed'" class="am-shelf">
         <div class="am-bar">
           <h2 class="am-h2 am-shelf-heading">{{ feedTitle }}</h2>
         </div>
@@ -1496,6 +1517,8 @@ watch(feedKey, (key) => {
         <ul v-if="feedRows.length > 0" v-settle-layout.move-only class="am-grid">
           <MediaTile
             v-for="row in feedRows"
+            :defer-art="!picked && !artReady.has('feed')"
+            v-memo="[row, row.title, row.play, picked, artReady.has('feed')]"
             :key="row.mediaId"
             v-seen="() => onTileSeen(row.mediaId)"
             :title="row.title"

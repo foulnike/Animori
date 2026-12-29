@@ -14,6 +14,7 @@ import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import SakuraBloom from './SakuraBloom.vue'
 
 interface Props {
+  deferArt?: boolean
   listStatus?: string | null
   title: string
   /** Короткая подпись под названием: вид, год, части. */
@@ -128,74 +129,76 @@ const playHint = computed(() =>
       @click="emit('open')"
     >
       <span class="am-tile__art" :style="artStyle">
-        <img
-          v-if="cover && !isDefaultArt(cover) && !imageFailed"
-          class="am-tile__img"
-          :src="cover"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          @error="imageFailed = true"
-        />
-        <MissingArt v-else />
+        <template v-if="!deferArt">
+          <img
+            v-if="cover && !isDefaultArt(cover) && !imageFailed"
+            class="am-tile__img"
+            :src="cover"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            @error="imageFailed = true"
+          />
+          <MissingArt v-else />
 
-        <slot name="poster" />
-        <slot name="rank" />
-        <span class="am-tile__sheen" aria-hidden="true" />
-        <AgeBadge
-          v-if="adult || regulated"
-          :tone="adult ? 'red' : 'blue'"
-          class="am-tile__age"
-          :class="{ 'am-tile__age--regulated': !adult }"
-        />
+          <slot name="poster" />
+          <slot name="rank" />
+          <span class="am-tile__sheen" aria-hidden="true" />
+          <AgeBadge
+            v-if="adult || regulated"
+            :tone="adult ? 'red' : 'blue'"
+            class="am-tile__age"
+            :class="{ 'am-tile__age--regulated': !adult }"
+          />
 
-        <span
-          v-if="score"
-          v-tip="`Рейтинг AniList: ${score}`"
-          class="am-tile__score"
-          role="img"
-          :aria-label="`Рейтинг AniList: ${score}`"
-        >
-          <TileMark name="star" />
-          {{ score }}
-        </span>
+          <span
+            v-if="score"
+            v-tip="`Рейтинг AniList: ${score}`"
+            class="am-tile__score"
+            role="img"
+            :aria-label="`Рейтинг AniList: ${score}`"
+          >
+            <TileMark name="star" />
+            {{ score }}
+          </span>
 
-        <span v-if="badge || soon || own || playMark !== null" class="am-tile__edge">
-          <span v-if="badge || soon" class="am-tile__states">
-            <span
-              v-if="badge"
-              v-tip="badge.title"
-              class="am-tile__list-status"
-              :data-list-status="listStatus"
-              role="img"
-              :aria-label="badge.title"
-            >
-              <TileMark :name="badge.glyph" />
+          <span v-if="badge || soon || own || playMark !== null" class="am-tile__edge">
+            <span v-if="badge || soon" class="am-tile__states">
+              <span
+                v-if="badge"
+                v-tip="badge.title"
+                class="am-tile__list-status"
+                :data-list-status="listStatus"
+                role="img"
+                :aria-label="badge.title"
+              >
+                <TileMark :name="badge.glyph" />
+              </span>
+              <span v-if="soon" v-tip="soonHint()" class="am-tile__soon">
+                <TileMark name="calendar" />
+                <span>{{ soonWord() }}</span>
+              </span>
             </span>
-            <span v-if="soon" v-tip="soonHint()" class="am-tile__soon">
-              <TileMark name="calendar" />
-              <span>{{ soonWord() }}</span>
+            <span v-if="own || playMark !== null" class="am-tile__details">
+              <span v-if="own" class="am-tile__own">{{ own }}</span>
+              <span
+                v-if="playMark !== null"
+                v-tip="playHint"
+                class="am-tile__play"
+                :class="{
+                  'am-tile__play--none': playMark === 'no',
+                  'am-checking': playMark === 'checking',
+                }"
+                role="img"
+                :aria-label="playHint"
+              />
             </span>
           </span>
-          <span v-if="own || playMark !== null" class="am-tile__details">
-            <span v-if="own" class="am-tile__own">{{ own }}</span>
-            <span
-              v-if="playMark !== null"
-              v-tip="playHint"
-              class="am-tile__play"
-              :class="{
-                'am-tile__play--none': playMark === 'no',
-                'am-checking': playMark === 'checking',
-              }"
-              role="img"
-              :aria-label="playHint"
-            />
-          </span>
-        </span>
 
-        <span v-if="done > 0" class="am-tile__line">
-          <span class="am-tile__fill" :style="{ width: donePart }" />
-        </span>
+          <span v-if="done > 0" class="am-tile__line">
+            <span class="am-tile__fill" :style="{ width: donePart }" />
+          </span>
+        </template>
       </span>
 
       <span class="am-tile__name">{{ title }}</span>
@@ -223,7 +226,7 @@ const playHint = computed(() =>
       aria-label="Не интересует"
       @click="emit('hide')"
     >
-      <SakuraBloom />
+      <SakuraBloom v-if="!deferArt" />
       <span class="am-tile__hide-sign" aria-hidden="true">✕</span>
     </button>
 
@@ -236,7 +239,7 @@ const playHint = computed(() =>
       aria-label="Изменить запись"
       @click="emit('edit')"
     >
-      <SakuraBloom />
+      <SakuraBloom v-if="!deferArt" />
       <svg class="am-tile__edit-sign" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
         <path d="M2.2 5.4h6.1M11.3 5.4h2.5M2.2 10.6h2.5M7.6 10.6h6.2" />
         <circle cx="9.8" cy="5.4" r="1.7" />
