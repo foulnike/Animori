@@ -22,8 +22,8 @@
 ![Claude](https://img.shields.io/badge/Claude-D97757?style=flat-square&logo=claude&logoColor=white)
 
 **[Скачать для Windows](https://github.com/foulnike/Animori/releases/latest)** ·
-**[Скачать APK для Android TV](https://github.com/foulnike/Animori/releases/tag/android-tv-v3.4.2)** ·
-**[Скачать APK для телефона](https://github.com/foulnike/Animori/releases/tag/android-v3.4.2)** ·
+**[Скачать APK для Android TV](https://github.com/foulnike/Animori/releases/tag/android-tv-v3.4.3)** ·
+**[Скачать APK для телефона](https://github.com/foulnike/Animori/releases/tag/android-v3.4.3)** ·
 [Сборка из исходников](#сборка)
 
 </div>
@@ -34,9 +34,9 @@
 
 | Приложение | Версия | Скачать |
 | :--- | :--- | :--- |
-| **Windows** 10/11 | 3.4.2 | [MSI, NSIS и Portable (x64)](https://github.com/foulnike/Animori/releases/latest) |
-| **Android TV** 7.0+ | 3.4.2 | [APK arm64 и armv7](https://github.com/foulnike/Animori/releases/tag/android-tv-v3.4.2) |
-| **Телефон** (Android 7.0+) | 3.4.2 | [APK arm64 и armv7](https://github.com/foulnike/Animori/releases/tag/android-v3.4.2) |
+| **Windows** 10/11 | 3.4.3 | [MSI, NSIS и Portable (x64)](https://github.com/foulnike/Animori/releases/latest) |
+| **Android TV** 7.0+ | 3.4.3 | [APK arm64 и armv7](https://github.com/foulnike/Animori/releases/tag/android-tv-v3.4.3) |
+| **Телефон** (Android 7.0+) | 3.4.3 | [APK arm64 и armv7](https://github.com/foulnike/Animori/releases/tag/android-v3.4.3) |
 
 ## Связь с разработчиком
 
@@ -93,7 +93,7 @@
 </table>
 
 APK в [выпусках](https://github.com/foulnike/Animori/releases):
-`AniMori_3.4.2_armv7.apk` для 32-разрядных приставок и `AniMori_3.4.2_arm64.apk`
+`AniMori_3.4.3_armv7.apk` для 32-разрядных приставок и `AniMori_3.4.3_arm64.apk`
 для 64-разрядных.
 Подробности — в [apps/android-tv](apps/android-tv).
 
@@ -111,7 +111,7 @@ APK в [выпусках](https://github.com/foulnike/Animori/releases):
 </table>
 
 APK в [выпусках](https://github.com/foulnike/Animori/releases):
-`AniMori_3.4.2_arm64.apk` для 64-разрядных телефонов и `AniMori_3.4.2_armv7.apk`
+`AniMori_3.4.3_arm64.apk` для 64-разрядных телефонов и `AniMori_3.4.3_armv7.apk`
 для 32-разрядных.
 Подробности — в [apps/android](apps/android).
 
@@ -134,7 +134,7 @@ cd apps/android-tv && npm run tauri -- android dev
 cd apps/android   && npm run tauri -- android dev   # туннель adb: см. apps/android
 ```
 
-Для выпуска 3.4.2 используются теги `windows-v3.4.2`, `android-tv-v3.4.2` и `android-v3.4.2`.
+Для выпуска 3.4.3 используются теги `windows-v3.4.3`, `android-tv-v3.4.3` и `android-v3.4.3`.
 
 ## Устройство репозитория
 
