@@ -1,7 +1,7 @@
 // Проверки разбора ответа AnimeThemes. Источник переехал с JSON:API на GraphQL, и разбор переписан
 // целиком.
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installMockBridge, type MockBridgeHandle } from './mocks/bridge-module'
 
@@ -14,20 +14,18 @@ const API_URL = 'https://graphql.animethemes.moe/'
 function payload(): unknown {
   return {
     data: {
-      findAnimeByExternalSite: [
+      filterAnimeByExternalSite: [
         {
-          animethemes: [
+          themes: [
             {
               type: 'OP',
               slug: 'OP2',
               song: {
                 title: { romaji: 'VIVID VICE' },
-                performances: [{ artist: { name: { main: 'Who-ya Extended' } } }],
-                resources: {
-                  nodes: [{ site: 'SPOTIFY', link: 'https://open.spotify.com/track/vivid' }],
-                },
+                staff: [{ role: 'Performance', artist: { name: { main: 'Who-ya Extended' } } }],
+                resourcesV2: [{ site: 'SPOTIFY', link: 'https://open.spotify.com/track/vivid' }],
               },
-              animethemeentries: [
+              entries: [
                 { videos: { nodes: [{ audio: { link: 'https://a.animethemes.moe/OP2.ogg' } }] } },
               ],
             },
@@ -37,21 +35,20 @@ function payload(): unknown {
               slug: 'OP1',
               song: {
                 title: { romaji: 'Seishun Complex' },
-                performances: [
-                  { artist: { name: { main: 'Kessoku Band' } } },
-                  { artist: { name: { main: 'Kessoku Band' } } },
-                  { artist: { name: { main: 'Kessoku Band' } } },
-                  { artist: { name: { main: 'Kessoku Band' } } },
+                staff: [
+                  { role: 'Composition', artist: { name: { main: 'Composer' } } },
+                  { role: 'Performance', artist: { name: { main: 'Kessoku Band' } } },
+                  { role: 'Performance', artist: { name: { main: 'Kessoku Band' } } },
+                  { role: 'Performance', artist: { name: { main: 'Kessoku Band' } } },
+                  { role: 'Performance', artist: { name: { main: 'Kessoku Band' } } },
                 ],
-                resources: {
-                  nodes: [
+                resourcesV2: [
                     { site: 'YOUTUBE_MUSIC', link: 'https://music.youtube.com/watch?v=seishun' },
                     { site: 'YOUTUBE', link: 'https://youtube.com/watch?v=seishun' },
                     { site: 'ANIDB', link: 'https://anidb.net/song/1' },
                   ],
-                },
               },
-              animethemeentries: [
+              entries: [
                 {
                   videos: {
                     nodes: [
@@ -68,10 +65,10 @@ function payload(): unknown {
               slug: 'OP',
               song: {
                 title: { romaji: 'DREAM SOLISTER' },
-                performances: [],
-                resources: { nodes: [] },
+                staff: [],
+                resourcesV2: [],
               },
-              animethemeentries: [
+              entries: [
                 { videos: { nodes: [{ audio: { link: 'https://a.animethemes.moe/OP.ogg' } }] } },
               ],
             },
@@ -80,10 +77,10 @@ function payload(): unknown {
               slug: 'ED1',
               song: {
                 title: { romaji: 'Distortion!!' },
-                performances: [{ artist: { name: { main: 'Kessoku Band' } } }],
-                resources: { nodes: [] },
+                staff: [{ role: 'Performance', artist: { name: { main: 'Kessoku Band' } } }],
+                resourcesV2: [],
               },
-              animethemeentries: [
+              entries: [
                 { videos: { nodes: [{ audio: { link: 'https://a.animethemes.moe/ED1.ogg' } }] } },
               ],
             },
@@ -91,8 +88,8 @@ function payload(): unknown {
               // Вставная песня: в строке тем ей места нет.
               type: 'IN',
               slug: 'IN1',
-              song: { title: { romaji: 'Insert' }, performances: [], resources: { nodes: [] } },
-              animethemeentries: [],
+              song: { title: { romaji: 'Insert' }, staff: [], resourcesV2: [] },
+              entries: [],
             },
           ],
         },
@@ -106,26 +103,26 @@ function payload(): unknown {
 function dubPayload(): unknown {
   const song = (title: string) => ({
     title: { romaji: title },
-    performances: [],
-    resources: { nodes: [] },
+    staff: [],
+    resourcesV2: [],
   })
 
   return {
     data: {
-      findAnimeByExternalSite: [
+      filterAnimeByExternalSite: [
         {
-          animethemes: [
-            { type: 'OP', slug: 'OP1', song: song('We Are!'), animethemeentries: [] },
-            { type: 'OP', slug: 'OP1-EN', song: song('We Are!'), animethemeentries: [] },
+          themes: [
+            { type: 'OP', slug: 'OP1', song: song('We Are!'), entries: [] },
+            { type: 'OP', slug: 'OP1-EN', song: song('We Are!'), entries: [] },
             {
               type: 'OP',
               slug: 'OP1-EN4Kids',
               song: song('One Piece Theme'),
-              animethemeentries: [],
+              entries: [],
             },
-            { type: 'OP', slug: 'OP14', song: song('Fight Together'), animethemeentries: [] },
-            { type: 'ED', slug: 'ED1', song: song('memories'), animethemeentries: [] },
-            { type: 'ED', slug: 'ED1-EN', song: song('memories'), animethemeentries: [] },
+            { type: 'OP', slug: 'OP14', song: song('Fight Together'), entries: [] },
+            { type: 'ED', slug: 'ED1', song: song('memories'), entries: [] },
+            { type: 'ED', slug: 'ED1-EN', song: song('memories'), entries: [] },
           ],
         },
       ],
@@ -157,7 +154,7 @@ describe('темы AnimeThemes', () => {
     const themes = await fetchMalThemes(40749)
     const band = themes?.openings.find((t) => t.title === 'Seishun Complex')
 
-    // Четыре строки performances — это одна группа с четырьмя участниками,
+    // Четыре строки staff — это одна группа с четырьмя участниками,
     // а не четыре исполнителя.
     expect(band?.artist).toBe('Kessoku Band')
   })
@@ -195,7 +192,13 @@ describe('темы AnimeThemes', () => {
   it('шлёт POST с телом на адрес GraphQL', async () => {
     mock.setHttpResponse(API_URL, payload())
 
+    const request = vi.spyOn(mock.bridge.http, 'request')
     await fetchMalThemes(40752)
+    const { query, variables } = JSON.parse(request.mock.calls[0]![0].body!)
+    expect(variables).toEqual({ malId: [40752] })
+    for (const field of ['filterAnimeByExternalSite', 'themes', 'staff', 'role', 'resourcesV2', 'entries']) {
+      expect(query).toContain(field)
+    }
 
     expect(mock.calls.http).toHaveLength(1)
     expect(mock.calls.http[0]).toEqual({ url: API_URL, method: 'POST' })
@@ -210,8 +213,18 @@ describe('темы AnimeThemes', () => {
     await expect(fetchMalThemes(40753)).resolves.toBeNull()
   })
 
+  it('повторяет запрос после неполного ответа и учитывает все записи тайтла', async () => {
+    mock.setHttpResponse(API_URL, { data: null })
+    await expect(fetchMalThemes(40757)).resolves.toBeNull()
+    mock.setHttpResponse(API_URL, {
+      data: { filterAnimeByExternalSite: [{ themes: [] }, { themes: [{ type: 'OP', slug: 'OP1' }] }] },
+    })
+    expect((await fetchMalThemes(40757))?.openings).toHaveLength(1)
+    expect(mock.calls.http).toHaveLength(2)
+  })
+
   it('пустой ответ сервиса — это отсутствие тем, а не отказ', async () => {
-    mock.setHttpResponse(API_URL, { data: { findAnimeByExternalSite: [] } })
+    mock.setHttpResponse(API_URL, { data: { filterAnimeByExternalSite: [] } })
 
     await expect(fetchMalThemes(40754)).resolves.toEqual({ openings: [], endings: [] })
   })

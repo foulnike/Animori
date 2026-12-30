@@ -17,16 +17,16 @@ const API_URL = 'https://graphql.animethemes.moe/'
  * строк). site: MAL — площадка, имя перечисления не подпись: в JSON:API та же площадка звалась MyAnimeList.
  */
 const THEMES_QUERY = `query Themes($malId: [Int!]) {
-  findAnimeByExternalSite(site: MAL, id: $malId) {
-    animethemes {
+  filterAnimeByExternalSite(site: MAL, id: $malId) {
+    themes {
       type
       slug
       song {
         title { romaji }
-        performances { artist { name { main } } }
-        resources { nodes { site link } }
+        staff { role artist { name { main } } }
+        resourcesV2 { site link }
       }
-      animethemeentries {
+      entries {
         videos { nodes { audio { link } } }
       }
     }
@@ -90,14 +90,15 @@ interface AnimeThemesName {
   main?: string
 }
 
-interface AnimeThemesPerformance {
+interface AnimeThemesStaff {
+  role?: string
   artist?: { name?: AnimeThemesName }
 }
 
 interface AnimeThemesSong {
   title?: { romaji?: string }
-  performances?: AnimeThemesPerformance[]
-  resources?: { nodes?: AnimeThemesResource[] }
+  staff?: AnimeThemesStaff[]
+  resourcesV2?: AnimeThemesResource[]
 }
 
 interface AnimeThemesVideo {
@@ -112,15 +113,15 @@ interface AnimeThemesEntry {
   type?: string
   slug?: string
   song?: AnimeThemesSong
-  animethemeentries?: AnimeThemesThemeEntry[]
+  entries?: AnimeThemesThemeEntry[]
 }
 
 interface AnimeThemesAnime {
-  animethemes?: AnimeThemesEntry[]
+  themes: AnimeThemesEntry[]
 }
 
 interface AnimeThemesResponse {
-  data?: { findAnimeByExternalSite?: AnimeThemesAnime[] }
+  data?: { filterAnimeByExternalSite?: AnimeThemesAnime[] }
   /** Отказ приходит с кодом 200: разбирать его обязательно. */
   errors?: Array<{ message?: string }>
 }
@@ -147,7 +148,8 @@ function pickArtists(song: AnimeThemesSong): string {
   const names: string[] = []
   const seen = new Set<string>()
 
-  for (const perf of song.performances ?? []) {
+  for (const perf of song.staff ?? []) {
+    if (perf.role !== 'Performance') continue
     const name = perf.artist?.name?.main
     if (typeof name !== 'string' || name === '' || seen.has(name)) continue
 
@@ -216,8 +218,8 @@ function formatThemes(themes: AnimeThemesEntry[]): MalThemes {
       seq,
       title,
       artist: pickArtists(song),
-      audio: pickAudio(t.animethemeentries ?? []),
-      links: pickLinks(song.resources?.nodes ?? []),
+      audio: pickAudio(t.entries ?? []),
+      links: pickLinks(song.resourcesV2 ?? []),
     }
 
     if (t.type === 'OP') formattedData.openings.push(item)
@@ -309,16 +311,13 @@ async function fetchMalThemesAttempt(malId: number): Promise<MalThemes | null> {
       return null
     }
 
-    const animeList = parsed.data?.findAnimeByExternalSite ?? []
-
-    // Не найдено — кэшируем пустой результат.
-    if (animeList.length === 0) {
-      const emptyData: MalThemes = { openings: [], endings: [] }
-      void dbSet('mediaCache', { key: cacheKey, data: emptyData, ts: Date.now() })
-      return emptyData
+    const animeList = parsed.data?.filterAnimeByExternalSite
+    if (!Array.isArray(animeList) || animeList.some((anime) => !Array.isArray(anime?.themes))) {
+      Logger('ERROR', `AnimeThemes: неверная структура ответа (MAL ${malId})`)
+      return null
     }
 
-    const formattedData = formatThemes(animeList[0]?.animethemes ?? [])
+    const formattedData = formatThemes(animeList.flatMap((anime) => anime.themes))
     void dbSet('mediaCache', { key: cacheKey, data: formattedData, ts: Date.now() })
     return formattedData
   } catch (e) {
