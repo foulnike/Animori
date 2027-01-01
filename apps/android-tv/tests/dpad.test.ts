@@ -46,6 +46,22 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+it('перемещает фокус между кнопками знакомства без прокрутки окна', () => {
+  document.body.innerHTML =
+    '<main class="am-intro--television"><footer><button>Назад</button><button>Далее</button></footer></main>'
+  const [back, next] = document.querySelectorAll('button')
+  place(back!, 800, 600, 48, 48)
+  place(next!, 870, 600)
+  back!.scrollIntoView = vi.fn()
+  next!.scrollIntoView = vi.fn()
+  next!.focus()
+  press('ArrowLeft')
+  expect(document.activeElement).toBe(back)
+  press('ArrowRight')
+  expect(document.activeElement).toBe(next)
+  expect(next!.scrollIntoView).not.toHaveBeenCalled()
+  expect(back!.scrollIntoView).not.toHaveBeenCalled()
+})
 describe('обход стрелками в окне', () => {
   /** Окно как в SettingsSheet: шапка с крестиком, тело-контейнер и панель с кнопкой. */
   function window3(): HTMLElement {

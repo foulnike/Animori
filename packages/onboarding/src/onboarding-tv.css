@@ -1,8 +1,14 @@
+.am-intro--television {
+  overflow: clip;
+}
 .am-intro--television .ink {
+  /* Тот же рисунок чернил без перерисовки полноэкранного холста в WebView. */
+  background: url('../assets/android-tv/ink.webp') center / 100% 100% no-repeat;
   filter: none;
 }
 .am-intro--television .am-intro__scroll {
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: hidden;
 }
 .am-intro--television .am-intro__copy p {
   font-size: clamp(16px, 3.3vh, 36px);

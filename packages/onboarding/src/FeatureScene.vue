@@ -83,7 +83,7 @@ import sky from '../../discovery/home-art/21519-art.webp'
 import sun from '../../discovery/home-art/1-art.webp'
 import stars from '../../discovery/home-art/154587-art.webp'
 
-const props = defineProps<{ scene: Scene }>()
+const props = defineProps<{ scene: Scene; tv?: boolean }>()
 const columns = [
   [p12189, p20, p431, p10087],
   [p21087, p1575, p20665, p110349],
@@ -155,6 +155,18 @@ function place(x: number, y: number, width: number, height: number, angle = 0) {
 }
 const position = computed(() => {
   const [x, y, size] = coordinates[props.scene]
+  // На ТВ перемещаем готовый слой без пересчёта размеров изображения на каждом кадре.
+  if (props.tv)
+    return {
+      transform:
+        'translate(-50%, -50%) translate(' +
+        (x - 50) +
+        '%, ' +
+        (y - 50) / 1.23 +
+        '%) scale(' +
+        size / 100 +
+        ')',
+    }
   return { left: x + '%', top: y + '%', width: size + '%' }
 })
 const fan = computed(() => {
@@ -178,7 +190,7 @@ const fan = computed(() => {
 
 // Оба клипа остаются вне сменяемого слоя. Второй начинается с позы последнего кадра первого.
 const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-const phase = ref<'opening' | 'hover' | 'still'>(motion?.matches ? 'still' : 'opening')
+const phase = ref<'opening' | 'hover' | 'still'>(props.tv || motion?.matches ? 'still' : 'opening')
 const ready = ref(false)
 const reducedMotion = ref(motion?.matches ?? false)
 watch(
@@ -208,7 +220,7 @@ function fallback() {
 }
 function changeMotion() {
   reducedMotion.value = motion?.matches ?? false
-  if (reducedMotion.value) fallback()
+  if (props.tv || reducedMotion.value) fallback()
   else phase.value = 'hover'
 }
 onMounted(() => motion?.addEventListener('change', changeMotion))
@@ -218,7 +230,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="stage" aria-hidden="true">
+  <div class="stage" :class="{ 'stage--tv': tv }" aria-hidden="true">
     <div class="artboard">
       <Transition name="gallery">
         <div :key="scene" class="layer" :data-scene="scene">

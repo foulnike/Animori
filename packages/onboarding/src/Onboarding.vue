@@ -178,7 +178,8 @@ async function next(): Promise<void> {
     :class="{ 'am-intro--television': television, 'am-intro--phone': phone }"
     aria-labelledby="am-intro-title"
   >
-    <InkBackdrop :tv="!!television" class="ink" />
+    <div v-if="television" class="ink" aria-hidden="true" />
+    <InkBackdrop v-else class="ink" />
     <div class="wash" />
     <div class="sheet" :class="{ 'sheet--desktop': windowControls }">
       <header data-tauri-drag-region>
@@ -198,7 +199,7 @@ async function next(): Promise<void> {
         @touchcancel="touch = undefined"
       >
         <div class="spread">
-          <FeatureScene :scene="scene" />
+          <FeatureScene :scene="scene" :tv="!!television" />
           <div :key="scene" class="am-intro__copy" :class="{ welcome: !step }">
             <div class="cap">{{ slide.label }}</div>
             <h1 id="am-intro-title" ref="title" tabindex="-1">

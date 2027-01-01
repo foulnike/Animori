@@ -32,6 +32,8 @@ it('при первом включении ведёт с пульта через
   const next = root.querySelector<HTMLButtonElement>('.am-intro__next')!
   const previous = root.querySelector<HTMLButtonElement>('[aria-label="Предыдущий слайд"]')!
   const heading = () => root.querySelector('h1')?.textContent
+  expect(root.querySelector('canvas')).toBeNull()
+  expect(root.querySelector('.gem img')?.getAttribute('src')).toContain('sakura.webp')
   expect(previous.disabled).toBe(true)
   expect(previous.querySelector('svg')).not.toBeNull()
   expect(next.textContent?.trim()).toBe('Начать')

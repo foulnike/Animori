@@ -2,7 +2,6 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { createInkFlow, type InkPalette } from '../../discovery/shelves/home-ink'
 
-const props = defineProps<{ tv: boolean }>()
 const surface = ref<HTMLCanvasElement>()
 const palette: InkPalette = [
   [65, 102, 182],
@@ -15,8 +14,8 @@ onMounted(() => {
   if (!canvas || !window.CanvasRenderingContext2D) return
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  const w = (canvas.width = props.tv ? 168 : 336)
-  const h = (canvas.height = props.tv ? 76 : 152)
+  const w = (canvas.width = 336)
+  const h = (canvas.height = 152)
   const ink = createInkFlow(w, h)
   const frame = ctx.createImageData(w, h)
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -24,7 +23,7 @@ onMounted(() => {
   let last = 0
   let id = 0
   const paint = (now: number) => {
-    if (remaining || now - last >= (props.tv ? 80 : 42)) {
+    if (remaining || now - last >= 42) {
       last = now
       const steps = remaining ? Math.min(remaining, 12) : 1
       for (let i = 0; i < steps; i++) ink.advance()

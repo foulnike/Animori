@@ -590,6 +590,38 @@
     max-width: 485px;
   }
 }
+.stage--tv .gem {
+  width: 100%;
+  transition: transform 0.58s var(--ease);
+}
+.stage--tv .gem .float {
+  filter: none;
+  animation-delay: 0s;
+}
+.stage--tv .gem img {
+  animation: tvBloom 1s var(--ease) both;
+}
+@keyframes tvBloom {
+  from {
+    opacity: 0;
+    transform: scale(0.58) rotate(-18deg);
+  }
+}
+.stage--tv .strip-track {
+  animation-duration: 9s;
+  animation-delay: -3s;
+}
+.stage--tv .strip .cover {
+  animation-duration: 0.6s;
+}
+.stage--tv .arch {
+  /* Limit SVG repaints to 15 per second during the eight-second loop. */
+  animation-timing-function: steps(120, end);
+}
+.stage--tv .gallery-enter-active,
+.stage--tv .gallery-leave-active {
+  animation-duration: 0.28s;
+}
 @media (prefers-reduced-motion: reduce) {
   .stage * {
     animation: none !important;

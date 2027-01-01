@@ -430,6 +430,8 @@ function bringToFocus(
   root: HTMLElement | null,
   previous: Element | null,
 ): void {
+  // Шапка и кнопки знакомства закреплены. Центрирование кнопки сдвигает фон за границы окна.
+  if (target.closest('.am-intro--television')) return
   if (!root && homeShelf(target)) return
   // У всей франшизы одна вертикальная позиция. Повторный scrollIntoView
   // при переходе между рядами перебил бы и незавершённую прокрутку при входе.
