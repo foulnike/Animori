@@ -36,7 +36,7 @@
     "tv~phone/components/StarBloom.vue": 0,
     "tv~phone/components/UpdateBox.vue": 313,
     "tv~phone/date-text.ts": 0,
-    "tv~phone/dpad.ts": 276,
+    "tv~phone/dpad.ts": 285,
     "tv~phone/focus-return.ts": 0,
     "tv~phone/grid-fit.ts": 0,
     "tv~phone/labels.ts": 22,
@@ -86,7 +86,7 @@
     "tv~phone/star.ts": 0,
     "tv~phone/tag-words.ts": 0,
     "tv~phone/tile-row.ts": 0,
-    "tv~phone/tip.ts": 73,
+    "tv~phone/tip.ts": 100,
     "tv~phone/update.ts": 2,
     "win~tv/App.vue": 35,
     "win~tv/appearance.ts": 13,
@@ -164,6 +164,6 @@
     "win~tv/star.ts": 0,
     "win~tv/tag-words.ts": 0,
     "win~tv/tile-row.ts": 83,
-    "win~tv/tip.ts": 73
+    "win~tv/tip.ts": 100
   }
 }

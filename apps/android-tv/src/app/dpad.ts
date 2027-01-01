@@ -1,5 +1,6 @@
 // Управление пультом: фокус ходит по стрелкам сам — в WebView пространственная навигация отключена. Цель ищется по геометрии, а не по порядку в разметке.
 
+import { seen, topDialog } from './dialog-scope'
 import { parseHash } from './router'
 import { hideStaleTip } from './tip'
 
@@ -14,14 +15,6 @@ const DIRS: Record<string, Dir> = {
 
 /// Порядок в разметке не важен, поэтому значение `tabindex` не читаем вовсе.
 const FOCUSABLE = ['a[href]', 'button', 'input', 'select', 'textarea', '[tabindex]'].join(',')
-
-/// `visibility: hidden` место занимает, а фокус не берёт: не отсечь его — `focus()` молча не сработает и пульт застрянет. `opacity` не проверяем намеренно: полупрозрачный элемент фокус принимает.
-function seen(el: HTMLElement): boolean {
-  if (typeof el.checkVisibility === 'function') {
-    return el.checkVisibility({ checkVisibilityCSS: true })
-  }
-  return getComputedStyle(el).visibility !== 'hidden'
-}
 
 // Координаты действительны только до переноса фокуса и прокрутки.
 type Measure = (el: HTMLElement) => DOMRect
@@ -243,16 +236,6 @@ function rowStart(
   }
 
   return first
-}
-
-/// Верхнее из открытых окон; `null` — открытых окон нет. `offsetParent` не годится (у `position: fixed` он всегда null), а верхнее — последнее в разметке.
-function topDialog(): HTMLElement | null {
-  const all = document.querySelectorAll<HTMLElement>('[role="dialog"]')
-  for (let i = all.length - 1; i >= 0; i--) {
-    const node = all[i]
-    if (node !== undefined && !node.closest('[inert]') && seen(node)) return node
-  }
-  return null
 }
 
 /// Область поиска — верхнее из открытых окон: из окна фокус не должен уходить на то, что за ним.

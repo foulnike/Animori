@@ -1,6 +1,7 @@
 // Свои всплывающие подписи вместо системного title: тот всплывает с секундной задержкой, рисуется шрифтом системы и не знает ни темы, ни скруглений. Плашка одна на всё окно и живёт в body.
 
 import type { Directive } from 'vue'
+import { topDialog } from './dialog-scope'
 
 /** Задержка перед показом: проход мышью по сетке не должен мигать плашками. */
 const SHOW_DELAY_MS = 240
@@ -19,6 +20,30 @@ let plate: HTMLElement | null = null
 
 /** Чей текст сейчас на экране: нужен для подмены подписи на лету. */
 let shownFor: Element | null = null
+
+function inScope(aim: Element): boolean {
+  return (
+    aim.isConnected && !aim.closest('[inert]') && aim.closest('[role="dialog"]') === topDialog()
+  )
+}
+
+// Диалог может открыться без переноса фокуса. Следим только пока видна подпись.
+const dialogs = new MutationObserver((changes) => {
+  if (!shownFor) return
+  for (const change of changes) {
+    if (
+      change.type === 'attributes' ||
+      Array.from(change.addedNodes).some(
+        (node) =>
+          node instanceof Element &&
+          (node.matches('[role="dialog"]') || node.querySelector('[role="dialog"]')),
+      )
+    ) {
+      if (!inScope(shownFor)) hide()
+      return
+    }
+  }
+})
 
 let timer = 0
 let watching = false
@@ -77,6 +102,10 @@ function place(aim: Element): void {
 function show(aim: Element): void {
   const text = words.get(aim) ?? ''
   if (text === '') return
+  if (!inScope(aim)) {
+    if (shownFor === aim) hide()
+    return
+  }
 
   const node = plateNode()
   node.textContent = text
@@ -86,7 +115,7 @@ function show(aim: Element): void {
   shownFor = aim
 
   place(aim)
-  watchWindow()
+  dialogs.observe(document.body, { childList: true, subtree: true, attributeFilter: ['inert'] })
 }
 
 /** Убирает подпись и гасит отложенный показ. */
@@ -94,12 +123,13 @@ function hide(): void {
   window.clearTimeout(timer)
   timer = 0
   shownFor = null
+  dialogs.disconnect()
 
   if (plate !== null) plate.hidden = true
 }
 
 function onKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape') hide()
+  if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') hide()
 }
 
 /** Прокрутка и смена размера уводят цель из-под плашки. Слушатели ставятся один
@@ -111,6 +141,7 @@ function watchWindow(): void {
   window.addEventListener('scroll', hide, true)
   window.addEventListener('resize', hide)
   window.addEventListener('keydown', onKey, true)
+  window.addEventListener('click', hide, true)
 }
 
 /** Наведение или фокус: подпись всплывает после короткой задержки. */
@@ -127,6 +158,7 @@ function onEnter(e: Event): void {
     return
   }
 
+  watchWindow()
   window.clearTimeout(timer)
   timer = window.setTimeout(() => show(aim), SHOW_DELAY_MS)
 }
