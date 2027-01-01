@@ -4,14 +4,16 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Bridge } from '@/bridge'
 import { Logger } from '@/utils/logger'
 
-import closingPhoto from '../assets/foulnike-joke.jpg'
-import { PROVIDERS, REPOSITORY, SLIDES, TV_FEATURE_SLIDES, type OnboardingAssets } from './content'
+import still from '../assets/sakura.webp'
+import InkBackdrop from './InkBackdrop.vue'
+import { REPOSITORY, SLIDES, type OnboardingAssets } from './content'
 import { completeOnboarding } from './first-launch'
 import FeatureScene from './FeatureScene.vue'
 import { DOCUMENTS } from './legal'
 
 const props = defineProps<OnboardingAssets>()
-const emit = defineEmits<{ complete: [] }>()
+const emit = defineEmits<{ accepted: []; complete: [] }>()
+let accepted = false
 
 const step = ref(0)
 const agreed = ref(false)
@@ -24,22 +26,42 @@ const previousButton = ref<HTMLButtonElement | null>(null)
 const nextButton = ref<HTMLButtonElement | null>(null)
 const consent = ref<HTMLInputElement | null>(null)
 
-const slide = computed(() => {
-  const current = SLIDES[step.value] ?? SLIDES[0]
-  if (props.phone && current.kind === 'feature' && current.scene === 'player') {
-    return {
-      ...current,
-      description:
-        'Плеер открывается в альбомном режиме. Просмотр продолжается с сохранённой позиции.',
-    }
-  }
-  if (!props.television || current.kind !== 'feature') return current
-  return TV_FEATURE_SLIDES[current.scene] ?? current
-})
-const providers = computed(() =>
-  props.phone ? PROVIDERS.filter((entry) => entry.title !== 'AnimeThemes') : PROVIDERS,
+const slides = props.windowControls
+  ? SLIDES
+  : SLIDES.filter((s) => s.kind !== 'feature' || s.scene !== 'stats')
+const slide = computed(() => slides[step.value] ?? SLIDES[0])
+const scene = computed(() =>
+  slide.value.kind === 'feature' ? slide.value.scene : slide.value.kind,
 )
-const last = computed(() => step.value === SLIDES.length - 1)
+const description = computed(() => {
+  const current = slide.value
+  if (scene.value === 'player' && props.phone)
+    return 'Выберите озвучку и запустите серию. Плеер откроется в альбомном режиме. Если прервётесь, продолжить с той же минуты можно из «Недавних серий» на главной.'
+  if (scene.value === 'transfer' && props.television)
+    return 'Введите в настройках свой ник на AniList или Шикимори. Для MyAnimeList сначала загрузите XML-файл в AniMori на телефоне или ПК, затем перенесите список на ТВ через резервную копию.'
+  if (scene.value === 'cloud' && props.television)
+    return 'На телефоне или ПК сохраните копию списка на Яндекс Диске. Затем на телевизоре откройте настройки AniMori и восстановите коллекцию по ссылке или коду.'
+  return 'description' in current ? current.description : ''
+})
+let touch: { x: number; y: number } | undefined
+function touchStart(e: TouchEvent) {
+  const point = e.touches[0]
+  touch =
+    props.phone && e.touches.length === 1 && point
+      ? { x: point.clientX, y: point.clientY }
+      : undefined
+}
+function touchEnd(e: TouchEvent) {
+  const start = touch,
+    end = e.changedTouches[0]
+  touch = undefined
+  if (!start || !end || e.touches.length) return
+  const dx = end.clientX - start.x
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(end.clientY - start.y) * 1.6)
+    void move(dx < 0 ? 1 : -1)
+}
+
+const last = computed(() => step.value === slides.length - 1)
 const nextDisabled = computed(
   () => saving.value || ((slide.value.kind === 'agreement' || last.value) && !agreed.value),
 )
@@ -107,7 +129,11 @@ onBeforeUnmount(() => releaseBack?.())
 async function move(direction: -1 | 1): Promise<void> {
   if (saving.value || (direction > 0 && nextDisabled.value)) return
   const target = step.value + direction
-  if (target < 0 || target >= SLIDES.length) return
+  if (target < 0 || target >= slides.length) return
+  if (direction > 0 && slide.value.kind === 'agreement' && agreed.value && !accepted) {
+    accepted = true
+    emit('accepted')
+  }
   step.value = target
   linkError.value = ''
   saveError.value = ''
@@ -149,56 +175,37 @@ async function next(): Promise<void> {
 <template>
   <main
     class="am-intro"
-    :class="{
-      'am-intro--desktop': desktop,
-      'am-intro--television': television,
-      'am-intro--phone': phone,
-    }"
+    :class="{ 'am-intro--television': television, 'am-intro--phone': phone }"
     aria-labelledby="am-intro-title"
   >
-    <component :is="desktop.background" v-if="desktop" />
-    <div class="am-intro__card">
-      <div ref="content" class="am-intro__scroll" @keydown.down="onContentDown">
-        <div class="am-intro__slide" :class="'am-intro__slide--' + slide.kind">
-          <img v-if="slide.kind === 'welcome'" class="am-intro__logo" :src="icon" alt="" />
-          <div class="am-intro__copy">
-            <p v-if="slide.kind === 'feature'" class="am-intro__label">Что мы умеем</p>
-            <h1 id="am-intro-title" ref="title" tabindex="-1">{{ slide.title }}</h1>
-
-            <template v-if="slide.kind === 'welcome'">
-              <p>Спасибо, что скачали приложение!</p>
-              <p>
-                Это бесплатный аниме-кинотеатр с открытым исходным кодом, без рекламы и телеметрии.
-                Здесь можно найти и смотреть аниме, а также вести свой список.
-              </p>
-            </template>
-
-            <template v-else-if="slide.kind === 'feature'">
-              <p>{{ slide.description }}</p>
-            </template>
-
-            <template v-else-if="slide.kind === 'providers'">
-              <ul class="am-intro__providers">
-                <li v-for="provider in providers" :key="provider.title">
-                  <strong v-if="television">{{ provider.title }}</strong>
-                  <a v-else :href="provider.url" @click.prevent="openLink(provider.url)">
-                    {{ provider.title }} <span aria-hidden="true">↗</span>
-                  </a>
-                  <span>
-                    {{
-                      television && provider.title === 'AniList'
-                        ? 'Каталог и расписание'
-                        : provider.description
-                    }}
-                  </span>
-                  <span v-if="television" class="am-intro__provider-address">
-                    {{ provider.url.replace('https://', '').replace(/\/$/, '') }}
-                  </span>
-                </li>
-              </ul>
-            </template>
-
-            <template v-else-if="slide.kind === 'agreement'">
+    <InkBackdrop :tv="!!television" class="ink" />
+    <div class="wash" />
+    <div class="sheet" :class="{ 'sheet--desktop': windowControls }">
+      <header data-tauri-drag-region>
+        <div class="mark"><img :src="still" alt="" />AniMori</div>
+        <div class="number" aria-hidden="true">
+          <b>{{ String(step + 1).padStart(2, '0') }}</b> /
+          {{ String(slides.length).padStart(2, '0') }}
+        </div>
+        <component :is="windowControls" v-if="windowControls" />
+      </header>
+      <div
+        ref="content"
+        class="am-intro__scroll"
+        @keydown.down="onContentDown"
+        @touchstart.passive="touchStart"
+        @touchend.passive="touchEnd"
+        @touchcancel="touch = undefined"
+      >
+        <div class="spread">
+          <FeatureScene :scene="scene" />
+          <div :key="scene" class="am-intro__copy" :class="{ welcome: !step }">
+            <div class="cap">{{ slide.label }}</div>
+            <h1 id="am-intro-title" ref="title" tabindex="-1">
+              {{ slide.title }}{{ step ? ' ' : '' }}<i>{{ slide.accent }}</i>
+            </h1>
+            <p v-if="description">{{ description }}</p>
+            <template v-if="slide.kind === 'agreement'">
               <ul class="am-intro__documents">
                 <li v-for="doc in DOCUMENTS" :key="doc.id">
                   <template v-if="television">
@@ -224,120 +231,71 @@ async function next(): Promise<void> {
               </label>
             </template>
 
-            <template v-else>
-              <div class="am-intro__closing">
-                <div class="am-intro__support">
-                  <p>
-                    AniMori — некоммерческий проект, который я развиваю в свободное время. Иногда за
-                    маленьким улучшением стоит целый вечер работы. И когда кто-то ставит звёздочку
-                    или рассказывает о приложении другу, я понимаю, что этот вечер был не зря.
-                    Поддержка помогает AniMori жить и развиваться.
-                  </p>
-                  <figure v-if="television" class="am-intro__qr-repository">
-                    <img :src="television.repositoryCode" alt="" />
-                    <figcaption>Поставить звёздочку на GitHub</figcaption>
-                  </figure>
-                  <a
-                    v-else
-                    class="am-intro__repository"
-                    :href="REPOSITORY"
-                    @click.prevent="openLink(REPOSITORY)"
-                  >
-                    Поставить звёздочку на GitHub <span aria-hidden="true">↗</span>
-                  </a>
-                </div>
-                <figure class="am-intro__joke">
-                  <blockquote>
-                    <p>
-                      «А КОГДА ПРОЕКТ СТАНЕТ ПОПУЛЯРНЫМ, Я ДОБАВЛЮ КУЧУ РЕКЛАМЫ И ПЛАТНУЮ ПОДПИСКУ,
-                      НАЧНУ СОБИРАТЬ ДАННЫЕ ПОЛЬЗОВАТЕЛЕЙ И ПРОДАВАТЬ ИХ В КИТАЙ, ЗАШЬЮ В
-                      УСТАНОВЩИКИ МАЙНЕР И РАЗБОГАТЕЮ!!! Погодите, что значит „исходники открыты“?»
-                    </p>
-                    <footer>— foulnike</footer>
-                  </blockquote>
-                  <img :src="closingPhoto" alt="Планктон в костюме с серьёзным выражением лица" />
-                </figure>
-              </div>
-            </template>
-            <p v-if="linkError" class="am-intro__error" role="status">{{ linkError }}</p>
-          </div>
+            <div v-else-if="last" class="am-intro__support">
+              <figure v-if="television" class="am-intro__qr-repository">
+                <img :src="television.repositoryCode" alt="" />
+                <figcaption>Поставить звёздочку на GitHub</figcaption>
+              </figure>
+              <a
+                v-else
+                class="am-intro__repository"
+                :href="REPOSITORY"
+                @click.prevent="openLink(REPOSITORY)"
+              >
+                Поставить звёздочку на GitHub <span aria-hidden="true">↗</span>
+              </a>
+            </div>
 
-          <div v-if="slide.kind === 'feature'" class="am-intro__feature-art">
-            <FeatureScene
-              :key="slide.scene"
-              :scene="slide.scene"
-              :television="Boolean(television)"
-            />
+            <p v-if="linkError" class="am-intro__error" role="status">{{ linkError }}</p>
           </div>
         </div>
       </div>
-
-      <footer class="am-intro__footer">
+      <footer>
         <p v-if="saveError" class="am-intro__error" role="alert">{{ saveError }}</p>
-        <progress
-          class="am-intro__progress"
-          :value="step + 1"
-          :max="SLIDES.length"
+        <div
+          class="steps"
+          role="progressbar"
+          :aria-valuenow="step + 1"
+          aria-valuemin="1"
+          :aria-valuemax="slides.length"
           aria-label="Прохождение знакомства"
-        />
+        >
+          <i
+            v-for="(_, index) in slides"
+            :key="index"
+            :class="{ done: index < step, on: index === step }"
+          />
+        </div>
         <div
           class="am-intro__actions"
           @keydown.up="onActionsArrow($event, -1)"
           @keydown.down="onActionsArrow($event, 1)"
         >
           <button
+            v-show="step > 0"
             ref="previousButton"
-            class="am-btn am-btn--ghost"
-            :class="{ 'am-intro__arrow': television }"
             type="button"
-            :aria-label="television ? 'Предыдущий слайд' : undefined"
+            class="back"
+            aria-label="Предыдущий слайд"
             :disabled="step === 0 || saving"
             @click="move(-1)"
           >
-            <svg
-              v-if="television"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M19 12H5 M12 5l-7 7 7 7" />
-            </svg>
-            <template v-else>{{ phone ? 'Назад' : 'Предыдущий' }}</template>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8" /></svg>
           </button>
           <button
             ref="nextButton"
-            class="am-intro__next"
-            :class="{ 'am-intro__arrow': television && !last }"
             type="button"
-            :aria-label="television && !last ? 'Следующий слайд' : undefined"
+            class="am-intro__next"
             :disabled="nextDisabled"
             @click="next"
           >
-            <svg
-              v-if="television && !last"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M5 12h14 M12 5l7 7-7 7" />
-            </svg>
-            <template v-else>{{
-              last ? 'Открыть AniMori' : phone ? 'Далее' : 'Следующий'
-            }}</template>
+            {{ last ? 'Открыть AniMori' : step ? 'Далее' : 'Начать' }}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8" /></svg>
           </button>
         </div>
       </footer>
     </div>
   </main>
 </template>
-
 <style scoped src="./onboarding.css"></style>
 <style scoped src="./onboarding-tv.css"></style>

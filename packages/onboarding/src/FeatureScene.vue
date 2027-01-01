@@ -1,217 +1,401 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, ref, onBeforeUnmount, onMounted, watch } from 'vue'
+import BrandMark from '@/app/components/BrandMark.vue'
+import TileMark from '../../discovery/shelves/TileMark.vue'
+import type { Scene } from './content'
+import opening from '../assets/sakura-opening.webp'
+import hover from '../assets/sakura-hover.webp'
+import still from '../assets/sakura.webp'
+import p20 from '../assets/covers/20.webp'
+import p21 from '../assets/covers/21.webp'
+import p30 from '../../discovery/home-art/30-cover.webp'
+import p43 from '../assets/covers/43.webp'
+import p164 from '../assets/covers/164.webp'
+import p199 from '../../discovery/home-art/199-cover.webp'
+import p205 from '../assets/covers/205.webp'
+import p245 from '../assets/covers/245.webp'
+import p269 from '../assets/covers/269.webp'
+import p431 from '../assets/covers/431.webp'
+import p457 from '../../discovery/home-art/457-cover.webp'
+import p1535 from '../../discovery/home-art/1535-cover.webp'
+import p1575 from '../assets/covers/1575.webp'
+import p2001 from '../assets/covers/2001.webp'
+import p4224 from '../assets/covers/4224.webp'
+import p5081 from '../assets/covers/5081.webp'
+import p5114 from '../assets/covers/5114.webp'
+import p5680 from '../assets/covers/5680.webp'
+import p6547 from '../assets/covers/6547.webp'
+import p6594 from '../assets/covers/6594.webp'
+import p6746 from '../assets/covers/6746.webp'
+import p9253 from '../../discovery/home-art/9253-cover.webp'
+import p9989 from '../assets/covers/9989.webp'
+import p10087 from '../../discovery/home-art/10087-cover.webp'
+import p10165 from '../../discovery/home-art/10165-cover.webp'
+import p11061 from '../assets/covers/11061.webp'
+import p11757 from '../assets/covers/11757.webp'
+import p12189 from '../assets/covers/12189.webp'
+import p13601 from '../assets/covers/13601.webp'
+import p14719 from '../assets/covers/14719.webp'
+import p15335 from '../assets/covers/15335.webp'
+import p16498 from '../assets/covers/16498.webp'
+import p20464 from '../../discovery/home-art/20464-cover.webp'
+import p20596 from '../assets/covers/20596.webp'
+import p20623 from '../assets/covers/20623.webp'
+import p20665 from '../assets/covers/20665.webp'
+import p20722 from '../../discovery/home-art/20722-cover.webp'
+import p21087 from '../../discovery/home-art/21087-cover.webp'
+import p21459 from '../assets/covers/21459.webp'
+import p21507 from '../../discovery/home-art/21507-cover.webp'
+import p21519 from '../../discovery/home-art/21519-cover.webp'
+import p97940 from '../assets/covers/97940.webp'
+import p97986 from '../assets/covers/97986.webp'
+import p99426 from '../../discovery/home-art/99426-cover.webp'
+import p101280 from '../assets/covers/101280.webp'
+import p101922 from '../assets/covers/101922.webp'
+import p108465 from '../assets/covers/108465.webp'
+import p110349 from '../assets/covers/110349.webp'
+import p113415 from '../assets/covers/113415.webp'
+import p120377 from '../../discovery/home-art/120377-cover.webp'
+import p125367 from '../assets/covers/125367.webp'
+import p127230 from '../assets/covers/127230.webp'
+import p140960 from '../assets/covers/140960.webp'
+import p151807 from '../assets/covers/151807.webp'
+import p154587 from '../../discovery/home-art/154587-cover.webp'
+import p21202 from '../../discovery/home-art/21202-cover.webp'
+import p21699 from '../assets/covers/21699.webp'
+import p102976 from '../assets/covers/102976.webp'
+import p136804 from '../assets/covers/136804.webp'
+import backdrop from '../../discovery/home-art/199-art.webp'
+import art30 from '../../discovery/home-art/30-art.webp'
+import art1535 from '../../discovery/home-art/1535-art.webp'
+import art9253 from '../../discovery/home-art/9253-art.webp'
+import art21202 from '../../discovery/home-art/21202-art.webp'
+import art120377 from '../../discovery/home-art/120377-art.webp'
+import art21507 from '../../discovery/home-art/21507-art.webp'
+import art457 from '../../discovery/home-art/457-art.webp'
+import art20722 from '../../discovery/home-art/20722-art.webp'
+import art99426 from '../../discovery/home-art/99426-art.webp'
+import art10165 from '../../discovery/home-art/10165-art.webp'
+import art21087 from '../../discovery/home-art/21087-art.webp'
+import art10087 from '../../discovery/home-art/10087-art.webp'
+import volleyball from '../../discovery/home-art/20464-art.webp'
+import sky from '../../discovery/home-art/21519-art.webp'
+import sun from '../../discovery/home-art/1-art.webp'
+import stars from '../../discovery/home-art/154587-art.webp'
 
-import type { FeatureKey } from './content'
-
-const props = defineProps<{
-  scene: FeatureKey
-  television: boolean
-}>()
-
-const id = useId()
-const descriptions: Record<FeatureKey, string> = {
-  player: 'Позиция на шкале плеера сохраняется, чтобы можно было продолжить просмотр.',
-  lists: 'Запись переходит из списка «Смотрю» в список «Просмотрено».',
-  transfer: 'Записи из профиля или файла добавляются в список AniMori.',
-  cloud: 'Список сохраняется в облако и восстанавливается на другом устройстве.',
+const props = defineProps<{ scene: Scene }>()
+const columns = [
+  [p12189, p20, p431, p10087],
+  [p21087, p1575, p20665, p110349],
+  [p269, p30, null, p10165, p9253],
+  [p164, p140960, p2001, p20722],
+  [p9989, p97986, p21459, p14719],
+]
+const reels = [
+  [p21, p20596, p127230, p99426],
+  [p101280, p113415, p20464, p20623],
+  [p21507, p125367, p16498, p108465],
+  [p151807, p15335, p11757, p97940],
+]
+const choices = [p1535, p21519, p154587, p5114, p199]
+const ranking = [p43, p5081, p4224, p205, p6547, p6594, p6746]
+const shifts = [6, -7, 0, -5, 7]
+const marks = ['eye', 'bookmark', 'check', 'reload', 'pause', 'close'] as const
+const colors = ['#73c6ff', '#ffdb71', '#51e4a5', '#c6a9ff', '#ffab5d', '#ff807f']
+const saga = [
+  [p21202, 'Сезон 1'],
+  [p21699, 'Сезон 2'],
+  [p102976, 'Фильм'],
+  [p136804, 'Сезон 3'],
+] as const
+// Демонстрационная неделя. Одна дата управляет и выделением дня, и обеими строками.
+const week = [
+  [
+    'Пн',
+    [stars, 'Провожающая в последний путь Фрирен', '18:00'],
+    [volleyball, 'Волейбол!!', '20:30'],
+  ],
+  ['Вт', [art457, 'Мастер муси', '17:30'], [art1535, 'Тетрадь смерти', '21:00']],
+  ['Ср', [art21507, 'Моб Психо 100', '18:15'], [art9253, 'Врата Штейна', '20:00']],
+  ['Чт', [art20722, 'Баракамон', '16:30'], [art10087, 'Судьба/Начало', '21:30']],
+  ['Пт', [art10165, 'Мелочи жизни', '17:00'], [art120377, 'Киберпанк: Бегущие по краю', '22:00']],
+  ['Сб', [art99426, 'Место за пределами Вселенной', '14:30'], [art21087, 'Ванпанчмен', '19:00']],
+  [
+    'Вс',
+    [art21202, 'Этот замечательный мир!', '15:00'],
+    [art30, 'Евангелион нового поколения', '20:15'],
+  ],
+] as const
+const dayIndex = ref(0)
+const airings = computed(() => {
+  const [, first, second] = week[dayIndex.value]!
+  return [first, second]
+})
+const coordinates: Record<Scene, [number, number, number]> = {
+  welcome: [50, 50, 89],
+  agreement: [71, 79, 31],
+  player: [83, 22, 29],
+  lists: [50, 50, 20],
+  transfer: [50, 83, 26],
+  cloud: [80, 74, 30],
+  pick: [50, 78, 32],
+  calendar: [83, 75, 29],
+  franchise: [50, 23, 31],
+  stats: [29.4, 41.2, 24],
+  finish: [50, 50, 51],
 }
-
-const televisionDescriptions: Partial<Record<FeatureKey, string>> = {
-  transfer: 'Записи из профиля Шикимори добавляются в список AniMori.',
-  cloud: 'Список восстанавливается на телевизоре из облачной копии.',
+function place(x: number, y: number, width: number, height: number, angle = 0) {
+  return {
+    left: x + '%',
+    top: y + '%',
+    width: width + '%',
+    height: height + '%',
+    '--ang': angle + 'deg',
+  }
 }
+const position = computed(() => {
+  const [x, y, size] = coordinates[props.scene]
+  return { left: x + '%', top: y + '%', width: size + '%' }
+})
+const fan = computed(() => {
+  const cloud = props.scene === 'cloud'
+  const posters = cloud ? [p5680, p457, p13601, p11061] : [p245, p101922, p120377]
+  const w = cloud ? 21 : 19
+  return posters.map((src, i) => {
+    const delta = i - (posters.length - 1) / 2
+    return {
+      src,
+      style: place(
+        50 + delta * w * 0.79,
+        (cloud ? 38 : 64) + Math.abs(delta) * 3,
+        w,
+        w * 1.845,
+        (cloud ? 10 : 14) * delta,
+      ),
+    }
+  })
+})
 
-const description = computed(
-  () =>
-    (props.television ? televisionDescriptions[props.scene] : undefined) ??
-    descriptions[props.scene],
+// Оба клипа остаются вне сменяемого слоя. Второй начинается с позы последнего кадра первого.
+const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+const phase = ref<'opening' | 'hover' | 'still'>(motion?.matches ? 'still' : 'opening')
+const ready = ref(false)
+const reducedMotion = ref(motion?.matches ?? false)
+watch(
+  [() => props.scene, reducedMotion],
+  ([scene, reduced], _, onCleanup) => {
+    if (scene !== 'calendar') return
+    dayIndex.value = 0
+    if (reduced) return
+    const interval = window.setInterval(() => {
+      dayIndex.value = (dayIndex.value + 1) % week.length
+    }, 2400)
+    onCleanup(() => window.clearInterval(interval))
+  },
+  { immediate: true },
 )
+let timer: ReturnType<typeof setTimeout> | undefined
+function opened() {
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    if (phase.value === 'opening') phase.value = 'hover'
+  }, 2500)
+}
+function fallback() {
+  clearTimeout(timer)
+  phase.value = 'still'
+  ready.value = false
+}
+function changeMotion() {
+  reducedMotion.value = motion?.matches ?? false
+  if (reducedMotion.value) fallback()
+  else phase.value = 'hover'
+}
+onMounted(() => motion?.addEventListener('change', changeMotion))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  motion?.removeEventListener('change', changeMotion)
+})
 </script>
-
 <template>
-  <figure class="am-scene" :data-scene="scene" role="img" :aria-label="description">
-    <svg
-      class="am-scene__art"
-      viewBox="0 0 520 292"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <defs>
-        <radialGradient :id="id + '-halo'">
-          <stop offset="0" class="am-scene__halo-core" />
-          <stop offset="1" class="am-scene__halo-edge" />
-        </radialGradient>
-        <linearGradient :id="id + '-sky'" x2="0" y2="1">
-          <stop offset="0" class="am-scene__sky-top" />
-          <stop offset="1" class="am-scene__sky-bottom" />
-        </linearGradient>
-        <pattern :id="id + '-grid'" width="20" height="20" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r="1" class="am-scene__grid-dot" />
-        </pattern>
-        <clipPath :id="id + '-screen'">
-          <rect x="86" y="55" width="348" height="152" rx="9" />
-        </clipPath>
-      </defs>
-
-      <ellipse cx="260" cy="148" rx="249" ry="142" :fill="'url(#' + id + '-halo)'" />
-      <rect x="30" y="22" width="460" height="240" :fill="'url(#' + id + '-grid)'" />
-      <path class="am-scene__frame-lines" d="M29 61V35h26m410 0h26v26M29 231v26h26m410 0h26v-26" />
-      <path class="am-scene__spark" d="M52 96v12m-6-6h12m410 82v12m-6-6h12" />
-      <circle cx="53" cy="204" r="2" class="am-scene__light" />
-      <circle cx="468" cy="88" r="2" class="am-scene__light" />
-
-      <template v-if="scene === 'player'">
-        <rect x="74" y="37" width="372" height="218" rx="19" class="am-scene__panel" />
-        <g :clip-path="'url(#' + id + '-screen)'">
-          <rect x="86" y="55" width="348" height="152" :fill="'url(#' + id + '-sky)'" />
-          <circle cx="333" cy="103" r="32" class="am-scene__moon" />
-          <path
-            class="am-scene__hill-back"
-            d="M86 181l67-52 45 35 51-52 73 61 49-37 63 36v35H86Z"
+  <div class="stage" aria-hidden="true">
+    <div class="artboard">
+      <Transition name="gallery">
+        <div :key="scene" class="layer" :data-scene="scene">
+          <template v-if="scene === 'agreement'">
+            <div class="pos paper" :style="place(44, 49, 46, 78, -16)">
+              <img :src="sky" alt="" />
+            </div>
+            <div class="pos paper" :style="place(55, 50, 45, 75, 8)">
+              <div class="letter">
+                <b>AniMori</b>
+                <hr />
+                <i
+                  v-for="(w, i) in [100, 90, 100, 64, 0, 85, 96, 55]"
+                  :key="i"
+                  :style="{ width: w + '%', animationDelay: i * 0.08 + 's' }"
+                />
+              </div>
+            </div>
+          </template>
+          <template v-else-if="scene === 'player'">
+            <div class="pos paper" :style="place(50, 47, 83, 56, -12)">
+              <img :src="backdrop" alt="" />
+            </div>
+            <div class="pos paper film" :style="place(49, 50, 82, 57, 5)">
+              <img :src="sun" alt="" />
+              <div class="play"><TileMark name="play" class="icon" /></div>
+              <div class="status">Ковбой Бибоп<span>15:36 / 24:43</span></div>
+              <div class="meter" />
+            </div>
+          </template>
+          <div v-else-if="scene === 'lists'" class="wall">
+            <div class="tilt">
+              <div
+                v-for="(column, i) in columns"
+                :key="i"
+                class="strip"
+                :style="{ '--shift': shifts[i] + '%' }"
+              >
+                <div class="strip-track">
+                  <template v-for="(src, j) in column" :key="j">
+                    <div v-if="src" class="cover" :style="{ '--delay': 0.04 * (i + j) + 's' }">
+                      <img :src="src" alt="" /><span
+                        class="badge"
+                        :style="{ color: colors[(i + 2 * j) % 6] }"
+                        ><TileMark :name="marks[(i + 2 * j) % 6]!" class="icon"
+                      /></span>
+                    </div>
+                    <div v-else class="nest" />
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+          <template v-else-if="scene === 'transfer' || scene === 'cloud'">
+            <template v-if="scene === 'transfer'">
+              <svg class="arch" viewBox="0 0 400 325">
+                <path
+                  d="M68 110 C68 162 150 136 166 192 M200 110 V192 M332 110 C332 162 250 136 234 192"
+                />
+              </svg>
+              <div class="pos" :style="place(17, 18, 32, 28)">
+                <div class="logoWall"><BrandMark class="plate" name="anilist" />AniList</div>
+              </div>
+              <div class="pos" :style="place(50, 18, 32, 28)">
+                <div class="logoWall"><BrandMark class="plate" name="myanimelist" />MAL</div>
+              </div>
+              <div class="pos" :style="place(83, 18, 32, 28)">
+                <div class="logoWall"><BrandMark class="plate" name="shikimori" />Shikimori</div>
+              </div>
+            </template>
+            <div v-else class="pos paper" :style="place(50, 56, 70, 53)" />
+            <div v-for="({ src, style }, i) in fan" :key="src" class="pos" :style="style">
+              <div class="medium" :style="{ '--delay': i * 0.09 + 's' }">
+                <div class="cover"><img :src="src" alt="" /></div>
+              </div>
+            </div>
+            <div v-if="scene === 'cloud'" class="pos paper" :style="place(50, 69, 72, 37)">
+              <div class="folder">
+                <div class="service"><BrandMark class="plate" name="yandex-disk" />Яндекс Диск</div>
+              </div>
+            </div>
+          </template>
+          <div v-else-if="scene === 'pick'" class="choices">
+            <div
+              v-for="(src, i) in choices"
+              :key="src"
+              class="cover"
+              :style="{
+                '--spread': i - 2,
+                '--drop': Math.abs(i - 2),
+                'z-index': 3 - Math.abs(i - 2),
+              }"
+            >
+              <img :src="src" alt="" />
+            </div>
+          </div>
+          <div
+            v-else-if="scene === 'calendar'"
+            class="pos paper schedule"
+            :style="place(49, 49, 82, 72, -6)"
+          >
+            <div class="week">
+              <span v-for="([day], i) in week" :key="day" :class="{ active: i === dayIndex }"
+                >{{ day }}<b>{{ 12 + i }}</b></span
+              >
+            </div>
+            <div class="airing-slot" v-for="(entry, i) in airings" :key="i">
+              <Transition name="program">
+                <div :key="entry[0]" class="airing">
+                  <img :src="entry[0]" alt="" /><span>{{ entry[1] }}</span
+                  ><b>{{ entry[2] }}</b>
+                </div>
+              </Transition>
+            </div>
+          </div>
+          <div v-else-if="scene === 'franchise'" class="story">
+            <div
+              v-for="([src, label], i) in saga"
+              :key="src"
+              class="chapter"
+              :style="{ '--delay': i * 0.33 + 's' }"
+            >
+              <b>{{ i + 1 }}</b>
+              <div class="cover"><img :src="src" alt="" /></div>
+              {{ label }}
+            </div>
+          </div>
+          <div
+            v-else-if="scene === 'stats'"
+            class="pos paper report"
+            :style="place(50, 50, 87, 64, -4)"
+          >
+            <div class="ring" />
+            <div class="histogram">
+              <i
+                v-for="(v, i) in [7, 11, 6, 18, 24, 51, 75, 95, 54, 30]"
+                :key="i"
+                :style="{ height: v + '%', animationDelay: i * 0.085 + 's' }"
+              />
+            </div>
+            <div class="ranking">
+              <span v-for="src in ranking" :key="src" class="cover"><img :src="src" alt="" /></span>
+            </div>
+          </div>
+          <div v-else-if="scene === 'finish'" class="cinereel">
+            <div v-for="(posters, index) in reels" :key="index" class="reel">
+              <div v-for="copy in 2" :key="copy" class="reel-run">
+                <div v-for="src in posters" :key="src" class="cover">
+                  <img :src="src" alt="" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+      <div class="gem" :class="{ alive: ready }" :style="position">
+        <div class="float">
+          <img
+            v-if="phase === 'opening' || (phase === 'hover' && !ready && !motion?.matches)"
+            class="open"
+            :src="opening"
+            alt=""
+            @load="opened"
+            @error="fallback"
           />
-          <path
-            class="am-scene__hill-front"
-            d="m86 205 76-34 41 15 69-31 59 31 47-14 56 22v13H86Z"
+          <img
+            v-if="phase === 'hover'"
+            class="hover"
+            :src="hover"
+            alt=""
+            @load="ready = true"
+            @error="fallback"
           />
-          <path
-            class="am-scene__scene-detail"
-            d="M100 124h48m-22 7h34m224-22h37m-50 7h31M102 199h58m217-3h44"
-          />
-          <path class="am-scene__spark" d="M189 85v12m-6-6h12m192 44v8m-4-4h8" />
-          <circle cx="152" cy="104" r="2" class="am-scene__light" />
-          <circle cx="357" cy="77" r="2" class="am-scene__light" />
-        </g>
-        <circle cx="260" cy="130" r="25" class="am-scene__player-button" />
-        <path d="m254 119 17 11-17 11Z" class="am-scene__light" />
-        <path d="M113 228h295" class="am-scene__track" />
-        <path d="M113 228h208" class="am-scene__track-active am-scene__timeline" />
-        <path
-          d="M150 239h8m27 0h8m27 0h8m27 0h8m27 0h8m27 0h8m27 0h8m27 0h8"
-          class="am-scene__muted-line"
-        />
-        <g class="am-scene__playhead">
-          <circle cx="321" cy="228" r="6" class="am-scene__light" />
-          <g class="am-scene__saved">
-            <rect x="306" y="185" width="30" height="31" rx="8" class="am-scene__accent-panel" />
-            <path d="M316 193h10v15l-5-4-5 4Z" class="am-scene__icon" />
-          </g>
-        </g>
-      </template>
-
-      <template v-else-if="scene === 'lists'">
-        <rect x="62" y="48" width="178" height="184" rx="17" class="am-scene__panel" />
-        <rect x="280" y="48" width="178" height="184" rx="17" class="am-scene__panel" />
-        <path d="M62 100h178m40 0h178" class="am-scene__edge" />
-        <circle cx="95" cy="74" r="14" class="am-scene__accent-wash" />
-        <path d="m92 68 9 6-9 6Z" class="am-scene__light" />
-        <circle cx="313" cy="74" r="14" class="am-scene__accent-wash" />
-        <path d="m307 74 4 4 8-8" class="am-scene__icon" />
-        <path d="M118 72h72m-72 7h46m172-7h72m-72 7h54" class="am-scene__muted-line" />
-        <rect x="76" y="113" width="150" height="37" rx="8" class="am-scene__well" />
-        <rect x="294" y="113" width="150" height="37" rx="8" class="am-scene__well" />
-        <rect x="85" y="121" width="17" height="21" rx="4" class="am-scene__thumb" />
-        <rect x="303" y="121" width="17" height="21" rx="4" class="am-scene__thumb" />
-        <path d="M111 127h68m-68 9h43m175-9h72m-72 9h49" class="am-scene__muted-line" />
-        <rect x="76" y="164" width="150" height="42" rx="9" class="am-scene__slot" />
-        <rect x="294" y="164" width="150" height="42" rx="9" class="am-scene__slot" />
-        <path d="M240 185h40" class="am-scene__route-guide" />
-        <g class="am-scene__list-card">
-          <rect x="294" y="164" width="150" height="42" rx="9" class="am-scene__accent-panel" />
-          <rect x="303" y="173" width="19" height="24" rx="4" class="am-scene__thumb" />
-          <path d="m305 190 6-7 5 5 4-4" class="am-scene__icon am-scene__icon-small" />
-          <path d="M331 181h67m-67 8h43" class="am-scene__muted-line" />
-          <path d="m415 185 4 4 8-8" class="am-scene__icon am-scene__completed" />
-        </g>
-      </template>
-
-      <template v-else-if="scene === 'transfer'">
-        <path d="M201 144h113m-9-8 9 8-9 8" class="am-scene__transfer-arrow" />
-        <rect x="81" y="83" width="110" height="122" rx="16" class="am-scene__panel" />
-        <rect x="324" y="72" width="115" height="144" rx="16" class="am-scene__panel" />
-        <g v-if="television" data-import-source="profile">
-          <rect x="96" y="114" width="80" height="52" rx="9" class="am-scene__accent-panel" />
-          <rect x="102" y="120" width="36" height="40" rx="7" class="am-scene__well" />
-          <circle cx="120" cy="133" r="6" class="am-scene__icon" />
-          <path d="M110 153v-2a10 10 0 0 1 20 0v2Z" class="am-scene__icon" />
-          <path d="M145 130h20m-20 10h16m-16 10h10" class="am-scene__muted-line" />
-        </g>
-        <g v-else>
-          <path d="M119 116h22l12 12v29h-34Z" class="am-scene__icon" />
-          <path d="M141 116v12h12m-26 10h17m-17 8h17" class="am-scene__icon am-scene__icon-small" />
-        </g>
-        <path d="M115 175h42m-34 8h26m217-86h31" class="am-scene__muted-line" />
-        <g class="am-scene__import-packet">
-          <path d="M209 92h23l11 11v26h-34Z" class="am-scene__transfer-page" />
-          <path
-            d="M232 92v11h11m-27 6h1m5 0h13m-19 6h1m5 0h13m-19 6h1m5 0h9"
-            class="am-scene__transfer-page-lines"
-          />
-        </g>
-        <g class="am-scene__import-rows">
-          <rect x="336" y="112" width="91" height="24" rx="6" class="am-scene__well" />
-          <rect x="336" y="143" width="91" height="24" rx="6" class="am-scene__well" />
-          <rect x="336" y="174" width="91" height="24" rx="6" class="am-scene__accent-panel" />
-          <path d="M361 124h45m-45 31h40m-40 31h39" class="am-scene__muted-line" />
-          <path
-            d="m343 124 3 3 6-6m-9 34 3 3 6-6m-9 34 3 3 6-6"
-            class="am-scene__icon am-scene__icon-small"
-          />
-        </g>
-      </template>
-
-      <template v-else>
-        <g v-if="television">
-          <path d="M260 130v58" class="am-scene__route-guide" data-cloud-route="restore" />
-          <path
-            d="M260 130v58"
-            pathLength="1"
-            class="am-scene__route-lit am-scene__restore am-scene__restore--tv"
-          />
-        </g>
-        <g v-else>
-          <path
-            d="M133 188v-18a13 13 0 0 1 13-13h70a14 14 0 0 0 14-14v-13"
-            class="am-scene__route-guide"
-            data-cloud-route="save"
-          />
-          <path
-            d="M290 130v13a14 14 0 0 0 14 14h70a13 13 0 0 1 13 13v18"
-            class="am-scene__route-guide"
-            data-cloud-route="restore"
-          />
-          <path
-            d="M133 188v-18a13 13 0 0 1 13-13h70a14 14 0 0 0 14-14v-13"
-            pathLength="1"
-            class="am-scene__route-lit am-scene__save"
-          />
-          <path
-            d="M290 130v13a14 14 0 0 0 14 14h70a13 13 0 0 1 13 13v18"
-            pathLength="1"
-            class="am-scene__route-lit am-scene__restore"
-          />
-        </g>
-        <rect x="200" y="43" width="120" height="87" rx="19" class="am-scene__accent-panel" />
-        <path
-          d="M244 103a11 11 0 0 1-1-22 18 18 0 0 1 34 3 10 10 0 1 1 1 19Z"
-          class="am-scene__icon am-scene__cloud-icon"
-        />
-        <path d="M254 115h12" class="am-scene__muted-line" />
-        <g v-if="!television" data-cloud-device="source">
-          <rect x="81" y="188" width="104" height="59" rx="13" class="am-scene__panel" />
-          <path d="M120 205h26v18h-26Zm8 24h10m-5-6v6" class="am-scene__icon" />
-        </g>
-        <g
-          :transform="television ? 'translate(-127 0)' : undefined"
-          data-cloud-device="destination"
-        >
-          <rect x="335" y="188" width="104" height="59" rx="13" class="am-scene__panel" />
-          <path d="M374 204h26v19h-26Zm4 24h18" class="am-scene__icon" />
-          <path d="m382 214 4 4 7-8" class="am-scene__icon am-scene__cloud-check" />
-        </g>
-      </template>
-    </svg>
-  </figure>
+          <img v-if="phase === 'still'" :src="still" alt="" />
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
-
 <style scoped src="./feature-scene.css"></style>

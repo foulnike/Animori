@@ -3,7 +3,9 @@ import { computed, onScopeDispose, ref, type ComputedRef, type Ref } from 'vue'
 
 import { fetchMediaCard, type MediaCard } from '@/api/anilist-media'
 import { setupVideoSources } from '@/api/video-sources'
-import { hiddenCount, keepAllowed } from '@/core/adult'
+import { cardPreview } from '@/core/card-preview'
+import { datasetMalId } from '@/core/dataset-names'
+import { adultAllowed, hiddenCount, keepAllowed } from '@/core/adult'
 import { editEntry, getEntry, type EntryLook } from '@/core/collection'
 import { fetchFranchise, type FranchiseWork } from '@/core/franchise'
 import { partsAired, partsCeiling } from '@/core/media-looks'
@@ -448,7 +450,9 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
   }
 
   /** Кладёт открытую карточку в память захода, вытесняя самую давнюю. */
+  let provisional = false
   function keepShown(): void {
+    if (franchisePending.value || provisional || busy.value || ruState.value === 'wait') return
     const found = card.value
     if (found === null) return
 
@@ -560,8 +564,8 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
   }
 
   /** Дерево франшизы: склад или сеть, затем имена и метки со склада фоном. */
-  async function beginFranchise(mine: number, id: number, found: MediaCard): Promise<void> {
-    const works = await fetchFranchise(id, found.malId)
+  async function beginFranchise(mine: number, id: number, malId: number | null): Promise<void> {
+    const works = await fetchFranchise(id, malId)
     if (mine !== run || works === null) return
 
     franchise.value = works
@@ -582,6 +586,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
 
     // Уходящее аниме остаётся в памяти захода: возврат назад покажет его сразу.
     keepShown()
+    provisional = false
     dropSeen()
 
     trouble.value = ''
@@ -626,8 +631,43 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
         Logger('WARN', `Карточка ${id}: фоновое имя не добралось`, e)
       })
 
+    const started = performance.now()
+    const preview = cardPreview(id)
+    if (preview) {
+      provisional = true
+      card.value = preview
+    }
+    const knownMal = datasetMalId(id)
+    function details(malId: number | null) {
+      // Оценки площадок — своим доходом: карточка их не ждёт.
+      void getTitleRatings(id, malId)
+        .then((marks) => {
+          if (mine === run) platformRatings.value = marks
+        })
+        .catch((e) => {
+          Logger('WARN', `Карточка ${id}: рейтинги не загрузились`, e)
+        })
+
+      // Дерево франшизы — фоном: полка его не ждёт.
+      franchisePending.value = true
+      void beginFranchise(mine, id, malId)
+        .catch((e) => {
+          Logger('WARN', `Карточка ${id}: франшиза не загрузилась`, e)
+        })
+        .finally(() => {
+          if (mine === run) franchisePending.value = false
+        })
+    }
+    if (knownMal) {
+      void beginRussian(mine, id)
+      details(knownMal)
+    }
     try {
-      const found = await fetchMediaCard(id)
+      const found = await fetchMediaCard(id, (cached) => {
+        if (mine !== run || !adultAllowed(cached.isAdult, cached.tags)) return
+        provisional = true
+        card.value = cached
+      })
       if (mine !== run) return
 
       if (!found) {
@@ -635,7 +675,9 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
         return
       }
 
+      provisional = false
       card.value = found
+      Logger('DB', 'Карточка: основные данные', { ms: Math.round(performance.now() - started) })
 
       // Литографии подгружаются фоном: чипы студий их не ждут.
       if (found.studios.length > 0) {
@@ -648,24 +690,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
           })
       }
 
-      // Оценки площадок — своим доходом: карточка их не ждёт.
-      void getTitleRatings(id, found.malId)
-        .then((marks) => {
-          if (mine === run) platformRatings.value = marks
-        })
-        .catch((e) => {
-          Logger('WARN', `Карточка ${id}: рейтинги не загрузились`, e)
-        })
-
-      // Дерево франшизы — фоном: полка его не ждёт.
-      franchisePending.value = true
-      void beginFranchise(mine, id, found)
-        .catch((e) => {
-          Logger('WARN', `Карточка ${id}: франшиза не загрузилась`, e)
-        })
-        .finally(() => {
-          if (mine === run) franchisePending.value = false
-        })
+      if (!knownMal) details(found.malId)
     } catch (e) {
       if (mine !== run) return
       trouble.value = describe(e)
@@ -674,7 +699,7 @@ export function useMediaCard(mediaId: Ref<number>): MediaCardView {
       if (mine === run) busy.value = false
     }
 
-    await beginRussian(mine, id)
+    if (!knownMal) await beginRussian(mine, id)
   }
 
   // Русская карточка с повтором на сбое: сбой не запоминается источником, и без повтора человек получал бы английский там, где через секунду приехал бы русский. Попытки кончились — исход считается отказом.

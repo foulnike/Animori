@@ -328,3 +328,25 @@ describe('один поход на ключ', () => {
     await expect(once('сразу-отказ', async () => 5)).resolves.toBe(5)
   })
 })
+
+it('приоритет выбирается после ожидания, отменённый фон не тратит слот',async()=>{
+ vi.useFakeTimers()
+ try{
+  vi.setSystemTime(new Date('2030-01-02T00:00:00Z'))
+  const limiter=createRateLimiter({name:'Очередь',minIntervalMs:2000,windowMs:WINDOW,maxPerWindow:30})
+  await limiter.acquireSlot()
+  const order:string[]=[]
+  let needed=true
+  const dropped=limiter.acquireSlot('background',undefined,()=>needed).catch(e=>e.name)
+  const bg=limiter.acquireSlot('background').then(()=>order.push('background'))
+  const card=limiter.acquireSlot('interactive').then(()=>order.push('card'))
+  needed=false
+  await expect(limiter.acquireSlot('idle')).rejects.toMatchObject({name:'AbortError'})
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(order).toEqual(['card'])
+  expect(await dropped).toBe('AbortError')
+  await vi.advanceTimersByTimeAsync(2000)
+  await Promise.all([bg,card])
+  expect(order).toEqual(['card','background'])
+ }finally{vi.useRealTimers()}
+})

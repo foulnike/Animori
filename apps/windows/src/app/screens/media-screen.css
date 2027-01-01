@@ -12,23 +12,6 @@
   gap: 12px;
 }
 
-.am-wait__hero {
-  display: block;
-  height: clamp(240px, 26vh, 340px);
-  border-radius: var(--am-media-panel-radius);
-}
-
-.am-wait__line {
-  display: block;
-  width: 60%;
-  height: 14px;
-  border-radius: var(--am-r-s);
-}
-
-.am-wait__line--short {
-  width: 34%;
-}
-
 /* Герой карточки: баннер фоном, текст поверх тёмной завеси; цвет поверх баннера не тематический.
    Поля и просвет шапки — переменными: иначе два независимых clamp() расходились бы от любой правки. */
 .am-hero {
@@ -477,24 +460,8 @@
 
 /* Ожидание описания: пока русский источник не ответил, пустое место читалось бы враньём «описания нет».
    Три строки угадывают высоту: описание почти никогда не короче, и панель не дёргается, когда текст приезжает. */
-.am-about__hold {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 2px 0;
-}
-
-.am-about__hold-line {
-  height: 12px;
-  border-radius: var(--am-r-m);
-}
-
 /* Последняя строка короткая: ровный столбик из трёх полос читается
    таблицей, а не текстом. */
-.am-about__hold-line--short {
-  width: 62%;
-}
-
 /* Справка хвостом описания сидит у низа панели, где бы ни кончился текст. */
 .am-about__tail {
   margin: 14px 0 0;

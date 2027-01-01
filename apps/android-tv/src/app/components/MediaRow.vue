@@ -4,12 +4,14 @@ import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 // Строка списка: то же аниме, что на плитке, но в один этаж; два вида — без постера и с миниатюрой.
 // Кнопка правки — сестра строки, а не её содержимое: кнопку в кнопку вложить нельзя, браузер выкидывает её наружу.
 
+import { useCardIntent } from '../../../../../packages/discovery/shelves/card-intent'
 import { computed } from 'vue'
 import { statusList } from '../labels'
 import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 
 const props = withDefaults(
   defineProps<{
+    previewId?: number
     title: string
     facts?: string
     cover?: string | null
@@ -30,6 +32,7 @@ const props = withDefaults(
     editable?: boolean
   }>(),
   {
+    previewId: 0,
     facts: '',
     cover: null,
     color: null,
@@ -63,11 +66,19 @@ function barHint(): string {
   return props.own === null ? `Пройдено ${barWidth()}` : `Пройдено: ${props.own}`
 }
 const badge = computed(() => statusList().find((status) => status.key === props.status))
+const intent = useCardIntent(() => props.previewId, 500)
 </script>
 
 <template>
   <li class="am-row" :class="{ 'am-row--art': art, 'am-row--edit': editable }">
-    <button v-tip="title" class="am-row__hit" type="button" @click="emit('open')">
+    <button
+      v-tip="title"
+      class="am-row__hit"
+      @focus="intent.start"
+      @blur="intent.cancel"
+      type="button"
+      @click="emit('open')"
+    >
       <CatalogImage
         v-if="art"
         class="am-row__art"

@@ -58,6 +58,7 @@ vi.mock('@/api/anilist-catalog', () => ({
   pickIsSet:(p:CatalogPick)=>!!p.genres.length,
   emptyPick:()=>({genres:[],tags:[],formats:[],yearFrom:null,yearTo:null,sort:'score'}),
   fetchRecsFor: async (id:number) => recommendations.get(id) ?? [],
+  readHomeShelf: async()=>null,
   fetchTags: async () => [],
   fetchFeed: async (_pick: unknown, page: number) => pageOf('feed', page),
   fetchShelf: async (kind: string, _genres?: string[], page = 1) => pageOf(kind, page),
@@ -255,4 +256,47 @@ it('суммирует советы разных любимых, исключа�
  recommendations.set(3,[{brief:brief(10),rating:30}])
  expect((await recs.shelfFill('motif',5)).map(t=>t.mediaId)).toEqual([10,11])
  }finally{spy.mockRestore()}
+})
+
+it('сначала выдаёт видимые тайтлы, отменяет резерв после ухода',async()=>{
+ pages.top=[[brief(1),brief(2)],[brief(3),brief(4)]]
+ let active=true
+ const shown:number[][]=[]
+ await recs.homeShelf('top',2,4,()=>active,rows=>{
+   shown.push(rows.map(row=>row.mediaId))
+   active=false
+ })
+ expect(shown).toEqual([[1,2]])
+ expect(asked).not.toContain('top:2')
+})
+
+it('снимок главной заново исключает скрытые, добавленные в список и 18+', async () => {
+  const db = await import('../src/core/db')
+  const collection = await import('../src/core/collection')
+  const { settings } = await import('../src/core/settings')
+  const old = { showAdult: settings.showAdult, adultMode: settings.adultMode }
+  const read = vi.spyOn(db, 'dbGet').mockResolvedValue({
+    ts: Date.now(),
+    data: {
+      owner: null, signature: '',
+      rows: [brief(1), brief(2), { ...brief(3), isAdult: true }, brief(4)],
+    },
+  })
+  const entry = vi.spyOn(collection, 'getEntry').mockImplementation((id) =>
+    id === 2 ? ({ mediaId: id } as NonNullable<ReturnType<typeof collection.getEntry>>) : undefined,
+  )
+  try {
+    settings.showAdult = false
+    settings.adultMode = 'full'
+    await recs.hideRec(1)
+    const shown: number[][] = []
+    await recs.homeShelf('top', 2, 4, () => true, (rows) => {
+      shown.push(rows.map((row) => row.mediaId))
+    })
+    expect(shown).toEqual([[4]])
+  } finally {
+    Object.assign(settings, old)
+    entry.mockRestore()
+    read.mockRestore()
+  }
 })

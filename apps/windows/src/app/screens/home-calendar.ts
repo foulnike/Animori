@@ -1,5 +1,6 @@
 // Календарь выхода на Главной: сегодня и по семь местных дат с каждой стороны.
 // Метку доступности ставит один Kodik (входит по номеру MAL, номера берутся лестницей `fetchMalIds`), спрашивается показанный день целиком; области — «Моё» (всё кроме брошенного) и «Популярное». Отбор 18+ стоит на входе: спрятанное не тянет доборы.
+import { firstCalendar } from '../../../../../packages/startup/first-calendar'
 import { refreshMarks } from '../../../../../packages/discovery/shelves/home-render'
 import { computed, reactive, ref, type ComputedRef, type Ref } from 'vue'
 
@@ -543,6 +544,12 @@ function pick(key: number): void {
 }
 
 /** Состояние одно на приложение и переживает возврат на Главную. */
+const initialSchedule = firstCalendar(
+  load,
+  () => scope.value === 'popular' && todayKey.value === dayStart(Date.now()) && !failed.value,
+)
+export const warmCalendar = initialSchedule.warm
+
 export function useHomeCalendar(): HomeCalendar {
   return {
     busy,
@@ -559,7 +566,7 @@ export function useHomeCalendar(): HomeCalendar {
       stamp.value += 1
     },
     setScope,
-    load,
+    load: initialSchedule.load,
     refreshDate,
   }
 }

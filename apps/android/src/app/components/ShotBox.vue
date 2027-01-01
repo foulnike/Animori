@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+
 import DialogMotion from '../../../../../packages/discovery/DialogMotion.vue'
 // Кадры и трейлер тайтла. Два источника, и это не видно: трейлер даёт AniList, кадры — Шикимори. У кого нет страницы встраивания, окно не открывается — сразу наружу.
 
@@ -415,7 +417,12 @@ async function load(): Promise<void> {
   busy.value = true
 
   try {
-    const found = await fetchMediaShots(props.mediaId, props.malId)
+    const found = await fetchMediaShots(props.mediaId, props.malId, (cached) => {
+      if (mine !== run) return
+      shots.value = cached.shots
+      clips.value = cached.clips
+      busy.value = false
+    })
     if (mine !== run || found === null) return
 
     shots.value = found.shots
@@ -457,90 +464,92 @@ watch(() => [props.mediaId, props.malId], load)
 
 <template>
   <!-- Плитка молчит, пока кадры едут: заглушки стоят ровно на месте сетки, и появление кадров не перекладывает доску. -->
-  <div v-if="busy && empty" class="am-panel am-shots">
-    <h3 class="am-h3">Кадры</h3>
-    <div class="am-shots__grid">
-      <span v-for="at in GRID_SHOTS" :key="at" class="am-skeleton am-shots__hold" />
-    </div>
-  </div>
-
-  <!-- Ни кадров, ни трейлера — плитки нет вовсе: пустая коробка «Кадры» была бы честной, но бесполезной. -->
-  <div v-else-if="!empty" class="am-panel am-shots">
-    <!-- Кнопки трейлера в шапке нет: кадр ролика стоит тут же, и вторая дверь в него — лишняя. -->
-    <div class="am-bar">
+  <LoadSwap>
+    <div data-wait v-if="busy && empty" class="am-panel am-shots">
       <h3 class="am-h3">Кадры</h3>
-      <span v-if="shots.length > 0" class="am-shots__count">{{ shots.length }}</span>
+      <div class="am-shots__grid">
+        <span v-for="at in GRID_SHOTS" :key="at" class="am-skeleton am-shots__hold" />
+      </div>
     </div>
 
-    <!-- Трейлер и сетка одной обёрткой: на узкой плитке они друг под другом, на широкой — рядом.
-     Обёртка нужна, чтобы раскладку решал один запрос по ширине плитки. -->
-    <div class="am-shots__body">
-      <!-- Трейлер кадром во всю ширину плитки: кадр ютюба шестнадцать на девять, и в узкой клетке был бы огрызком. Без превью — заглушка с названием: пустая коробка читалась бы поломкой. -->
-      <button
-        v-if="reelTrailer"
-        v-tip="`Смотреть: ${reelTrailer.title}`"
-        class="am-shots__reel"
-        :aria-label="'Смотреть: ' + reelTrailer.title"
-        :class="{
-          'am-skeleton': pending(reelTrailer.thumb) && !reelBare,
-          'am-shots__reel--bare': reelBare,
-        }"
-        type="button"
-        @click="openReel"
-      >
-        <img
-          v-if="reelTrailer.thumb && !reelBare"
-          class="am-shots__reelart"
-          :src="reelTrailer.thumb"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          @load="markReady(reelTrailer.thumb)"
-          @error="onReelError(reelTrailer.thumb)"
-        />
-        <span v-if="reelBare" class="am-shots__reelname">{{ reelTrailer.title }}</span>
-        <span class="am-shots__play" aria-hidden="true">
-          <svg viewBox="0 0 16 16">
-            <path d="M5.2 3.4 12.4 8l-7.2 4.6z" />
-          </svg>
-        </span>
-      </button>
+    <!-- Ни кадров, ни трейлера — плитки нет вовсе: пустая коробка «Кадры» была бы честной, но бесполезной. -->
+    <div v-else-if="!empty" class="am-panel am-shots">
+      <!-- Кнопки трейлера в шапке нет: кадр ролика стоит тут же, и вторая дверь в него — лишняя. -->
+      <div class="am-bar">
+        <h3 class="am-h3">Кадры</h3>
+        <span v-if="shots.length > 0" class="am-shots__count">{{ shots.length }}</span>
+      </div>
 
-      <div v-if="shots.length > 0" class="am-shots__grid">
+      <!-- Трейлер и сетка одной обёрткой: на узкой плитке они друг под другом, на широкой — рядом.
+     Обёртка нужна, чтобы раскладку решал один запрос по ширине плитки. -->
+      <div class="am-shots__body">
+        <!-- Трейлер кадром во всю ширину плитки: кадр ютюба шестнадцать на девять, и в узкой клетке был бы огрызком. Без превью — заглушка с названием: пустая коробка читалась бы поломкой. -->
         <button
-          v-for="(shot, at) in cells"
-          :key="shot.preview"
-          :aria-label="'Кадр ' + (at + 1)"
-          class="am-shots__cell"
-          :class="{ 'am-skeleton': pending(shot.preview) }"
+          v-if="reelTrailer"
+          v-tip="`Смотреть: ${reelTrailer.title}`"
+          class="am-shots__reel"
+          :aria-label="'Смотреть: ' + reelTrailer.title"
+          :class="{
+            'am-skeleton': pending(reelTrailer.thumb) && !reelBare,
+            'am-shots__reel--bare': reelBare,
+          }"
           type="button"
-          @click="openLook(at)"
+          @click="openReel"
         >
-          <span v-if="broken.has(shot.preview)">{{ at + 1 }}</span>
           <img
-            v-else
-            class="am-shots__art"
-            :src="shot.preview"
+            v-if="reelTrailer.thumb && !reelBare"
+            class="am-shots__reelart"
+            :src="reelTrailer.thumb"
             alt=""
             loading="lazy"
             decoding="async"
-            @load="markReady(shot.preview)"
-            @error="onThumbError(shot.preview)"
+            @load="markReady(reelTrailer.thumb)"
+            @error="onReelError(reelTrailer.thumb)"
           />
+          <span v-if="reelBare" class="am-shots__reelname">{{ reelTrailer.title }}</span>
+          <span class="am-shots__play" aria-hidden="true">
+            <svg viewBox="0 0 16 16">
+              <path d="M5.2 3.4 12.4 8l-7.2 4.6z" />
+            </svg>
+          </span>
         </button>
 
-        <button
-          v-if="rest > 0"
-          aria-label="Открыть все кадры"
-          class="am-shots__cell am-shots__more"
-          type="button"
-          @click="openGal"
-        >
-          +{{ rest }}
-        </button>
+        <div v-if="shots.length > 0" class="am-shots__grid">
+          <button
+            v-for="(shot, at) in cells"
+            :key="shot.preview"
+            :aria-label="'Кадр ' + (at + 1)"
+            class="am-shots__cell"
+            :class="{ 'am-skeleton': pending(shot.preview) }"
+            type="button"
+            @click="openLook(at)"
+          >
+            <span v-if="broken.has(shot.preview)">{{ at + 1 }}</span>
+            <img
+              v-else
+              class="am-shots__art"
+              :src="shot.preview"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              @load="markReady(shot.preview)"
+              @error="onThumbError(shot.preview)"
+            />
+          </button>
+
+          <button
+            v-if="rest > 0"
+            aria-label="Открыть все кадры"
+            class="am-shots__cell am-shots__more"
+            type="button"
+            @click="openGal"
+          >
+            +{{ rest }}
+          </button>
+        </div>
       </div>
     </div>
-  </div>
+  </LoadSwap>
 
   <SettingsSheet :open="gal" :title="'Кадры · ' + shots.length" hide-footer @close="gal = false">
     <div class="am-shots__wall">
@@ -744,6 +753,7 @@ watch(() => [props.mediaId, props.malId], load)
 
 /* Заглушка на месте кадра: та же пропорция, что у клетки, — появление кадров не перекладывает сетку. */
 .am-shots__hold {
+  background: var(--am-fill-2);
   aspect-ratio: 16 / 9;
   border: 1px solid transparent;
   border-radius: var(--am-r-m);

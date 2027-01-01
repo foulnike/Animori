@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createApp, type App } from 'vue'
+import { assets } from '../src/app/onboarding'
+import Onboarding from '../../../packages/onboarding/src/Onboarding.vue'
 import WindowControls from '../src/app/components/WindowControls.vue'
 
 const native = vi.hoisted(() => ({
@@ -45,6 +47,21 @@ it('заменяет системную рамку, меняет состоян�
   button('Закрыть окно')!.click()
   await vi.waitFor(() => expect(native.close).toHaveBeenCalledOnce())
   expect(flush).toHaveBeenCalledBefore(native.close)
+})
+
+it('встраивает управление в шапку знакомства и сохраняет его между слайдами', async () => {
+  app = createApp(Onboarding, assets)
+  app.mount(host)
+  const header = host.querySelector('header[data-tauri-drag-region]')!
+  await vi.waitFor(() => expect(header.querySelector('.am-caption')).toBeTruthy())
+  expect(native.setDecorations).toHaveBeenCalledWith(false)
+  const minimize = button('Свернуть')!
+  minimize.click()
+  expect(native.minimize).toHaveBeenCalledOnce()
+  host.querySelector<HTMLButtonElement>('.am-intro__next')!.click()
+  await vi.waitFor(() => expect(host.querySelector('input[type=checkbox]')).toBeTruthy())
+  expect(button('Свернуть')).toBe(minimize)
+  expect(native.setDecorations).toHaveBeenCalledOnce()
 })
 
 it('не дублирует управление, если системная рамка осталась', async () => {

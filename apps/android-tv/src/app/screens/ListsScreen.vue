@@ -504,6 +504,7 @@ onBeforeUnmount(() => {
      показывает только постер. Строка метку не рисует, и заказ был бы вопросом ради невидимого знака. -->
     <ul class="am-lines" :class="{ 'am-lines--art': view === 'wide' }">
       <MediaRow
+        :preview-id="row.mediaId"
         v-for="row in rows"
         :key="row.mediaId"
         :title="row.title"

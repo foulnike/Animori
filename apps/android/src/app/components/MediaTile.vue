@@ -11,7 +11,9 @@ import ArtworkImage from '../../../../../packages/discovery/shelves/ArtworkImage
 import SakuraBloom from './SakuraBloom.vue'
 import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 
+import { useCardIntent } from '../../../../../packages/discovery/shelves/card-intent'
 interface Props {
+  previewId?: number
   deferArt?: boolean
   title: string
   /** Короткая подпись под названием: вид, год, части. */
@@ -49,6 +51,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  previewId: 0,
   facts: '',
   cover: null,
   color: null,
@@ -92,6 +95,7 @@ const playHint = computed(() => playMarkLabel(playMark.value))
 
 const listGlyph = computed(() => statusGlyph(props.listStatus))
 const listHint = computed(() => statusWord(props.listStatus))
+const intent = useCardIntent(() => props.previewId, 0)
 </script>
 
 <template>
@@ -99,6 +103,8 @@ const listHint = computed(() => statusWord(props.listStatus))
     <button
       v-tip="title"
       class="am-tile__hit"
+      @pointerdown="intent.start"
+      @pointercancel="intent.cancel"
       type="button"
       :disabled="inactive"
       @click="emit('open')"

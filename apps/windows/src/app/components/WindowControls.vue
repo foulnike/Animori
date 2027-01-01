@@ -27,7 +27,7 @@ function resized() {
 
 onMounted(async () => {
   if (!appWindow) return
-  // До появления оболочки (включая первое знакомство) окно управляется штатной рамкой.
+  // При переходе от знакомства к главному экрану рамка уже отключена.
   window.addEventListener('resize', resized)
   try {
     if (await appWindow.isDecorated()) await appWindow.setDecorations(false)

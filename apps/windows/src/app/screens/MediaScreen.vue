@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+import LoadingShape from '../../../../../packages/discovery/shelves/LoadingShape.vue'
+
 import CatalogImage from '../../../../../packages/discovery/shelves/CatalogImage.vue'
 import FranchiseTimeline from '../../../../../packages/discovery/shelves/FranchiseTimeline.vue'
 import { vPosterArrival } from '../../../../../packages/discovery/poster-motion'
@@ -142,26 +145,23 @@ watch(mediaId, () => {
 
     <template v-else>
       <p v-if="trouble" class="am-error">{{ trouble }}</p>
-
-      <div v-if="busy && !card" class="am-wait" aria-busy="true">
-        <div
-          v-poster-arrival.preview="mediaId"
-          class="am-hero am-flight-preview"
-          aria-hidden="true"
-        >
-          <div class="am-hero__body">
-            <div class="am-hero__stack">
-              <span class="am-hero__cover am-poster" />
+      <LoadSwap>
+        <div data-wait v-if="busy && !card" class="am-wait" aria-busy="true">
+          <div
+            v-poster-arrival.preview="mediaId"
+            class="am-hero am-flight-preview"
+            aria-hidden="true"
+          >
+            <div class="am-hero__body">
+              <div class="am-hero__stack">
+                <span class="am-hero__cover am-poster" />
+              </div>
             </div>
           </div>
+          <LoadingShape kind="hero" label="Загрузка карточки" />
         </div>
-        <span class="am-skeleton am-wait__hero" />
-        <span class="am-skeleton am-wait__line" />
-        <span class="am-skeleton am-wait__line am-wait__line--short" />
-      </div>
-
-      <template v-if="card">
         <header
+          v-else-if="card"
           v-poster-arrival="mediaId"
           class="am-hero"
           :class="{ 'am-hero--told': wide }"
@@ -303,13 +303,11 @@ watch(mediaId, () => {
               <h3 class="am-h3 am-hero__noteh">Описание</h3>
 
               <div class="am-hero__scroll">
-                <RichText v-if="about" class="am-about am-about--art" :text="about" />
-                <div v-else-if="aboutWait" class="am-about__hold" aria-hidden="true">
-                  <span class="am-skeleton am-about__hold-line" />
-                  <span class="am-skeleton am-about__hold-line" />
-                  <span class="am-skeleton am-about__hold-line am-about__hold-line--short" />
-                </div>
-                <p v-else class="am-hero__sub">Описание отсутствует</p>
+                <LoadSwap>
+                  <RichText v-if="about" class="am-about am-about--art" :text="about" />
+                  <LoadingShape v-else-if="aboutWait" kind="lines" label="Загрузка описания" />
+                  <p v-else class="am-hero__sub">Описание отсутствует</p>
+                </LoadSwap>
               </div>
 
               <p v-if="aboutLinks.length > 0" class="am-about__tail am-about__tail--art">
@@ -327,7 +325,9 @@ watch(mediaId, () => {
             </div>
           </div>
         </header>
+      </LoadSwap>
 
+      <template v-if="card">
         <div v-settle-layout class="am-board">
           <!-- На широком окне панели описания здесь нет: текст ушёл в шапку.
                Обёртка сквозная: плиткой сетка считает саму панель. -->
@@ -336,13 +336,11 @@ watch(mediaId, () => {
               <h3 class="am-h3">Описание</h3>
               <!-- Разметка источника живая: ссылки, спойлеры и начертания рисует
                    компонент, а типографика .am-about остаётся на его корне. -->
-              <RichText v-if="about" class="am-about" :text="about" />
-              <div v-else-if="aboutWait" class="am-about__hold" aria-hidden="true">
-                <span class="am-skeleton am-about__hold-line" />
-                <span class="am-skeleton am-about__hold-line" />
-                <span class="am-skeleton am-about__hold-line am-about__hold-line--short" />
-              </div>
-              <p v-else class="am-dim">Описание отсутствует</p>
+              <LoadSwap>
+                <RichText v-if="about" class="am-about" :text="about" />
+                <LoadingShape v-else-if="aboutWait" kind="lines" label="Загрузка описания" />
+                <p v-else class="am-dim">Описание отсутствует</p>
+              </LoadSwap>
 
               <p v-if="aboutLinks.length > 0" class="am-about__tail">
                 <template v-for="(link, at) in aboutLinks" :key="link.key">
@@ -365,36 +363,27 @@ watch(mediaId, () => {
             :mal-id="card.malId"
             :trailer="card.trailer"
           />
-
-          <div
-            v-if="franchisePending || franchiseRows.length > 0"
-            v-settle-layout
-            class="am-panel am-fran"
-            :aria-busy="franchisePending && franchiseRows.length === 0"
-          >
-            <FranchiseTimeline
-              v-if="franchiseRows.length"
-              :key="mediaId"
-              platform="windows"
-              :rows="franchiseRows"
-              :current="mediaId"
-              :name-of="franchiseName"
-              :status-of="franchiseStatus"
-              :statuses="statusList()"
-              :hint="franchiseHint"
-              :play="franchisePlay"
-              :seen="onPartSeen"
-              :open="openFranchiseWork"
-            />
-            <h3 v-else class="am-h3">Франшиза</h3>
-            <div
-              v-if="!franchiseRows.length && franchisePending"
-              class="am-fran__hold"
-              aria-hidden="true"
-            >
-              <span v-for="row in 3" :key="row" class="am-skeleton" />
+          <LoadSwap>
+            <div v-if="franchiseRows.length" v-settle-layout class="am-panel am-fran">
+              <FranchiseTimeline
+                :key="mediaId"
+                platform="windows"
+                :rows="franchiseRows"
+                :current="mediaId"
+                :name-of="franchiseName"
+                :status-of="franchiseStatus"
+                :statuses="statusList()"
+                :hint="franchiseHint"
+                :play="franchisePlay"
+                :seen="onPartSeen"
+                :open="openFranchiseWork"
+              />
             </div>
-          </div>
+            <div v-else-if="franchisePending" data-wait class="am-panel am-fran" aria-busy="true">
+              <h3 class="am-h3">Франшиза</h3>
+              <LoadingShape kind="story" label="Загрузка франшизы" />
+            </div>
+          </LoadSwap>
 
           <div v-settle-layout class="am-board__folk">
             <PeopleBox :media-id="mediaId" />
@@ -548,16 +537,6 @@ watch(mediaId, () => {
    и вторая колонка оставалась бы дырой. Проверяем панели, а не обёртки. */
 .am-board:not(:has(.am-shots)) .am-fran {
   grid-column: 1 / -1;
-}
-
-.am-fran__hold {
-  display: grid;
-  gap: 8px;
-}
-
-.am-fran__hold > span {
-  height: 45px;
-  border-radius: 4px;
 }
 
 @media (min-width: 1001px) {

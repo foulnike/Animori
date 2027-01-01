@@ -10,8 +10,7 @@ import { seen } from './see-tile'
 import { initSplash } from './splash'
 import { tip } from './tip'
 import { eachEntry, initCollection } from '@/core/collection'
-import { startKodikIndex } from '@/core/kodik-index'
-import { initDatasetNames, updateDatasetNamesInBackground } from '@/core/dataset-names'
+import { prepareFirstHome, startCatalogData } from '../../../../packages/startup/first-home'
 import { hydrateLooks, peekLook, warmLooks } from '@/core/media-looks'
 import { loadCoversFromStore, prefetchCovers, type CoverPair } from '@/core/posters'
 import { loadSettings, settings } from '@/core/settings'
@@ -69,10 +68,15 @@ async function start(): Promise<void> {
   // Перехватчики ставятся до первой отрисовки: сбой монтирования — тоже событие для журнала. Флага им не нужно — пишет ли журнал, решает он сам.
   installGlobalErrorHandlers()
 
-  if (isTauri() && (await needsOnboarding())) {
+  if (isTauri() && (import.meta.env.VITE_ANIMORI_ONBOARDING === '1' || (await needsOnboarding()))) {
     const { assets, showOnboarding } = await import('./onboarding')
+    const preview = prepareFirstHome(async () => {
+      const { warmCalendar } = await import('./screens/home-calendar')
+      await warmCalendar()
+    })
     await waitForIntro()
-    await showOnboarding(root as HTMLElement, assets, dismissBoot)
+    await showOnboarding(root as HTMLElement, assets, dismissBoot, preview.accept)
+    preview.finish()
   }
   // Круг приветствий служит признаком прежнего запуска, поэтому первая запись
   // делается после завершения знакомства.
@@ -104,9 +108,7 @@ async function start(): Promise<void> {
     Logger('ERROR', 'Список не поднялся из снимка', e)
   }
 
-  void initDatasetNames()
-  startKodikIndex()
-  updateDatasetNamesInBackground()
+  startCatalogData()
 
   // Постеры своей полки — после снимка и обликов, потому что адреса лежат там. Ошибка не роняет старт: без картинок приложение работает, просто сетка без сети останется пустой.
   void warmListCovers().catch((e: unknown) => {

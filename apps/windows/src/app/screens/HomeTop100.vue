@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+import LoadingShape from '../../../../../packages/discovery/shelves/LoadingShape.vue'
+
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
-import { fetchShelf, type BriefPage } from '@/api/anilist-catalog'
+import { fetchHomeTop, fetchShelf, type BriefPage } from '@/api/anilist-catalog'
 import { adultAllowed } from '@/core/adult'
 import { getEntry } from '@/core/collection'
 import { peekPlayableMark } from '@/core/playable'
@@ -58,7 +61,7 @@ async function load(page: 1 | 2): Promise<void> {
   busy.value = true
   failed.value = false
   try {
-    const result = await fetchShelf('top', undefined, page)
+    const result = page === 1 ? await fetchHomeTop() : await fetchShelf('top', undefined, page)
     if (result.items.length === 0) throw new Error('Пустой ответ AniList')
     if (page === 1) first.value = result
     else second.value = result
@@ -100,25 +103,26 @@ onMounted(() => {
         Весь рейтинг
       </button>
     </div>
-    <HomeRail v-if="preview.length" label="Топ‑100 AniList">
-      <HomeDiscoveryTile
-        v-for="{ brief, rank } in preview"
-        :key="brief.mediaId"
-        v-seen="() => discovery.seen(brief)"
-        :row="discovery.row(brief)"
-        editable
-        :look="brief"
-        @edit="emit('edit', $event)"
-        :rank="rank"
-        @open="openTitle"
-      />
-    </HomeRail>
-    <button v-else-if="failed" class="am-btn am-btn--text" type="button" @click="load(1)">
-      Загрузить рейтинг снова
-    </button>
-    <p v-else class="am-discovery__note" role="status">
-      {{ busy ? 'Загружаем рейтинг…' : 'Нет тайтлов с текущими настройками.' }}
-    </p>
+    <LoadSwap>
+      <HomeRail v-if="preview.length" label="Топ‑100 AniList">
+        <HomeDiscoveryTile
+          v-for="{ brief, rank } in preview"
+          :key="brief.mediaId"
+          v-seen="() => discovery.seen(brief)"
+          :row="discovery.row(brief)"
+          editable
+          :look="brief"
+          @edit="emit('edit', $event)"
+          :rank="rank"
+          @open="openTitle"
+        />
+      </HomeRail>
+      <button v-else-if="failed" class="am-btn am-btn--text" type="button" @click="load(1)">
+        Загрузить рейтинг снова
+      </button>
+      <LoadingShape v-else-if="busy || !first" label="Загрузка рейтинга" />
+      <p v-else class="am-discovery__note" role="status">Нет тайтлов с текущими настройками.</p>
+    </LoadSwap>
   </section>
 
   <ActionDialog title="Топ‑100 AniList" wide :open="opened" @close="opened = false">
@@ -140,28 +144,26 @@ onMounted(() => {
         Доступно в AniMori
       </button>
     </div>
-    <ul v-if="opened && shown.length" class="am-grid am-discovery-ranking">
-      <HomeDiscoveryTile
-        v-for="{ brief, rank } in shown"
-        :key="brief.mediaId"
-        v-seen="() => discovery.seen(brief)"
-        :row="discovery.row(brief)"
-        editable
-        :look="brief"
-        @edit="emit('edit', $event)"
-        :rank="rank"
-        @open="openTitle"
-      />
-    </ul>
-    <p v-if="busy || checking || !shown.length" class="am-discovery__note" role="status">
-      {{
-        busy
-          ? 'Загружаем рейтинг…'
-          : checking
-            ? 'Проверяем доступность серий…'
-            : 'Нет тайтлов с этими фильтрами.'
-      }}
-    </p>
+    <LoadSwap>
+      <ul v-if="opened && shown.length" class="am-grid am-discovery-ranking">
+        <HomeDiscoveryTile
+          v-for="{ brief, rank } in shown"
+          :key="brief.mediaId"
+          v-seen="() => discovery.seen(brief)"
+          :row="discovery.row(brief)"
+          editable
+          :look="brief"
+          @edit="emit('edit', $event)"
+          :rank="rank"
+          @open="openTitle"
+        />
+      </ul>
+      <LoadingShape v-else-if="busy || checking" kind="grid" label="Загрузка рейтинга" />
+      <p v-else-if="!failed" class="am-discovery__note" role="status">
+        Нет тайтлов с этими фильтрами.
+      </p>
+    </LoadSwap>
+
     <button v-if="failed" class="am-btn am-btn--text" type="button" @click="load(2)">
       Загрузить остальные места
     </button>

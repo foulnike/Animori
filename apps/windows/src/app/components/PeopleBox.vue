@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+import LoadingShape from '../../../../../packages/discovery/shelves/LoadingShape.vue'
+
 import CatalogImage from '../../../../../packages/discovery/shelves/CatalogImage.vue'
 // Люди аниме под карточкой; добыча своя. Окошко человека — в общем слое (person-layer.ts). Длинное слитное имя режется по двум строкам, чтобы не лезло на соседние плитки; целиком — в подсказке.
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
@@ -159,15 +162,15 @@ watch(
 </script>
 
 <template>
-  <div v-if="busy && empty" class="am-panel am-folk">
-    <h3 class="am-h3">Персонажи</h3>
-    <div class="am-rail">
-      <span v-for="at in HOLD_FACES" :key="at" class="am-poster am-skeleton am-face__wait" />
+  <LoadSwap>
+    <div data-wait v-if="busy && empty" class="am-panel am-folk">
+      <h3 class="am-h3">Персонажи</h3>
+      <div class="am-rail">
+        <span v-for="at in HOLD_FACES" :key="at" class="am-poster am-skeleton am-face__wait" />
+      </div>
     </div>
-  </div>
 
-  <template v-else-if="!empty">
-    <div v-if="folk.length > 0" class="am-panel am-folk">
+    <div v-else-if="folk.length > 0" class="am-panel am-folk">
       <h3 class="am-h3">Персонажи</h3>
 
       <HomeRail label="Персонажи" :reset-key="mediaId">
@@ -208,8 +211,13 @@ watch(
         </li>
       </HomeRail>
     </div>
-
-    <div v-if="crew.length > 0" class="am-panel am-folk">
+  </LoadSwap>
+  <LoadSwap>
+    <div v-if="busy && empty" data-wait class="am-panel am-folk">
+      <h3 class="am-h3">Авторы</h3>
+      <LoadingShape kind="crew" label="Загрузка авторов" />
+    </div>
+    <div v-else-if="crew.length > 0" class="am-panel am-folk">
       <div class="am-bar">
         <h3 class="am-h3">Авторы</h3>
         <span class="am-bar__gap" />
@@ -250,7 +258,7 @@ watch(
         </button>
       </div>
     </div>
-  </template>
+  </LoadSwap>
 </template>
 
 <style scoped>
@@ -337,6 +345,7 @@ watch(
 }
 
 .am-face__wait {
+  background: var(--am-fill-2);
   width: var(--am-face);
 }
 

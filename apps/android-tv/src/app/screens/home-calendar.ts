@@ -1,6 +1,7 @@
 // Календарь выхода на Главной: «что выйдет завтра». Неделя календарная, прошедшие дни остаются, день — полка постеров.
 // Две области: «Моё» (список без брошеного) и «Популярное» (верхушка идущих — AniList не умеет «всё, что выходит в мире»).
 
+import { firstCalendar } from '../../../../../packages/startup/first-calendar'
 import { refreshMarks, refreshNames } from '../../../../../packages/discovery/shelves/home-render'
 import { computed, reactive, ref, toRaw, type ComputedRef, type Ref } from 'vue'
 
@@ -608,6 +609,12 @@ function pick(key: number): void {
 }
 
 /** Состояние одно на приложение: знание о неделе переживает уход на другой экран и возврат. */
+const initialSchedule = firstCalendar(
+  load,
+  () => scope.value === 'popular' && todayKey.value === dayStart(Date.now()) && !failed.value,
+)
+export const warmCalendar = initialSchedule.warm
+
 export function useHomeCalendar(): HomeCalendar {
   return {
     busy,
@@ -621,6 +628,6 @@ export function useHomeCalendar(): HomeCalendar {
     hiddenDays,
     pick,
     setScope,
-    load,
+    load: initialSchedule.load,
   }
 }

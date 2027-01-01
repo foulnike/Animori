@@ -350,6 +350,13 @@ async function studioShelfData<T>(
   const cached = await dbGet<MediaCacheRecord<T>>('mediaCache', key).catch(() => null)
   const saved = cached?.data && valid(cached.data) ? cached : null
   if (saved && isFresh(key, saved.ts, LIFE_SHELF_TOP)) return saved.data
+  if (saved && isFreshAt(saved.ts, LIFE_SHELF_TOP * 7)) {
+    void once('refresh-' + key, async () => {
+      const data = await fetch()
+      if (valid(data)) await dbSet('mediaCache', { key, data, ts: Date.now() })
+    }).catch((e) => Logger('WARN', 'Главная: обновление студий отложено', e))
+    return saved.data
+  }
   try {
     const data = await fetch()
     if (!valid(data)) return saved?.data ?? data
@@ -639,12 +646,24 @@ function cardUsable(key: string, record: MediaCacheRecord<MediaCard>): boolean {
 }
 
 /** Карточка со склада или null. Отказ склада — промах, а не поломка показа. */
-async function readCard(mediaId: number): Promise<MediaCard | null> {
+async function readCard(
+  mediaId: number,
+  preview?: (data: MediaCard) => void,
+): Promise<MediaCard | null> {
   const key = cardKey(mediaId)
 
   try {
     const record = await dbGet<MediaCacheRecord<MediaCard>>('mediaCache', key)
-    if (!record || !cardUsable(key, record)) return null
+    if (!record || record.data?.mediaId !== mediaId) return null
+    if (!cardUsable(key, record)) {
+      if (
+        isFreshAt(record.ts, LIFE_CARD_FINISHED * 4) &&
+        Array.isArray(record.data.studios) &&
+        Array.isArray(record.data.genres)
+      )
+        preview?.(record.data)
+      return null
+    }
 
     return record.data
   } catch (e) {
@@ -796,10 +815,13 @@ function briefOrNull(item: BriefReply | null | undefined): MediaBrief | null {
 /**
  * Подробности одного тайтла: склад, затем сеть; запрос без ключа — личного в ответе больше нет. Возврат к уже открытому тайтлу («назад» или ссылка франшизы) сети не касается.
  */
-export async function fetchMediaCard(mediaId: number): Promise<MediaCard | null> {
+export async function fetchMediaCard(
+  mediaId: number,
+  preview?: (data: MediaCard) => void,
+): Promise<MediaCard | null> {
   if (!Number.isFinite(mediaId) || mediaId <= 0) return null
 
-  const stored = await readCard(mediaId)
+  const stored = await readCard(mediaId, preview)
   if (stored !== null) {
     // Пара номеров со склада тоже годится: она не меняется никогда.
     rememberMalId(stored.mediaId, stored.malId)
@@ -808,12 +830,30 @@ export async function fetchMediaCard(mediaId: number): Promise<MediaCard | null>
   }
 
   // Два экрана открывают один тайтл разом на возврате назад и по ссылке франшизы: второй ждёт первого, а не шлёт свой запрос.
-  return once(cardKey(mediaId), () => loadCard(mediaId))
+  try {
+    return await once(cardKey(mediaId), () => loadCard(mediaId))
+  } catch (e) {
+    // Клик мог присоединиться к отменённому прогреву.
+    if (!(e instanceof DOMException && e.name === 'AbortError')) throw e
+    return once(cardKey(mediaId), () => loadCard(mediaId))
+  }
 }
 
 /** Сетевая часть карточки: ответ, разбор и запись на склад. */
-async function loadCard(mediaId: number): Promise<MediaCard | null> {
-  const reply = await anilistQuery<CardReply>(CARD_QUERY, { id: mediaId })
+export async function preloadCard(mediaId: number, signal: AbortSignal) {
+  if ((await readCard(mediaId)) || signal.aborted) return
+  await once(cardKey(mediaId), () => loadCard(mediaId, signal))
+}
+
+async function loadCard(mediaId: number, signal?: AbortSignal): Promise<MediaCard | null> {
+  const reply = await anilistQuery<CardReply>(
+    CARD_QUERY,
+    { id: mediaId },
+    false,
+    0,
+    signal ? 'idle' : 'interactive',
+    signal,
+  )
 
   const media = reply.data?.Media
   if (!media || typeof media.id !== 'number') {
@@ -908,11 +948,17 @@ export async function searchMedia(word: string, page = 1): Promise<SearchPage | 
 
 /** Сетевая часть поиска: ответ, разбор и память страницы. */
 async function loadSearch(asked: string, page: number, key: string): Promise<SearchPage | null> {
-  const reply = await anilistQuery<SearchReply>(SEARCH_QUERY, {
-    word: asked,
-    page,
-    perPage: SEARCH_PAGE_SIZE,
-  })
+  const reply = await anilistQuery<SearchReply>(
+    SEARCH_QUERY,
+    {
+      word: asked,
+      page,
+      perPage: SEARCH_PAGE_SIZE,
+    },
+    false,
+    0,
+    'interactive',
+  )
 
   const found = reply.data?.Page
   if (!found || !Array.isArray(found.media)) {

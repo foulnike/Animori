@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCardIntent } from '../../../../../packages/discovery/shelves/card-intent'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
 import ArtworkImage from '../../../../../packages/discovery/shelves/ArtworkImage.vue'
 import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
@@ -9,6 +10,7 @@ import { releaseWord, soonWord, statusGlyph, statusWord } from '../labels'
 
 const props = withDefaults(
   defineProps<{
+    previewId?: number
     title: string
     facts?: string
     cover?: string | null
@@ -29,6 +31,7 @@ const props = withDefaults(
     editable?: boolean
   }>(),
   {
+    previewId: 0,
     facts: '',
     cover: null,
     color: null,
@@ -61,6 +64,7 @@ function barWidth(): string {
 function barHint(): string {
   return props.own === null ? `Пройдено ${barWidth()}` : `Пройдено: ${props.own}`
 }
+const intent = useCardIntent(() => props.previewId, 0)
 </script>
 
 <template>
@@ -68,7 +72,14 @@ function barHint(): string {
     class="am-row"
     :class="{ 'am-row--art': art, 'am-row--bar': done > 0, 'am-row--edit': editable }"
   >
-    <button v-tip="title" class="am-row__hit" type="button" @click="emit('open')">
+    <button
+      v-tip="title"
+      class="am-row__hit"
+      @pointerdown="intent.start"
+      @pointercancel="intent.cancel"
+      type="button"
+      @click="emit('open')"
+    >
       <span v-if="art" class="am-row__art am-row__art--empty am-poster" aria-hidden="true">
         <ArtworkImage :src="cover">
           <template #placeholder="{ pending }">

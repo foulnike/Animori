@@ -146,13 +146,14 @@ async function fetchShikiShots(
 export async function fetchMediaShots(
   mediaId: number,
   malId: number | null,
+  preview?: (data: MediaShots) => void,
 ): Promise<MediaShots | null> {
   if (mediaId <= 0) return null
 
   const pending = pendingShots.get(mediaId)
   if (pending) return pending
 
-  const task = fetchMediaShotsAttempt(mediaId, malId)
+  const task = fetchMediaShotsAttempt(mediaId, malId, preview)
   pendingShots.set(mediaId, task)
   try {
     return await task
@@ -164,12 +165,20 @@ export async function fetchMediaShots(
 async function fetchMediaShotsAttempt(
   mediaId: number,
   malId: number | null,
+  preview?: (data: MediaShots) => void,
 ): Promise<MediaShots | null> {
   const key = `${CACHE_PREFIX}${mediaId}#${SHAPE}`
 
   try {
     const stored = await dbGet<MediaCacheRecord<MediaShots>>('mediaCache', key)
     if (stored && isFresh(key, stored.ts, LIFE_SHOTS)) return stored.data
+    if (
+      stored &&
+      isFresh(key, stored.ts, LIFE_SHOTS * 3) &&
+      Array.isArray(stored.data?.shots) &&
+      Array.isArray(stored.data?.clips)
+    )
+      preview?.(stored.data)
   } catch (e) {
     Logger('WARN', `Кадры ${mediaId}: склад не прочитался`, e)
   }

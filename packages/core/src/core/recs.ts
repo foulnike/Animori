@@ -1,5 +1,5 @@
 // Рекомендации главной: профиль вкуса, советы «по мотивам», лента подбора и список «не интересует».
-// Кэш — в памяти запуска; полки добирают ровно нужное число плиток, отбор показа идёт на выдаче.
+// Снимки и запас в памяти проходят отбор заново при каждой выдаче.
 
 import { Bridge } from '@/bridge'
 import type { MediaBrief } from '../api/anilist-media'
@@ -11,6 +11,7 @@ import {
   fetchRecsFor,
   fetchShelf,
   fetchShelfPack,
+  readHomeShelf,
   fetchTags,
   type BriefPage,
   type CatalogPick,
@@ -21,7 +22,9 @@ import {
 import { Logger } from '../utils/logger'
 import { adultAllowed, adultMode, keepAllowed } from './adult'
 import { buildTaste, families, sampleTaste, type Taste } from './preferences'
-import { getEntry } from './collection'
+import { dbGet, dbSet } from './db'
+import type { MediaCacheRecord } from './types'
+import { currentUserId, getEntry } from './collection'
 import { selectEntries } from './collection-view'
 
 const SEED_COUNT = 2
@@ -69,7 +72,7 @@ interface Stock {
   /** Каталог кончился: добирать нечего. */
   over: boolean
   /** Страница выборки по номеру. Номер идёт от единицы и растёт подряд. */
-  more: (page: number) => Promise<BriefPage>
+  more: (page: number, needed: () => boolean) => Promise<BriefPage>
 }
 
 /** Запасы полок этого запуска: одна полка — один запас на весь сеанс. */
@@ -256,9 +259,9 @@ function catalogStock(kind: PackKind): Stock {
     raw: [],
     page: 0,
     over: false,
-    async more(page) {
+    async more(page, needed) {
       if (page === 1) return (await loadPack())[kind]
-      return await fetchShelf(kind, undefined, page)
+      return await fetchShelf(kind, undefined, page, needed)
     },
   }
 }
@@ -268,11 +271,11 @@ function tasteStock(taste: Taste): Stock {
     raw: [],
     page: 0,
     over: false,
-    async more(page) {
+    async more(page, needed) {
       if (!taste.genres.length) return { items: [], hasNext: false }
-      const sources = [fetchShelf('genre', taste.genres, page)]
+      const sources = [fetchShelf('genre', taste.genres, page, needed)]
       if (taste.tags.length)
-        sources.push(fetchFeed({ ...emptyPick(), tags: taste.tags, sort: 'popular' }, page))
+        sources.push(fetchFeed({ ...emptyPick(), tags: taste.tags, sort: 'popular' }, page, needed))
       const pages = await Promise.allSettled(sources)
       const good = pages.flatMap((p) => (p.status === 'fulfilled' ? [p.value] : []))
       if (!good.length) throw new Error('Нет ответа каталога')
@@ -288,13 +291,14 @@ function motifStock(taste: Taste): Stock {
     page: 0,
     over: false,
     bonus,
-    async more(page) {
+    async more(page, needed) {
       const seeds = taste.seeds.slice((page - 1) * SEED_COUNT, page * SEED_COUNT)
       const packs = await Promise.all(
         seeds.map(async (seed) => {
           try {
-            return await fetchRecsFor(seed.id)
+            return await fetchRecsFor(seed.id, needed)
           } catch (e) {
+            if (!needed()) throw e
             Logger('WARN', 'Не удалось получить похожие аниме', e)
             return []
           }
@@ -333,13 +337,27 @@ function stockOf(name: ShelfName, taste?: Taste): Stock {
 }
 
 /** Берёт в запас следующую страницу. false — добрать не удалось. */
-async function grow(stock: Stock): Promise<boolean> {
+const growing = new WeakMap<Stock, { active: Set<() => boolean>; task: Promise<boolean> }>()
+function grow(stock: Stock, needed: () => boolean) {
+  const running = growing.get(stock)
+  if (running) {
+    running.active.add(needed)
+    return running.task
+  }
+  const active = new Set([needed])
+  const task = growPage(stock, () => Array.from(active).some((test) => test())).finally(() =>
+    growing.delete(stock),
+  )
+  growing.set(stock, { active, task })
+  return task
+}
+async function growPage(stock: Stock, needed: () => boolean): Promise<boolean> {
   if (stock.over) return false
 
   const page = stock.page + 1
 
   try {
-    const got = await stock.more(page)
+    const got = await stock.more(page, needed)
     stock.page = page
     if (!got.hasNext) stock.over = true
 
@@ -365,6 +383,8 @@ export async function shelfFill(
   name: ShelfName,
   want: number,
   excluded: ReadonlySet<number> = new Set(),
+  active: () => boolean = () => true,
+  minimum = want,
 ): Promise<MediaBrief[]> {
   const pending = name === 'taste' || name === 'motif' ? preferences() : undefined
   const taste = pending ? await pending : undefined
@@ -375,12 +395,101 @@ export async function shelfFill(
     return taste ? ranked(items, taste, stock.bonus) : items
   }
   let out = await candidates()
-  for (let attempt = 0; out.length < want && attempt < SHELF_TRIES; attempt++) {
-    if (!(await grow(stock))) break
+  for (let attempt = 0; out.length < minimum && attempt < SHELF_TRIES && active(); attempt++) {
+    if (!(await grow(stock, active))) break
     out = await candidates()
   }
 
   return out.slice(0, want)
+}
+
+// Снимок хранит только кандидатов. Статусы, возраст и скрытые тайтлы проверяем заново.
+export async function homeShelf(
+  name: ShelfName,
+  size: number,
+  reserve: number,
+  active: () => boolean,
+  show: (rows: MediaBrief[]) => void,
+) {
+  const key = 'HOME1_' + name
+  const personal = name === 'taste' || name === 'motif'
+  const owner = personal ? currentUserId() : null
+  const signature = personal
+    ? JSON.stringify(
+        sampleTaste(selectEntries({ hideAdult: true })).map((e) => [
+          e.mediaId,
+          e.status,
+          e.score10,
+        ]),
+      )
+    : ''
+  type Saved = { owner: number | null; signature: string; rows: MediaBrief[] }
+  const current = () => active() && (!personal || owner === currentUserId())
+  let published = false
+  const started = performance.now()
+  function publish(rows: MediaBrief[], source: string) {
+    if (!current() || !rows.length) return
+    if (!published)
+      Logger('DB', 'Главная: первая выдача', {
+        name,
+        source,
+        ms: Math.round(performance.now() - started),
+      })
+    published = true
+    show(rows)
+  }
+  const restore = dbGet<MediaCacheRecord<Saved>>('mediaCache', key)
+    .then(async (record) => {
+      if (!record || published || !current() || !(Date.now() - record.ts < 86400000)) return
+      const saved = record.data
+      if (saved?.owner !== owner || saved.signature !== signature || !Array.isArray(saved.rows))
+        return
+      const rows = await visible(
+        saved.rows.filter((row) => row && row.mediaId > 0 && typeof row.isAdult === 'boolean'),
+      )
+      if (!published) publish(rows, 'cache')
+    })
+    .catch(() => undefined)
+  if (!personal && !stocks.get(name)?.raw.length) {
+    void restore
+      .then(async () => {
+        if (published || !current()) return
+        const cached = await readHomeShelf(name)
+        if (!cached || published || !current()) return
+        const rows = await visible(cached.items)
+        if (!published) publish(rows.slice(0, reserve), 'catalog')
+      })
+      .catch(() => undefined)
+  }
+  const first = await shelfFill(name, reserve, new Set(), current, size)
+  if (first.length) publish(first, 'first')
+  else await restore
+  if (!current() || !first.length) return
+  // Резерв собирается независимо от готовности остальных полок и ленты.
+  const full =
+    first.length >= reserve || first.length < size
+      ? Promise.resolve(first)
+      : shelfFill(name, reserve, new Set(), current)
+  void full
+    .then(async (rows) => {
+      if (!current() || !rows.length) return
+      if (
+        rows.length !== first.length ||
+        rows.some((row, i) => row.mediaId !== first[i]?.mediaId)
+      ) {
+        const ids = new Set(first.map((row) => row.mediaId))
+        const available = new Set(rows.map((row) => row.mediaId))
+        publish(
+          [
+            ...first.filter((row) => available.has(row.mediaId)),
+            ...rows.filter((row) => !ids.has(row.mediaId)),
+          ],
+          'reserve',
+        )
+      }
+      await dbSet('mediaCache', { key, ts: Date.now(), data: { owner, signature, rows } })
+    })
+    .catch((e) => Logger('WARN', 'Главная: резерв не сохранён', e))
 }
 
 /** Дедупликация уже набранных полок: порядок `names` задаёт, где тайтл подходит лучше.
@@ -474,6 +583,7 @@ export async function feedMore(
   run: FeedRun,
   want: number,
   excluded: ReadonlySet<number> = new Set(),
+  active: () => boolean = () => true,
 ): Promise<MediaBrief[]> {
   // Остаток прежнего захода идёт вперед сети: он уже отобран и проверен.
   const profile =
@@ -506,10 +616,18 @@ export async function feedMore(
     const spare = [...(stocks.get('taste')?.raw ?? []), ...(stocks.get('motif')?.raw ?? [])]
     await append(spare.filter((t) => (t.averageScore ?? 0) >= 72))
   }
-  for (let attempt = 0; attempt < FEED_TRIES && !run.over && out.length < want; attempt++) {
+  for (
+    let attempt = 0;
+    attempt < FEED_TRIES && active() && !run.over && out.length < want;
+    attempt++
+  ) {
     const page = run.page + 1
     try {
-      const reply = await fetchFeed(taste ? { ...run.pick, sort: 'popular' } : run.pick, page)
+      const reply = await fetchFeed(
+        taste ? { ...run.pick, sort: 'popular' } : run.pick,
+        page,
+        active,
+      )
       await append(reply.items)
       run.page = page
       run.over = !reply.hasNext

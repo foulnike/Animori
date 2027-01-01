@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vPosterLoad } from '../../../../../packages/discovery/shelves/poster-load'
 import { isDefaultArt } from '../../../../../packages/discovery/shelves/catalog-art'
 import MissingArt from '../../../../../packages/discovery/shelves/MissingArt.vue'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
@@ -13,7 +14,9 @@ import { soonHint, soonWord, statusList } from '../labels'
 import TileMark from '../../../../../packages/discovery/shelves/TileMark.vue'
 import SakuraBloom from './SakuraBloom.vue'
 
+import { useCardIntent } from '../../../../../packages/discovery/shelves/card-intent'
 interface Props {
+  previewId?: number
   deferArt?: boolean
   listStatus?: string | null
   title: string
@@ -52,6 +55,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  previewId: 0,
   listStatus: null,
   facts: '',
   cover: null,
@@ -109,6 +113,10 @@ const playHint = computed(() =>
       ? 'Можно посмотреть'
       : 'Нет в каталоге',
 )
+const intent = useCardIntent(() => props.previewId, 500)
+function revealPoster(event: Event) {
+  if (event.currentTarget instanceof HTMLImageElement) event.currentTarget.classList.add('is-ready')
+}
 </script>
 
 <template>
@@ -124,6 +132,8 @@ const playHint = computed(() =>
     <button
       v-tip="title"
       class="am-tile__hit"
+      @focus="intent.start"
+      @blur="intent.cancel"
       type="button"
       :data-am-focus-id="focusId ?? undefined"
       @click="emit('open')"
@@ -133,9 +143,10 @@ const playHint = computed(() =>
           <img
             v-if="cover && !isDefaultArt(cover) && !imageFailed"
             class="am-tile__img"
-            :src="cover"
+            :key="cover"
+            v-poster-load.tv="cover"
+            @load="revealPoster"
             alt=""
-            loading="lazy"
             decoding="async"
             @error="imageFailed = true"
           />
@@ -311,6 +322,15 @@ const playHint = computed(() =>
   color: var(--am-accent);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .am-tile__img:where(:not(.am-lite *)) {
+    opacity: 0;
+    transition: opacity 180ms ease-out;
+  }
+  .am-tile__img.is-ready {
+    opacity: 1;
+  }
+}
 .am-tile__img {
   width: 100%;
   height: 100%;

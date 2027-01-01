@@ -408,6 +408,7 @@ watch(studioId, () => {
       <!-- Отметка показа на каждой плитке: только о попавших в окно спрашиваются источники видео. -->
       <ul v-else class="am-grid am-studio-grid">
         <MediaTile
+          :preview-id="row.mediaId"
           v-for="row in rows"
           :key="row.mediaId"
           v-seen="() => onTileSeen(row.mediaId)"

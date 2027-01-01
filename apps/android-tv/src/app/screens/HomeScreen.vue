@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+import LoadingShape from '../../../../../packages/discovery/shelves/LoadingShape.vue'
+
 import { refreshNames, useHomeArt } from '../../../../../packages/discovery/shelves/home-render'
 import HomeArtCredit from '../../../../../packages/discovery/HomeArtCredit.vue'
 import { vFlow } from '../../../../../packages/discovery/selection-motion'
@@ -50,7 +53,7 @@ import {
   hideRec,
   newFeed,
   recommendationKey,
-  shelfFill,
+  homeShelf,
   type ShelfName,
 } from '@/core/recs'
 import type { SnapshotEntry } from '@/core/snapshot'
@@ -112,7 +115,6 @@ const TITLE_DEPTH = 12
 const TITLE_CHUNK = 6
 
 /** Сколько заглушек держать на время подъёма снимка. */
-const HOLD_COUNT = 7
 
 /** Ниже этого числа плиток полка не показывается: огрызок из одной-двух картинок после чистки повторов выглядит ошибкой загрузки. */
 const SHELF_MIN = 3
@@ -171,6 +173,13 @@ const busy = ref(true)
 const trouble = ref('')
 const ownRows = ref<Row[]>([])
 const recs = ref<Shelf[]>([])
+const pendingShelves = ref(new Set<string>())
+const slotsForHome = computed(() =>
+  shelfDefs().map((def) => {
+    const loaded = recs.value.find((row) => row.key === def.key)
+    return { ...def, rows: loaded?.rows ?? [], pending: pendingShelves.value.has(def.key) }
+  }),
+)
 const recsPending = ref(false)
 const sheetOpen = ref(false)
 const feedRows = ref<TileRow[]>([])
@@ -746,18 +755,26 @@ function loadRecs(): void {
   staged.clear()
   recs.value = []
   activeDefs = shelfDefs()
+  pendingShelves.value = new Set(activeDefs.map((def) => def.key))
   recsPending.value = activeDefs.length > 0
 
   const tasks = activeDefs.map((def) =>
-    shelfFill(def.key as ShelfName, SHELF_FETCH)
-      .then((items) => {
-        if (mine !== recsRun || items.length === 0) return
+    homeShelf(
+      def.key as ShelfName,
+      SHELF_SIZE,
+      SHELF_FETCH,
+      () => mine === recsRun,
+      (items) => {
         staged.set(def.key, items)
         queuePublish(mine)
         void warmRecShelf(mine, def.key)
-      })
+      },
+    )
       .catch((e) => {
         Logger('WARN', `Главная: полка «${def.key}» не доехала`, e)
+      })
+      .finally(() => {
+        if (mine === recsRun) pendingShelves.value.delete(def.key)
       }),
   )
 
@@ -783,7 +800,7 @@ async function growFeed(mine: number): Promise<void> {
     if (mine !== feedRun) return
     const reserved = new Set(recs.value.flatMap((shelf) => shelf.rows.map((row) => row.mediaId)))
     for (const id of hiddenIds.value) reserved.add(id)
-    const got = await feedMore(run, want, reserved)
+    const got = await feedMore(run, want, reserved, () => mine === feedRun)
     if (mine !== feedRun) return
 
     // Обложки приехали вместе с ответом: кладём их в общую память даром, иначе списки и карточки полезут за тем же второй раз.
@@ -908,6 +925,13 @@ function openTonightAnime(id: number) {
 }
 
 function open(mediaId: number): void {
+  for (const rows of staged.values()) {
+    const brief = rows.find((item) => item.mediaId === mediaId)
+    if (brief) {
+      rememberBrief(brief)
+      break
+    }
+  }
   navigate('media', { id: String(mediaId) })
 }
 
@@ -1140,6 +1164,7 @@ watch(feedKey, () => {
 
       <ul class="am-rail" data-am-row aria-label="Продолжаю смотреть">
         <MediaTile
+          :preview-id="row.mediaId"
           v-for="row in ownRows"
           :key="row.mediaId"
           v-seen="() => onTileSeen(row.mediaId)"
@@ -1230,161 +1255,172 @@ watch(feedKey, () => {
           </button>
         </div>
       </SettingsSheet>
-      <p v-if="calendarBusy && (calendarDay?.rows.length ?? 0) === 0" class="am-cal__note">
-        Загрузка расписания…
-      </p>
+      <LoadSwap>
+        <LoadingShape v-if="calendarBusy && !dayRows.length" label="Загрузка расписания" />
 
-      <p v-else-if="calendarFailed" class="am-cal__note">
-        Расписание не загрузилось. Для повторной загрузки нужно подключение к сети.
-      </p>
+        <p v-else-if="calendarFailed" class="am-cal__note">
+          Расписание не загрузилось. Для повторной загрузки нужно подключение к сети.
+        </p>
 
-      <!-- День — полка постеров в один ряд с боковой прокруткой, а не список строк. Час и номер серии ушли
+        <!-- День — полка постеров в один ряд с боковой прокруткой, а не список строк. Час и номер серии ушли
      в подпись под названием. Метку доступности календарь добывает сам, всем днём разом.
      data-am-row: прыжок между полками вверх-вниз встаёт на крайний левый постер (dpad.ts). -->
-      <ul
-        v-else-if="dayRows.length > 0"
-        class="am-rail am-cal__rail"
-        data-am-row
-        aria-label="Выход серий"
-      >
-        <MediaTile
-          v-for="row in dayRows"
-          :key="row.key"
-          :focus-id="row.mediaId"
-          :title="row.title"
-          :facts="row.facts"
-          :cover="row.cover"
-          :color="row.color"
-          :play="row.play"
-          :adult="row.adult"
-          :regulated="row.regulated"
-          :list-status="row.listStatus"
-          :score="row.score"
-          :own="row.own"
-          :done="row.done"
-          :ongoing="row.ongoing"
-          :soon="row.soon"
-          @open="open(row.mediaId)"
-        />
-      </ul>
+        <ul
+          v-else-if="dayRows.length > 0"
+          class="am-rail am-cal__rail"
+          data-am-row
+          aria-label="Выход серий"
+        >
+          <MediaTile
+            :preview-id="row.mediaId"
+            v-for="row in dayRows"
+            :key="row.key"
+            :focus-id="row.mediaId"
+            :title="row.title"
+            :facts="row.facts"
+            :cover="row.cover"
+            :color="row.color"
+            :play="row.play"
+            :adult="row.adult"
+            :regulated="row.regulated"
+            :list-status="row.listStatus"
+            :score="row.score"
+            :own="row.own"
+            :done="row.done"
+            :ongoing="row.ongoing"
+            :soon="row.soon"
+            @open="open(row.mediaId)"
+          />
+        </ul>
 
-      <!-- Пустой день — тоже пустое состояние, и знак у него тот же, что у крупных: лист календаря. -->
-      <p v-else class="am-cal__note am-cal__note--none">
-        <span class="am-cal__mark"><EmptyMark name="calendar" /></span>
-        <span>В этот день ничего не выходит</span>
-      </p>
+        <!-- Пустой день — тоже пустое состояние, и знак у него тот же, что у крупных: лист календаря. -->
+        <p v-else class="am-cal__note am-cal__note--none">
+          <span class="am-cal__mark"><EmptyMark name="calendar" /></span>
+          <span>В этот день ничего не выходит</span>
+        </p>
+      </LoadSwap>
     </section>
     <HomeStudios v-if="!picked && stage >= 3" v-model:studio-id="lastStudio" @open="open" />
     <HomeTop100 v-if="!picked && stage >= 5" @open="open" />
 
-    <div v-if="busy || stage < 6" class="am-shelf">
-      <ul class="am-rail">
-        <li v-for="n in HOLD_COUNT" :key="n" class="am-hold">
-          <span class="am-skeleton am-hold__art" />
-          <span class="am-skeleton am-hold__line" />
-        </li>
-      </ul>
-    </div>
+    <LoadingShape v-if="busy || stage < 6" class="am-shelf" label="Загрузка полок" />
 
     <template v-else>
       <!-- v-seen на плитке: метку доступности спрашиваем только про то, что попало в окно.
      Карусель едет вбок, и её хвост не виден вовсе, пока туда не прокрутят. -->
-      <section
-        v-for="shelf in recs.slice(0, stage - 5)"
-        :key="shelf.key"
-        v-near-shelf="shelf.key"
-        class="am-shelf"
-      >
-        <div class="am-bar">
-          <h2 class="am-h2 am-shelf-heading">{{ shelf.title }}</h2>
-        </div>
-
-        <ul class="am-rail" data-am-row :aria-label="shelf.title">
-          <MediaTile
-            v-for="row in shelf.rows"
-            :defer-art="!artReady.has(shelf.key)"
-            :key="row.mediaId"
-            v-seen="() => onTileSeen(row.mediaId)"
-            :title="row.title"
-            :facts="row.facts"
-            :cover="row.cover"
-            :color="row.color"
-            :score="row.score"
-            :list-status="row.listStatus"
-            :ongoing="row.ongoing"
-            :repeat="row.repeat"
-            :note="row.note"
-            :own="row.own"
-            :done="row.done"
-            :soon="row.soon"
-            :play="row.play"
-            :adult="row.adult"
-            :regulated="row.regulated"
-            :focus-id="row.mediaId"
-            hidable
-            @open="open(row.mediaId)"
-            @hide="hideOne(row.mediaId)"
-          />
-        </ul>
-      </section>
+      <template v-for="shelf in slotsForHome.slice(0, stage - 5)" :key="shelf.key">
+        <LoadSwap>
+          <section
+            v-if="shelf.pending || shelf.rows.length"
+            :data-wait="!shelf.rows.length ? '' : undefined"
+            v-near-shelf="shelf.key"
+            class="am-shelf"
+          >
+            <div class="am-bar">
+              <h2 class="am-h2 am-shelf-heading">{{ shelf.title }}</h2>
+            </div>
+            <LoadSwap>
+              <LoadingShape v-if="!shelf.rows.length" :label="shelf.title" />
+              <ul class="am-rail" data-am-row v-else :aria-label="shelf.title">
+                <MediaTile
+                  :preview-id="row.mediaId"
+                  v-for="row in shelf.rows"
+                  :defer-art="!artReady.has(shelf.key)"
+                  :key="row.mediaId"
+                  v-seen="() => onTileSeen(row.mediaId)"
+                  :title="row.title"
+                  :facts="row.facts"
+                  :cover="row.cover"
+                  :color="row.color"
+                  :score="row.score"
+                  :list-status="row.listStatus"
+                  :ongoing="row.ongoing"
+                  :repeat="row.repeat"
+                  :note="row.note"
+                  :own="row.own"
+                  :done="row.done"
+                  :soon="row.soon"
+                  :play="row.play"
+                  :adult="row.adult"
+                  :regulated="row.regulated"
+                  :focus-id="row.mediaId"
+                  hidable
+                  @open="open(row.mediaId)"
+                  @hide="hideOne(row.mediaId)"
+                />
+              </ul>
+            </LoadSwap>
+          </section>
+        </LoadSwap>
+      </template>
 
       <!-- Лента подбора: тот же вид плиток, но сеткой и без конца. -->
-      <section v-if="feedShown && stage >= 6 + recs.length" v-near-shelf="'feed'" class="am-shelf">
-        <div class="am-bar">
-          <h2 class="am-h2 am-shelf-heading">{{ feedTitle }}</h2>
-        </div>
-
-        <ul v-if="feedRows.length > 0" class="am-grid" data-am-row>
-          <MediaTile
-            v-for="row in feedRows"
-            v-memo="[row, row.title, row.play, picked, artReady.has('feed')]"
-            :defer-art="!picked && !artReady.has('feed')"
-            :key="row.mediaId"
-            v-seen="() => onTileSeen(row.mediaId)"
-            :title="row.title"
-            :facts="row.facts"
-            :cover="row.cover"
-            :color="row.color"
-            :score="row.score"
-            :list-status="row.listStatus"
-            :ongoing="row.ongoing"
-            :repeat="row.repeat"
-            :note="row.note"
-            :own="row.own"
-            :done="row.done"
-            :soon="row.soon"
-            :play="row.play"
-            :adult="row.adult"
-            :regulated="row.regulated"
-            :focus-id="row.mediaId"
-            hidable
-            @open="open(row.mediaId)"
-            @hide="hideOne(row.mediaId)"
-          />
-        </ul>
-
-        <ul v-else-if="feedBusy" class="am-grid">
-          <li v-for="n in HOLD_COUNT" :key="n" class="am-hold">
-            <span class="am-skeleton am-hold__art" />
-            <span class="am-skeleton am-hold__line" />
-          </li>
-        </ul>
-
-        <div v-else class="am-empty">
-          <span class="am-empty__mark"><EmptyMark name="sieve" /></span>
-          <span>Нет результатов</span>
-
-          <div class="am-empty__acts">
-            <button class="am-btn" type="button" @click="resetPick">Сбросить фильтры</button>
+      <LoadSwap>
+        <section
+          :data-wait="feedBusy && !feedRows.length ? '' : undefined"
+          v-if="feedShown && stage >= 6 + recs.length"
+          v-near-shelf="'feed'"
+          class="am-shelf"
+        >
+          <div class="am-bar">
+            <h2 class="am-h2 am-shelf-heading">{{ feedTitle }}</h2>
           </div>
-        </div>
+          <LoadSwap>
+            <ul v-if="feedRows.length > 0" class="am-grid" data-am-row>
+              <MediaTile
+                :preview-id="row.mediaId"
+                v-for="row in feedRows"
+                v-memo="[row, row.title, row.play, picked, artReady.has('feed')]"
+                :defer-art="!picked && !artReady.has('feed')"
+                :key="row.mediaId"
+                v-seen="() => onTileSeen(row.mediaId)"
+                :title="row.title"
+                :facts="row.facts"
+                :cover="row.cover"
+                :color="row.color"
+                :score="row.score"
+                :list-status="row.listStatus"
+                :ongoing="row.ongoing"
+                :repeat="row.repeat"
+                :note="row.note"
+                :own="row.own"
+                :done="row.done"
+                :soon="row.soon"
+                :play="row.play"
+                :adult="row.adult"
+                :regulated="row.regulated"
+                :focus-id="row.mediaId"
+                hidable
+                @open="open(row.mediaId)"
+                @hide="hideOne(row.mediaId)"
+              />
+            </ul>
 
-        <div v-if="!feedDone && feedRows.length > 0" class="am-more">
-          <button class="am-btn am-btn--soft" type="button" :disabled="feedBusy" @click="onMore">
-            {{ feedBusy ? 'Загрузка…' : 'Показать ещё' }}
-          </button>
-        </div>
-      </section>
+            <LoadingShape v-else-if="feedBusy" kind="grid" label="Загрузка рекомендаций" />
+
+            <div v-else class="am-empty">
+              <span class="am-empty__mark"><EmptyMark name="sieve" /></span>
+              <span>Нет результатов</span>
+
+              <div class="am-empty__acts">
+                <button class="am-btn" type="button" @click="resetPick">Сбросить фильтры</button>
+              </div>
+            </div>
+          </LoadSwap>
+
+          <div v-if="!feedDone && feedRows.length > 0" class="am-more">
+            <button class="am-btn am-btn--soft" type="button" :disabled="feedBusy" @click="onMore">
+              <span
+                v-if="feedBusy"
+                class="am-skeleton"
+                style="display: block; width: 7em; height: 1em"
+                role="status"
+                aria-label="Загрузка"
+              /><span v-else>Показать ещё</span>
+            </button>
+          </div>
+        </section>
+      </LoadSwap>
 
       <div
         v-if="!recsPending && !feedShown && ownRows.length === 0 && recs.length === 0"
@@ -1689,17 +1725,6 @@ watch(feedKey, () => {
 
 .am-rail {
   justify-content: start;
-}
-
-.am-hold {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.am-hold__art {
-  display: block;
-  aspect-ratio: 2 / 3;
 }
 
 .am-hold__line {

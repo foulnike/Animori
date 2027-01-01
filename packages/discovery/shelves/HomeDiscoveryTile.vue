@@ -22,6 +22,7 @@ const tile = computed(() => {
 
 <template>
   <MediaTile
+    :preview-id="row.mediaId"
     v-bind="tile.fields"
     v-on="pressEvents({ mediaId: row.mediaId, title: row.title, adult: row.adult, look })"
     :focus-id="tile.mediaId"

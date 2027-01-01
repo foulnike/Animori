@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+import LoadingShape from '../../../../../packages/discovery/shelves/LoadingShape.vue'
+
 import { computed, ref, shallowRef, watch } from 'vue'
 
 import {
@@ -115,38 +118,40 @@ watch(selected, (studio) => {
 <template>
   <section v-seen="seen" class="am-discovery am-home-studios" aria-labelledby="am-home-studios">
     <h2 id="am-home-studios" class="am-h2 am-shelf-heading">Студии</h2>
-    <HomeRail v-if="studios.length" class="am-home-studios__logos" label="Студии">
-      <li v-for="studio in studios" :key="studio.studioId">
-        <button
-          type="button"
-          class="am-home-studios__studio"
-          :aria-pressed="selected?.studioId === studio.studioId"
-          @click="selected = studio"
-        >
-          <span class="am-home-studios__mark">
-            <ArtworkImage
-              v-if="logo(studio)"
-              class="am-home-studios__logo"
-              :src="logo(studio)"
-              @failed="failedLogos.add(studio.studioId)"
-            />
-            <span v-else class="am-home-studios__monogram" aria-hidden="true">{{
-              studio.name.slice(0, 2).toUpperCase()
-            }}</span>
-          </span>
-          <span class="am-home-studios__name">{{ studio.name }}</span>
-        </button>
-      </li>
-    </HomeRail>
-    <button
-      v-else-if="studiosFailed"
-      class="am-btn am-btn--text"
-      type="button"
-      @click="loadStudios"
-    >
-      Загрузить студии снова
-    </button>
-    <p v-else class="am-discovery__note" role="status">Загружаем студии…</p>
+    <LoadSwap>
+      <HomeRail v-if="studios.length" class="am-home-studios__logos" label="Студии">
+        <li v-for="studio in studios" :key="studio.studioId">
+          <button
+            type="button"
+            class="am-home-studios__studio"
+            :aria-pressed="selected?.studioId === studio.studioId"
+            @click="selected = studio"
+          >
+            <span class="am-home-studios__mark">
+              <ArtworkImage
+                v-if="logo(studio)"
+                class="am-home-studios__logo"
+                :src="logo(studio)"
+                @failed="failedLogos.add(studio.studioId)"
+              />
+              <span v-else class="am-home-studios__monogram" aria-hidden="true">{{
+                studio.name.slice(0, 2).toUpperCase()
+              }}</span>
+            </span>
+            <span class="am-home-studios__name">{{ studio.name }}</span>
+          </button>
+        </li>
+      </HomeRail>
+      <button
+        v-else-if="studiosFailed"
+        class="am-btn am-btn--text"
+        type="button"
+        @click="loadStudios"
+      >
+        Загрузить студии снова
+      </button>
+      <LoadingShape v-else kind="logos" label="Загрузка студий" />
+    </LoadSwap>
 
     <template v-if="selected">
       <div class="am-bar am-home-studios__head">
@@ -160,33 +165,36 @@ watch(selected, (studio) => {
           Все работы
         </button>
       </div>
-      <HomeRail
-        v-if="shown.length"
-        :reset-key="selected.studioId"
-        :label="`Лучшее у ${selected.name}`"
-      >
-        <HomeDiscoveryTile
-          v-for="brief in shown"
-          :key="brief.mediaId"
-          v-seen="() => discovery.seen(brief)"
-          :row="discovery.row(brief)"
-          editable
-          :look="brief"
-          @edit="emit('edit', $event)"
-          @open="emit('open', $event)"
-        />
-      </HomeRail>
-      <button
-        v-else-if="worksFailed"
-        class="am-btn am-btn--text"
-        type="button"
-        @click="loadWorks(selected)"
-      >
-        Загрузить работы снова
-      </button>
-      <p v-else class="am-discovery__note" role="status">
-        {{ loadingWorks ? 'Загружаем работы…' : 'Нет работ с оценками и текущими настройками.' }}
-      </p>
+      <LoadSwap>
+        <HomeRail
+          v-if="shown.length"
+          :reset-key="selected.studioId"
+          :label="`Лучшее у ${selected.name}`"
+        >
+          <HomeDiscoveryTile
+            v-for="brief in shown"
+            :key="brief.mediaId"
+            v-seen="() => discovery.seen(brief)"
+            :row="discovery.row(brief)"
+            editable
+            :look="brief"
+            @edit="emit('edit', $event)"
+            @open="emit('open', $event)"
+          />
+        </HomeRail>
+        <button
+          v-else-if="worksFailed"
+          class="am-btn am-btn--text"
+          type="button"
+          @click="loadWorks(selected)"
+        >
+          Загрузить работы снова
+        </button>
+        <LoadingShape v-else-if="loadingWorks" label="Загрузка работ студии" />
+        <p v-else class="am-discovery__note" role="status">
+          Нет работ с оценками и текущими настройками.
+        </p>
+      </LoadSwap>
     </template>
   </section>
 </template>

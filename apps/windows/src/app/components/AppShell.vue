@@ -216,7 +216,6 @@ async function onReload(): Promise<void> {
 <style scoped>
 /* Колонка сохраняет ширину сложенного рельса при раскрытии меню. */
 .am-shell {
-  --am-feature-top: 52px;
   display: grid;
   grid-template-columns: var(--am-side-slim) minmax(0, 1fr);
   min-height: 100vh;

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+import LoadingShape from '../../../../../packages/discovery/shelves/LoadingShape.vue'
+
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { fetchMalThemes } from '@/api/animethemes'
 import { Bridge } from '@/bridge'
@@ -64,27 +67,30 @@ async function copy(index: number, text: string) {
       </button>
     </h3>
     <FoldRows :open="open">
-      <p v-if="state === 'loading'">Загружаем темы…</p>
-      <button v-else-if="state === 'error'" class="am-btn" @click="load">
-        Повторить загрузку тем
-      </button>
-      <p v-else-if="state === 'ready' && !songs.length">Для этого аниме нет данных о песнях.</p>
-      <div v-else class="tracks">
-        <button
-          v-for="(song, i) in songs"
-          :key="i"
-          type="button"
-          :aria-label="'Скопировать ' + song.text"
-          @click="copy(i, song.text)"
-        >
-          <span>
-            <small>{{ song.tag }}</small>
-            <strong>{{ song.title }}</strong>
-            <span v-if="song.artist">{{ song.artist }}</span>
-          </span>
-          <TileMark :name="copied === i ? 'check' : 'copy'" />
+      <LoadSwap>
+        <LoadingShape v-if="state === 'loading'" kind="tracks" label="Загрузка тем" />
+        <button v-else-if="state === 'error'" class="am-btn" @click="load">
+          Повторить загрузку тем
         </button>
-      </div>
+        <p v-else-if="state === 'ready' && !songs.length">Для этого аниме нет данных о песнях.</p>
+        <div v-else class="tracks">
+          <button
+            v-for="(song, i) in songs"
+            :key="i"
+            type="button"
+            :aria-label="'Скопировать ' + song.text"
+            @click="copy(i, song.text)"
+          >
+            <span>
+              <small>{{ song.tag }}</small>
+              <strong>{{ song.title }}</strong>
+              <span v-if="song.artist">{{ song.artist }}</span>
+            </span>
+            <TileMark :name="copied === i ? 'check' : 'copy'" />
+          </button>
+        </div>
+      </LoadSwap>
+
       <span role="status">{{ feedback }}</span>
     </FoldRows>
   </section>

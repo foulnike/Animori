@@ -13,12 +13,12 @@ import {
   LIFE_SHELF_TRENDING,
   LIFE_TAGS,
 } from '../core/cache-life'
-import { dbGet, dbSet } from '../core/db'
+import { dbGet, dbGetMany, dbSet } from '../core/db'
 import type { MediaCacheRecord } from '../core/types'
 import { Logger } from '../utils/logger'
 import { anilistQuery } from './anilist'
 import type { MediaBrief } from './anilist-media'
-import { once } from './rate-limit'
+import { once, whileNeeded, type Needed } from './rate-limit'
 
 /**
  * Сколько плиток просит полка: показ держит 14, остальное — запас на «не интересно» (отмеченное уходит из полки).
@@ -466,11 +466,15 @@ function shelfKey(kind: ShelfKind, genres?: string[]): string {
 }
 
 /** Полка со склада, если она там есть и не просрочена. */
-async function readShelf(kind: ShelfKind, genres?: string[]): Promise<BriefPage | null> {
+async function readShelf(
+  kind: ShelfKind,
+  genres?: string[],
+  allowStale = false,
+): Promise<BriefPage | null> {
   const key = shelfKey(kind, genres)
   const stored = await dbGet<MediaCacheRecord<BriefPage>>('mediaCache', key)
   if (!stored || !Array.isArray(stored.data?.items) || stored.data.items.length === 0) return null
-  if (!isFresh(key, stored.ts, SHELF_LIFE[kind])) return null
+  if (!isFresh(key, stored.ts, allowStale ? SHELF_LIFE[kind] * 3 : SHELF_LIFE[kind])) return null
 
   return stored.data
 }
@@ -485,12 +489,25 @@ async function writeShelf(kind: ShelfKind, page: BriefPage, genres?: string[]): 
 }
 
 /** Сетевой поход за страницей полки. */
-async function loadShelf(kind: ShelfKind, page: number, genres?: string[]): Promise<BriefPage> {
+async function loadShelf(
+  kind: ShelfKind,
+  page: number,
+  genres?: string[],
+  needed?: Needed,
+): Promise<BriefPage> {
   const vars: Record<string, unknown> = { page, perPage: SHELF_PAGE }
   if (kind === 'airing') Object.assign(vars, currentSeason())
   if (kind === 'genre') vars.genres = genres
 
-  const reply = await anilistQuery<ShelfReply>(shelfQuery(kind), vars)
+  const reply = await anilistQuery<ShelfReply>(
+    shelfQuery(kind),
+    vars,
+    false,
+    0,
+    page > 1 ? 'background' : 'normal',
+    undefined,
+    needed,
+  )
   const media = reply.data?.Page?.media
   if (!Array.isArray(media)) {
     Logger('WARN', `Витрина «${kind}»: сервер ответил пустотой`, reply.errors)
@@ -516,7 +533,12 @@ async function loadShelf(kind: ShelfKind, page: number, genres?: string[]): Prom
  * Страница полки: склад, затем сеть, одинаковые вопросы склеиваются; отказ — пустая страница. Первая страница
  * живёт на складе по сроку вида, глубокая в нём не нуждается — её добирают после отметок.
  */
-export async function fetchShelf(kind: ShelfKind, genres?: string[], page = 1): Promise<BriefPage> {
+export async function fetchShelf(
+  kind: ShelfKind,
+  genres?: string[],
+  page = 1,
+  needed: Needed = () => true,
+): Promise<BriefPage> {
   if (kind === 'genre' && (genres === undefined || genres.length === 0)) {
     return { items: [], hasNext: false }
   }
@@ -526,10 +548,20 @@ export async function fetchShelf(kind: ShelfKind, genres?: string[], page = 1): 
     if (stored) return stored
   }
 
-  return await once(`${shelfKey(kind, genres)}|${page}`, () => loadShelf(kind, page, genres))
+  return await whileNeeded(`${shelfKey(kind, genres)}|${page}`, needed, (active) =>
+    loadShelf(kind, page, genres, active),
+  )
 }
 
-/** Пачка со склада — только целиком: неполная витрина хуже свежей. */
+export async function fetchHomeTop(): Promise<BriefPage> {
+  const stored = await readShelf('top')
+  return stored ?? (await fetchShelfPack()).top
+}
+
+// При неполной пачке каждая готовая полка может появиться самостоятельно.
+export function readHomeShelf(kind: PackKind) {
+  return readShelf(kind, undefined, true)
+}
 async function readPack(): Promise<ShelfPack | null> {
   const [airing, trending, top] = await Promise.all([
     readShelf('airing'),
@@ -669,10 +701,23 @@ function rememberFeed(key: string, page: BriefPage): void {
 }
 
 /** Сетевой поход за страницей ленты. */
-async function loadFeed(pick: CatalogPick, page: number, key: string): Promise<BriefPage> {
+async function loadFeed(
+  pick: CatalogPick,
+  page: number,
+  key: string,
+  needed: Needed,
+): Promise<BriefPage> {
   const { query, vars } = feedQuery(pick, page)
 
-  const reply = await anilistQuery<ShelfReply>(query, vars)
+  const reply = await anilistQuery<ShelfReply>(
+    query,
+    vars,
+    false,
+    0,
+    page > 1 ? 'background' : 'normal',
+    undefined,
+    needed,
+  )
   const media = reply.data?.Page?.media
   if (!Array.isArray(media)) {
     Logger('WARN', `Лента подбора: пустой ответ на страницу ${page}`, reply.errors)
@@ -690,15 +735,38 @@ async function loadFeed(pick: CatalogPick, page: number, key: string): Promise<B
 
 /**
  * Страница ленты: отказ наверх не поднимается — одна оборванная страница не повод рисовать ошибку. Страницы
- * помнятся четверть часа в памяти запуска, а не на складе: отборов бесконечно много и склад бы забился.
+ * отфильтрованных подборок хранятся только в памяти, начало общей ленты также на диске.
  */
-export async function fetchFeed(pick: CatalogPick, page: number): Promise<BriefPage> {
+export async function fetchFeed(
+  pick: CatalogPick,
+  page: number,
+  needed: Needed = () => true,
+): Promise<BriefPage> {
   const key = `${pickKey(pick)}|${page}`
 
   const memo = feedMemory.get(key)
   if (memo && isFreshAt(memo.at, LIFE_FEED)) return memo.page
 
-  return await once(`feed-${key}`, () => loadFeed(pick, page, key))
+  const load = () =>
+    whileNeeded(`feed-${key}`, needed, (active) => loadFeed(pick, page, key, active))
+  if (pickIsSet(pick) || page > 2) return load()
+  // На диске только начало общей ленты, без персональных фильтров.
+  const diskKey = 'home-feed:' + key
+  const cached = await dbGet<MediaCacheRecord<BriefPage>>('mediaCache', diskKey)
+  const refresh = async () => {
+    const result = await load()
+    if (result.items.length)
+      void dbSet('mediaCache', { key: diskKey, data: result, ts: Date.now() }).catch(
+        () => undefined,
+      )
+    return result
+  }
+  if (cached?.data?.items?.length && isFreshAt(cached.ts, LIFE_SHELF_TRENDING)) {
+    if (!isFreshAt(cached.ts, LIFE_FEED)) void refresh().catch(() => undefined)
+    else rememberFeed(key, cached.data)
+    return cached.data
+  }
+  return refresh()
 }
 
 /** Сетевой поход за справочником тэгов и запись его на склад. */
@@ -757,8 +825,16 @@ export async function fetchTags(): Promise<CatalogTag[]> {
 }
 
 /** Сетевой поход за советами и запись их на склад. */
-async function loadRecs(mediaId: number, key: string): Promise<ServerRec[]> {
-  const reply = await anilistQuery<RecsReply>(RECS_QUERY, { id: mediaId, perPage: SEED_PAGE })
+async function loadRecs(mediaId: number, key: string, needed: Needed): Promise<ServerRec[]> {
+  const reply = await anilistQuery<RecsReply>(
+    RECS_QUERY,
+    { id: mediaId, perPage: SEED_PAGE },
+    false,
+    0,
+    'background',
+    undefined,
+    needed,
+  )
   const edges = reply.data?.Media?.recommendations?.edges
   if (!Array.isArray(edges)) {
     Logger('WARN', `Советы для ${mediaId}: сервер ответил пустотой`, reply.errors)
@@ -787,7 +863,10 @@ async function loadRecs(mediaId: number, key: string): Promise<ServerRec[]> {
  * Советы сервера для семени «по мотивам»; мангу отсекает разбор ответа. Сутки хранения не мешают: связи набираются
  * голосами месяцами, а перебор семян больше не превращается в очередь запросов.
  */
-export async function fetchRecsFor(mediaId: number): Promise<ServerRec[]> {
+export async function fetchRecsFor(
+  mediaId: number,
+  needed: Needed = () => true,
+): Promise<ServerRec[]> {
   const key = `${RECS_PREFIX}${mediaId}`
 
   const stored = await dbGet<MediaCacheRecord<ServerRec[]>>('mediaCache', key)
@@ -795,28 +874,28 @@ export async function fetchRecsFor(mediaId: number): Promise<ServerRec[]> {
     return stored.data
   }
 
-  return await once(key, () => loadRecs(mediaId, key))
+  return await whileNeeded(key, needed, (active) => loadRecs(mediaId, key, active))
 }
 
 // Общий кэш признаков для профиля и сортировки планов. Храним только данные каталога.
 export async function fetchTasteMap(ids: number[]): Promise<Map<number, TasteInfo>> {
   const found = new Map<number, TasteInfo>()
   const unique = [...new Set(ids)]
-  await Promise.all(
-    unique.map(async (id) => {
-      const key = GENRE_PREFIX + id
-      let info = tasteMemory.get(id)
-      if (!info) {
-        const row = await dbGet<MediaCacheRecord<TasteInfo>>('mediaCache', key)
-        if (row && Array.isArray(row.data?.genres) && isFresh(key, row.ts, LIFE_GENRES))
-          info = row.data
-      }
-      if (info) {
-        tasteMemory.set(id, info)
-        found.set(id, info)
-      }
-    }),
-  )
+  const keys = unique.filter((id) => !tasteMemory.has(id)).map((id) => GENRE_PREFIX + id)
+  const cached = await dbGetMany<MediaCacheRecord<TasteInfo>>('mediaCache', keys)
+  for (const id of unique) {
+    const key = GENRE_PREFIX + id
+    const row = cached?.get(key)
+    const info =
+      tasteMemory.get(id) ??
+      (row && Array.isArray(row.data?.genres) && isFresh(key, row.ts, LIFE_GENRES)
+        ? row.data
+        : null)
+    if (info) {
+      tasteMemory.set(id, info)
+      found.set(id, info)
+    }
+  }
   const missing = unique.filter((id) => !found.has(id))
   for (let i = 0; i < missing.length; i += LOOKUP_PAGE_SIZE) {
     const chunk = missing.slice(i, i + LOOKUP_PAGE_SIZE)

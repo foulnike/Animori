@@ -34,55 +34,20 @@ it('при первом включении ведёт с пульта через
   const heading = () => root.querySelector('h1')?.textContent
   expect(previous.disabled).toBe(true)
   expect(previous.querySelector('svg')).not.toBeNull()
-  expect(next.getAttribute('aria-label')).toBe('Следующий слайд')
+  expect(next.textContent?.trim()).toBe('Начать')
   expect(next.querySelector('svg')).not.toBeNull()
   expect(document.activeElement).toBe(next)
   next.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
   expect(document.activeElement).toBe(next)
   expect(root.querySelector('.am-intro__scroll')?.hasAttribute('tabindex')).toBe(false)
-  const indicator = root.querySelector('progress')!
-  expect(indicator.max).toBe(8)
-  expect(indicator.value).toBe(1)
+  const indicator = root.querySelector('[role=progressbar]')!
+  expect(Number(indicator.getAttribute('aria-valuemax'))).toBe(10)
+  expect(Number(indicator.getAttribute('aria-valuenow'))).toBe(1)
   expect(runBackStop()).toBe(false)
 
   next.click()
   await nextTick()
-  expect(heading()).toBe('Просмотр аниме')
-  expect(previous.disabled).toBe(false)
-  next.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
-  expect(document.activeElement).toBe(next)
-  expect(root.querySelector('.am-intro__feature-art button')).toBeNull()
-  expect(runBackStop()).toBe(true)
-  await nextTick()
-  expect(heading()).toBe('Добро пожаловать в AniMori!')
-
-  for (const title of [
-    'Просмотр аниме',
-    'Мой список',
-    'Перенос списков',
-    'Восстановление списка',
-    'Источники данных',
-    'Политика и условия',
-  ]) {
-    next.click()
-    await nextTick()
-    expect(heading()).toBe(title)
-    if (title === 'Мой список') {
-      expect(root.querySelector('.am-scene')?.getAttribute('data-scene')).toBe('lists')
-    }
-    if (title === 'Восстановление списка') {
-      expect(root.querySelectorAll('[data-cloud-route]')).toHaveLength(1)
-      expect(root.querySelector('[data-cloud-route]')?.getAttribute('data-cloud-route')).toBe(
-        'restore',
-      )
-      expect(root.querySelectorAll('[data-cloud-device]')).toHaveLength(1)
-    }
-    if (title === 'Перенос списков') {
-      expect(root.querySelector('.am-intro__copy')?.textContent).toContain('из профиля Шикимори')
-      expect(root.querySelector('[data-import-source="profile"]')).not.toBeNull()
-    }
-  }
-  expect(indicator.value).toBe(7)
+  expect(Number(indicator.getAttribute('aria-valuenow'))).toBe(2)
   const documents = [...root.querySelectorAll('.am-intro__documents li')]
   expect(documents.map((item) => item.textContent?.trim())).toEqual(
     DOCUMENTS.map((doc) => doc.title),
@@ -107,9 +72,28 @@ it('при первом включении ведёт с пульта через
   next.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
   expect(document.activeElement).toBe(checkbox)
   checkbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+  for (const title of [
+    'Что посмотреть сегодня?',
+    'Ваша коллекция',
+    'Ведите списки',
+    'Ничего не пропускайте',
+    'Разберитесь во вселенной',
+    'С того же кадра',
+    'Всё на месте',
+  ]) {
+    next.click()
+    await nextTick()
+    expect(heading()).toBe(title)
+    if (title === 'Ваша коллекция') expect(root.querySelectorAll('.badge')).toHaveLength(20)
+    if (title === 'Ведите списки')
+      expect(root.querySelector('.am-intro__copy')?.textContent).toContain('AniList или Шикимори')
+    if (title === 'Всё на месте')
+      expect(root.querySelector('.am-intro__copy')?.textContent).toContain('по ссылке или коду')
+  }
+  expect(Number(indicator.getAttribute('aria-valuenow'))).toBe(9)
   next.click()
   await nextTick()
-  expect(heading()).toBe('Приятного пользования!')
+  expect(heading()).toBe('Приятного просмотра')
   expect(root.querySelector('.am-intro__qr-repository img')).not.toBeNull()
 
   next.click()

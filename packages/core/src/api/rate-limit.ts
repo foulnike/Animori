@@ -175,10 +175,29 @@ export interface RateLimiterStats {
   pacedIntervalMs: number
 }
 
+// Несколько экранов могут ждать одну страницу. Пропускаем её только после ухода всех.
+export type Needed = () => boolean
+const consumers = new Map<string, Set<Needed>>()
+export function whileNeeded<T>(key: string, needed: Needed, task: (active: Needed) => Promise<T>) {
+  let group = consumers.get(key)
+  if (!group) {
+    group = new Set()
+    consumers.set(key, group)
+  }
+  const watchers = group
+  watchers.add(needed)
+  return once(key, () => task(() => Array.from(watchers).some((test) => test()))).finally(() => {
+    if (consumers.get(key) === watchers) consumers.delete(key)
+  })
+}
+
+export type RequestPriority = 'interactive' | 'normal' | 'background' | 'idle'
+const priorityRank = { interactive: 0, normal: 1, background: 2, idle: 3 }
+
 export interface RateLimiter {
   readonly name: string
   /** Ждёт своей очереди на отправку. Возврат = разрешение отправить один запрос. */
-  acquireSlot: () => Promise<void>
+  acquireSlot: (priority?: RequestPriority, signal?: AbortSignal, needed?: Needed) => Promise<void>
   /** Ставит источник на паузу (обычно после 429). Паузы не сокращаются, только продлеваются. */
   pause: (ms: number) => void
   /** Активна ли пауза. Очередь перевода спрашивает это перед каждой пачкой. */
@@ -233,7 +252,15 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
   /** Отметки выдач за последнее окно. */
   const recentSends: number[] = []
   /** Очередь ожидающих: без шлюза два параллельных вызова займут один слот; ответа не ждём — один медленный застопорит всех. */
-  let gate: Promise<void> = Promise.resolve()
+  type Ticket = {
+    priority: RequestPriority
+    needed: Needed
+    cancel: () => void
+    ready: () => void
+    since: number
+  }
+  const queue: Ticket[] = []
+  let running = false
 
   /** Промежуток от потолка: размазывает разрешённое число запросов по окну. */
   function derivedInterval(): number {
@@ -263,16 +290,52 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
     return count
   }
 
-  async function acquireSlot(): Promise<void> {
-    const previous = gate
-    let release: () => void = () => undefined
-    gate = new Promise<void>((resolve) => {
-      release = resolve
+  function acquireSlot(
+    priority: RequestPriority = 'normal',
+    signal?: AbortSignal,
+    needed: Needed = () => true,
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const cancel = () => {
+        signal?.removeEventListener('abort', cancel)
+        const index = queue.indexOf(ticket)
+        if (index >= 0) queue.splice(index, 1)
+        reject(new DOMException('Request cancelled', 'AbortError'))
+      }
+      const ticket: Ticket = {
+        priority,
+        needed,
+        cancel,
+        since: Date.now(),
+        ready: () => {
+          signal?.removeEventListener('abort', cancel)
+          resolve()
+        },
+      }
+      if (
+        signal?.aborted ||
+        (priority === 'idle' &&
+          (queue.length ||
+            Date.now() - lastSentAt < currentInterval() ||
+            Date.now() < pausedUntil ||
+            burstWait(Date.now()) > 0 ||
+            countInWindow(Date.now()) >= ceiling))
+      ) {
+        cancel()
+        return
+      }
+      signal?.addEventListener('abort', cancel, { once: true })
+      queue.push(ticket)
+      if (!running) void pump()
     })
-    await previous
+  }
 
+  async function pump(): Promise<void> {
+    running = true
     try {
-      for (;;) {
+      while (queue.length) {
+        for (const ticket of [...queue]) if (!ticket.needed()) ticket.cancel()
+        if (!queue.length) break
         const now = Date.now()
 
         // Чистим отметки, вышедшие за окно.
@@ -298,13 +361,18 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
           recentSends.push(lastSentAt)
           noteBurst(lastSentAt)
           sentTotal++
-          return
+          // Выбираем в момент отправки, в том числе после паузы сервера.
+          const rank = (t: Ticket) => priorityRank[t.priority] - Math.floor((now - t.since) / 30000)
+          const next = queue.reduce((a, b) => (rank(a) <= rank(b) ? a : b))
+          queue.splice(queue.indexOf(next), 1)
+          next.ready()
+          continue
         }
 
         await sleep(Math.max(...waits))
       }
     } finally {
-      release()
+      running = false
     }
   }
 

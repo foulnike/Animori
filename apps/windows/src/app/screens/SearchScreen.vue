@@ -448,6 +448,7 @@ onBeforeUnmount(() => {
 
         <ul v-else v-settle-layout class="am-grid am-search__grid">
           <MediaTile
+            :preview-id="row.mediaId"
             v-for="row in rows"
             :key="row.mediaId"
             v-seen="() => onSeen(row.mediaId)"

@@ -419,6 +419,7 @@ watch(studioId, () => {
    спрашиваются источники видео. -->
       <ul v-else v-settle-layout class="am-grid am-studio-grid">
         <MediaTile
+          :preview-id="row.mediaId"
           v-for="row in rows"
           :key="row.mediaId"
           v-seen="() => onTileSeen(row.mediaId)"

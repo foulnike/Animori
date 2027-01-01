@@ -21,6 +21,7 @@ const tile = computed(() => {
 
 <template>
   <MediaTile
+    :preview-id="row.mediaId"
     v-bind="tile.fields"
     :editable="editable"
     @open="emit('open', tile.mediaId)"

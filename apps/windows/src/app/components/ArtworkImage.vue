@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vPosterLoad } from '../../../../../packages/discovery/shelves/poster-load'
 import { isDefaultArt } from '../../../../../packages/discovery/shelves/catalog-art'
 import MissingArt from '../../../../../packages/discovery/shelves/MissingArt.vue'
 import { computed, ref, watch } from 'vue'
@@ -45,9 +46,8 @@ function reject(url: string): void {
         class="am-artwork__image"
         :class="{ 'am-artwork__image--shown': url === shown }"
         data-artwork-layer
-        :src="url"
+        v-poster-load="url"
         alt=""
-        loading="lazy"
         decoding="async"
         draggable="false"
         @load="show(url, $event)"

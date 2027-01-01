@@ -4,7 +4,7 @@
 import { Bridge, BridgeHttpError, type HttpResponse } from '@/bridge'
 import { reportError, reportStatus } from '../core/net-health'
 import { Logger } from '../utils/logger'
-import { anilistLimiter, MAX_RATE_RETRIES } from './rate-limit'
+import { type RequestPriority, anilistLimiter, MAX_RATE_RETRIES } from './rate-limit'
 
 /** Идентификатор и ярлык источника в учёте состояния сети. */
 export const NET_SOURCE_ANILIST = 'anilist:graphql'
@@ -297,6 +297,9 @@ export async function anilistQuery<T = unknown>(
   variables: Record<string, unknown>,
   useAuth = false,
   attempt = 0,
+  priority: RequestPriority = useAuth ? 'interactive' : 'normal',
+  signal?: AbortSignal,
+  needed?: () => boolean,
 ): Promise<GraphQLResponse<T>> {
   const remaining = anilistPauseRemaining()
   if (remaining > 0) {
@@ -306,6 +309,7 @@ export async function anilistQuery<T = unknown>(
         `AniList: после прошлых отказов ждём ${Math.ceil(remaining / 1000)}с. Запрос можно повторить позже.`,
       )
     }
+    if (priority === 'idle') throw new DOMException('Paused', 'AbortError')
     await sleep(remaining + Math.floor(Math.random() * 500))
   }
 
@@ -323,7 +327,12 @@ export async function anilistQuery<T = unknown>(
   })
 
   // Разрешение на отправку: сам темп знает только ограничитель.
-  await anilistLimiter.acquireSlot()
+  const queued = performance.now()
+  await anilistLimiter.acquireSlot(priority, signal, needed)
+  Logger('API', 'AniList: ожидание отправки', {
+    priority,
+    ms: Math.round(performance.now() - queued),
+  })
 
   const startTime = performance.now()
   const startedAt = Date.now()
@@ -367,7 +376,7 @@ export async function anilistQuery<T = unknown>(
     anilistLimiter.reduceCeiling()
 
     // Пауза ставится даже при исчерпанных повторах: остальные вызовы не должны добивать сервер.
-    if (attempt >= MAX_RATE_RETRIES) {
+    if (priority === 'idle' || attempt >= MAX_RATE_RETRIES) {
       Logger('ERROR', `AniList Rate Limit 429: повторы исчерпаны (${MAX_RATE_RETRIES})`, res)
       throw new Error(
         'AniList: запросов слишком много, сервер просит подождать. Запрос можно повторить через минуту.',
@@ -387,7 +396,7 @@ export async function anilistQuery<T = unknown>(
       res,
     )
     await sleep(waitTime + 500 + Math.floor(Math.random() * 500))
-    return anilistQuery<T>(query, variables, useAuth, attempt + 1)
+    return anilistQuery<T>(query, variables, useAuth, attempt + 1, priority, signal, needed)
   }
 
   if (res.status !== 200) {

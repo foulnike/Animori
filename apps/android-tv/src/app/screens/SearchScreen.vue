@@ -373,6 +373,7 @@ onBeforeUnmount(() => {
     <!-- v-seen сообщает о первом показе плитки: только о показанных спрашиваются источники видео (app/see-tile.ts). -->
     <ul v-else class="am-grid">
       <MediaTile
+        :preview-id="row.mediaId"
         v-for="row in rows"
         :key="row.mediaId"
         v-seen="() => onSeen(row.mediaId)"

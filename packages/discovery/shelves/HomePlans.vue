@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import LoadSwap from './LoadSwap.vue'
+import LoadingShape from './LoadingShape.vue'
+
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import { setupVideoSources } from '@/api/video-sources'
@@ -184,18 +187,21 @@ watch(selection, async (key, _, onCleanup) => {
       :options="choices"
       @update:model-value="select"
     />
-    <HomeRail
-      :items="rows"
-      v-slot="{ item: row }"
-      v-if="rows.length"
-      :reset-key="mode"
-      label="В моих планах"
-    >
-      <slot :key="row.mediaId" :row="row" />
-    </HomeRail>
-    <p v-else class="am-discovery__note" role="status">
-      {{ busy ? 'Ищем доступные тайтлы…' : 'Пока нет доступных тайтлов с этим фильтром.' }}
-    </p>
+    <LoadSwap>
+      <HomeRail
+        :items="rows"
+        v-slot="{ item: row }"
+        v-if="rows.length"
+        :reset-key="mode"
+        label="В моих планах"
+      >
+        <slot :key="row.mediaId" :row="row" />
+      </HomeRail>
+      <LoadingShape v-else-if="busy" label="Загрузка планов" />
+      <p v-else class="am-discovery__note" role="status">
+        Пока нет доступных тайтлов с этим фильтром.
+      </p>
+    </LoadSwap>
   </section>
 </template>
 

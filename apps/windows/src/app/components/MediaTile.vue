@@ -12,7 +12,9 @@ import TileEdit from './TileEdit.vue'
 import SakuraBloom from './SakuraBloom.vue'
 import TileMark from './TileMark.vue'
 
+import { useCardIntent } from '../../../../../packages/discovery/shelves/card-intent'
 interface Props {
+  previewId?: number
   deferArt?: boolean
   title: string
   /** Короткая подпись под названием: вид, год, части. */
@@ -50,6 +52,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  previewId: 0,
   facts: '',
   cover: null,
   color: null,
@@ -95,6 +98,7 @@ const ageHint = computed(() =>
 
 const listGlyph = computed(() => statusGlyph(props.listStatus))
 const listHint = computed(() => statusWord(props.listStatus))
+const intent = useCardIntent(() => props.previewId, 350)
 </script>
 
 <template>
@@ -104,7 +108,14 @@ const listHint = computed(() => statusWord(props.listStatus))
       'am-tile--age': adult || regulated,
     }"
   >
-    <button v-tip="title" class="am-tile__hit" type="button" @click="emit('open')">
+    <button
+      v-tip="title"
+      class="am-tile__hit"
+      @mouseenter="intent.start"
+      @mouseleave="intent.cancel"
+      type="button"
+      @click="emit('open')"
+    >
       <span class="am-poster am-tile__art">
         <template v-if="!deferArt">
           <span class="am-tile__visual">

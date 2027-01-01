@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+import LoadingShape from '../../../../../packages/discovery/shelves/LoadingShape.vue'
+
 import CatalogImage from '../../../../../packages/discovery/shelves/CatalogImage.vue'
 // Люди аниме под двумя колонками карточки. Окошко человека — в общем слое person-layer.ts.
 // Подпись режется по двум строкам: ширина трека жёсткая, слитное имя вылезало за плитку.
@@ -188,15 +191,15 @@ watch(crew, () => {
 </script>
 
 <template>
-  <div v-if="busy && empty" class="am-panel am-folk">
-    <h3 class="am-h3">Персонажи</h3>
-    <div class="am-rail am-cards">
-      <span v-for="at in HOLD_FACES" :key="at" class="am-skeleton am-face__wait" />
+  <LoadSwap>
+    <div data-wait v-if="busy && empty" class="am-panel am-folk">
+      <h3 class="am-h3">Персонажи</h3>
+      <div class="am-rail am-cards">
+        <span v-for="at in HOLD_FACES" :key="at" class="am-skeleton am-face__wait" />
+      </div>
     </div>
-  </div>
 
-  <template v-else-if="!empty">
-    <div v-if="folk.length > 0" class="am-panel am-folk">
+    <div v-else-if="folk.length > 0" class="am-panel am-folk">
       <h3 class="am-h3">Персонажи</h3>
 
       <!-- data-am-row: вход с полки франшизы встаёт на первого персонажа, а не на того, кто оказался под курсором (dpad.ts). -->
@@ -233,8 +236,13 @@ watch(crew, () => {
         </article>
       </div>
     </div>
-
-    <div v-if="crew.length > 0" class="am-panel am-folk">
+  </LoadSwap>
+  <LoadSwap>
+    <div v-if="busy && empty" data-wait class="am-panel am-folk">
+      <h3 class="am-h3">Авторы</h3>
+      <LoadingShape kind="crew" label="Загрузка авторов" />
+    </div>
+    <div v-else-if="crew.length > 0" class="am-panel am-folk">
       <h3 class="am-h3">Авторы</h3>
       <div ref="crewBox">
         <FoldRows v-for="(group, i) in crewGroups" :key="i" :open="i === 0 || wide">
@@ -275,13 +283,14 @@ watch(crew, () => {
         {{ wide ? 'Свернуть' : `Ещё ${hiddenCrew}` }}
       </button>
     </div>
-  </template>
+  </LoadSwap>
 </template>
 
 <style scoped>
 /* Ширина лица одним токеном: трек полки, плитка и заглушка иначе повторяли бы цифру три раза и
    расходились. Сам токен в :root (theme.css): на том же размере идёт полка франшизы. */
 .am-face__wait {
+  background: var(--am-fill-2);
   width: var(--am-face);
   aspect-ratio: 2 / 3;
   border-radius: var(--am-poster-radius);

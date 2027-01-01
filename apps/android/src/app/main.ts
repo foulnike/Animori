@@ -11,8 +11,8 @@ import { isWeakPlatform, markPlatform } from './platform'
 import { startUpdateCheck } from './update'
 import { eachEntry, initCollection } from '@/core/collection'
 import { warmLooks } from '@/core/media-looks'
-import { startKodikIndex } from '@/core/kodik-index'
-import { initDatasetNames, updateDatasetNamesInBackground } from '@/core/dataset-names'
+import { prepareFirstHome, startCatalogData } from '../../../../packages/startup/first-home'
+import { initDatasetNames } from '@/core/dataset-names'
 import { loadSettings } from '@/core/settings'
 import { installGlobalErrorHandlers } from '@/utils/logger'
 import { needsOnboarding } from '../../../../packages/onboarding/src/first-launch'
@@ -48,8 +48,13 @@ async function start(): Promise<void> {
 
   if (isTauri() && (await needsOnboarding())) {
     const { assets, showOnboarding } = await import('./onboarding')
+    const preview = prepareFirstHome(async () => {
+      const { warmCalendar } = await import('./screens/home-calendar')
+      await warmCalendar()
+    })
     await waitForIntro()
-    await showOnboarding(root as HTMLElement, assets, dismissBoot)
+    await showOnboarding(root as HTMLElement, assets, dismissBoot, preview.accept)
+    preview.finish()
   }
   // Круг приветствий служит признаком прежнего запуска, поэтому первая запись
   // делается после завершения знакомства.
@@ -70,8 +75,7 @@ async function start(): Promise<void> {
     console.error('AniMori: список не поднялся из снимка', e)
   }
 
-  startKodikIndex()
-  updateDatasetNamesInBackground()
+  startCatalogData()
 
   // Сверка версии — только на приставке: установку оттуда отдаёт системе оболочка,
   // а на компьютере того же моста нет. Неудача проверки ничему не мешает.

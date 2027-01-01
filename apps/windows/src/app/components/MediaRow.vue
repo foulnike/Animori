@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCardIntent } from '../../../../../packages/discovery/shelves/card-intent'
 import { computed } from 'vue'
 
 import { releaseWord, soonWord, statusGlyph, statusWord } from '../labels'
@@ -6,6 +7,7 @@ import ArtworkImage from './ArtworkImage.vue'
 import TileMark from './TileMark.vue'
 
 const props = defineProps<{
+  previewId?: number
   title: string
   facts?: string
   cover?: string | null
@@ -33,11 +35,19 @@ const release = computed(() =>
 const ageHint = computed(() =>
   props.adult ? '18+. Сексуальный контент' : '18+. Потенциально неприемлемые теги',
 )
+const intent = useCardIntent(() => props.previewId, 350)
 </script>
 
 <template>
   <li class="am-row" :class="{ 'am-row--art': art, 'am-row--progress': own || percent > 0 }">
-    <button v-tip="title" class="am-row__hit" type="button" @click="emit('open')">
+    <button
+      v-tip="title"
+      class="am-row__hit"
+      @mouseenter="intent.start"
+      @mouseleave="intent.cancel"
+      type="button"
+      @click="emit('open')"
+    >
       <span
         v-if="art"
         class="am-poster am-row__art"

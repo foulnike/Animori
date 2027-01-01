@@ -521,6 +521,7 @@ onBeforeUnmount(() => {
          доступности, а спрашивать источники ради невидимого знака незачем. -->
     <ul v-else-if="view === 'tiles'" class="am-grid am-lists__grid">
       <MediaTile
+        :preview-id="row.mediaId"
         v-for="row in rows"
         :key="row.mediaId"
         v-seen="() => onRowSeen(row.mediaId)"
@@ -547,6 +548,7 @@ onBeforeUnmount(() => {
 
     <ul v-else class="am-lines" :class="{ 'am-lines--art': view === 'wide' }">
       <MediaRow
+        :preview-id="row.mediaId"
         v-for="row in rows"
         :key="row.mediaId"
         :title="row.title"

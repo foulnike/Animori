@@ -7,23 +7,6 @@
   gap: 12px;
 }
 
-.am-wait__hero {
-  display: block;
-  height: clamp(320px, 56vh, 460px);
-  border-radius: var(--am-r-m);
-}
-
-.am-wait__line {
-  display: block;
-  width: 60%;
-  height: 14px;
-  border-radius: var(--am-r-s);
-}
-
-.am-wait__line--short {
-  width: 34%;
-}
-
 /* Обложка и рейтинги над названием в портрете. Для широкой области хватает места рядом. */
 .am-hero {
   position: relative;
@@ -307,20 +290,6 @@ html:is([data-am-skin='dark'], [data-am-skin='amoled']) .am-studio__logo {
 .am-about__clip {
   max-height: 137px;
   overflow: hidden;
-}
-
-.am-about__hold {
-  display: grid;
-  gap: 9px;
-}
-
-.am-about__hold-line {
-  height: 12px;
-  border-radius: var(--am-r-s);
-}
-
-.am-about__hold-line--short {
-  width: 62%;
 }
 
 .am-about__tail {

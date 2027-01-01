@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+import LoadingShape from '../../../../../packages/discovery/shelves/LoadingShape.vue'
+
 import FranchiseTimeline from '../../../../../packages/discovery/shelves/FranchiseTimeline.vue'
 import { vPosterArrival } from '../../../../../packages/discovery/poster-motion'
 import AgeBadge from '../../../../../packages/discovery/shelves/AgeBadge.vue'
@@ -169,26 +172,22 @@ watch(about, () => void nextTick(measureAbout))
 
     <template v-else>
       <p v-if="trouble" class="am-error">{{ trouble }}</p>
-
-      <div v-if="busy && !card" class="am-wait">
-        <div
-          v-poster-arrival.preview="mediaId"
-          class="am-hero am-flight-preview"
-          aria-hidden="true"
-        >
-          <div class="am-hero__body">
-            <div class="am-hero__stack">
-              <span class="am-hero__cover am-poster" />
+      <LoadSwap>
+        <div data-wait v-if="busy && !card" class="am-wait">
+          <div
+            v-poster-arrival.preview="mediaId"
+            class="am-hero am-flight-preview"
+            aria-hidden="true"
+          >
+            <div class="am-hero__body">
+              <div class="am-hero__stack">
+                <span class="am-hero__cover am-poster" />
+              </div>
             </div>
           </div>
+          <LoadingShape kind="hero" label="Загрузка карточки" />
         </div>
-        <span class="am-skeleton am-wait__hero" />
-        <span class="am-skeleton am-wait__line" />
-        <span class="am-skeleton am-wait__line am-wait__line--short" />
-      </div>
-
-      <template v-if="card">
-        <div v-poster-arrival="mediaId" class="am-hero">
+        <div v-else-if="card" v-poster-arrival="mediaId" class="am-hero">
           <div class="am-hero__art" :style="heroStyle" />
           <div class="am-hero__veil" />
 
@@ -265,7 +264,9 @@ watch(about, () => void nextTick(measureAbout))
             </div>
           </div>
         </div>
+      </LoadSwap>
 
+      <template v-if="card">
         <div v-if="leadStudio" class="am-studios">
           <button type="button" class="am-studio" @click="openStudio(leadStudio.studioId)">
             <img
@@ -323,15 +324,13 @@ watch(about, () => void nextTick(measureAbout))
         <div class="am-board">
           <div class="am-panel am-about-box" @click="onAboutHit">
             <h3 class="am-h3">Описание</h3>
-            <div v-if="about" ref="aboutText" class="am-about__clip">
-              <RichText class="am-about" :text="about" />
-            </div>
-            <div v-else-if="aboutWait" class="am-about__hold" aria-hidden="true">
-              <span class="am-skeleton am-about__hold-line" />
-              <span class="am-skeleton am-about__hold-line" />
-              <span class="am-skeleton am-about__hold-line am-about__hold-line--short" />
-            </div>
-            <p v-else class="am-dim">Описание отсутствует</p>
+            <LoadSwap>
+              <div v-if="about" ref="aboutText" class="am-about__clip">
+                <RichText class="am-about" :text="about" />
+              </div>
+              <LoadingShape v-else-if="aboutWait" kind="lines" label="Загрузка описания" />
+              <p v-else class="am-dim">Описание отсутствует</p>
+            </LoadSwap>
 
             <button
               v-if="about"
@@ -346,31 +345,27 @@ watch(about, () => void nextTick(measureAbout))
           </div>
 
           <ShotBox :media-id="mediaId" :mal-id="card.malId" :trailer="card.trailer" />
-
-          <div v-if="franchisePending || franchiseRows.length" class="am-panel am-fran">
-            <FranchiseTimeline
-              v-if="franchiseRows.length"
-              :key="mediaId"
-              platform="android"
-              :rows="franchiseRows"
-              :current="mediaId"
-              :name-of="franchiseName"
-              :status-of="franchiseStatus"
-              :statuses="statusList()"
-              :hint="franchiseHint"
-              :play="franchisePlay"
-              :seen="onPartSeen"
-              :open="openFranchiseWork"
-            />
-            <h3 v-else class="am-h3">Франшиза</h3>
-            <div
-              v-if="!franchiseRows.length && franchisePending"
-              class="am-rail am-cards"
-              aria-label="Загружаем франшизу"
-            >
-              <span v-for="i in 4" :key="i" class="am-skeleton am-poster" />
+          <LoadSwap>
+            <div v-if="franchiseRows.length" class="am-panel am-fran">
+              <FranchiseTimeline
+                :key="mediaId"
+                platform="android"
+                :rows="franchiseRows"
+                :current="mediaId"
+                :name-of="franchiseName"
+                :status-of="franchiseStatus"
+                :statuses="statusList()"
+                :hint="franchiseHint"
+                :play="franchisePlay"
+                :seen="onPartSeen"
+                :open="openFranchiseWork"
+              />
             </div>
-          </div>
+            <div v-else-if="franchisePending" data-wait class="am-panel am-fran" aria-busy="true">
+              <h3 class="am-h3">Франшиза</h3>
+              <LoadingShape kind="story" label="Загрузка франшизы" />
+            </div>
+          </LoadSwap>
 
           <SongList v-if="card.malId" :key="card.malId" :mal-id="card.malId" />
           <PeopleBox :media-id="mediaId" />

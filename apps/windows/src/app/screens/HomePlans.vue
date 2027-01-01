@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import LoadSwap from '../../../../../packages/discovery/shelves/LoadSwap.vue'
+import LoadingShape from '../../../../../packages/discovery/shelves/LoadingShape.vue'
+
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import { setupVideoSources } from '@/api/video-sources'
 import { usePlanOrder } from '../../../../../packages/discovery/shelves/plan-order'
 import { adultAllowed } from '@/core/adult'
-import { notOutYet, peekLook, warmLooks } from '@/core/media-looks'
+import { hydrateLooks, notOutYet, peekLook, warmLooks } from '@/core/media-looks'
 import { prefetchRussianNames } from '@/core/media-title'
 import {
   onPlayableChange,
@@ -98,19 +101,23 @@ watch(
     busy.value = batch.length > 0
     if (batch.length === 0) return
     try {
+      const ids = batch.map((entry) => entry.mediaId)
+      await Promise.all([hydrateLooks(ids), primePlayable(ids)])
+      if (cancelled) return
+      revision.value++
       await warmLooks(
         batch.filter((entry) => peekLook(entry.mediaId) === null).map((entry) => entry.mediaId),
       )
       if (cancelled) return
       const wanted = batch.filter((entry) => matches(entry, false) && canShow(entry))
-      await primePlayable(wanted.map((entry) => entry.mediaId))
-      if (cancelled) return
       revision.value++
       setupVideoSources()
-      await warmPlayable(wanted.map(props.toAsk))
+      await Promise.all([
+        warmPlayable(wanted.map(props.toAsk)),
+        prefetchRussianNames(wanted.map((entry) => entry.mediaId)),
+      ])
       if (cancelled) return
       revision.value++
-      await prefetchRussianNames(rows.value.map((row) => row.mediaId))
     } catch (error) {
       Logger('WARN', 'Главная: аниме из планов', error)
     } finally {
@@ -144,19 +151,23 @@ watch(
       <span class="am-bar__gap" />
       <button class="am-btn am-btn--text" type="button" @click="emit('lists')">К спискам</button>
     </div>
-    <HomeRail v-if="rows.length" :reset-key="mode" label="В моих планах">
-      <HomeDiscoveryTile
-        v-for="row in rows"
-        :key="row.mediaId"
-        :row="row"
-        editable
-        @open="emit('open', $event)"
-        @edit="emit('edit', row)"
-      />
-    </HomeRail>
-    <p v-else class="am-discovery__note" role="status">
-      {{ busy ? 'Ищем доступные тайтлы…' : 'Пока нет доступных тайтлов с этим фильтром.' }}
-    </p>
+    <LoadSwap>
+      <HomeRail v-if="rows.length" :reset-key="mode" label="В моих планах">
+        <HomeDiscoveryTile
+          v-for="row in rows"
+          :key="row.mediaId"
+          :row="row"
+          editable
+          @open="emit('open', $event)"
+          @edit="emit('edit', row)"
+        />
+      </HomeRail>
+      <LoadingShape v-else-if="busy" label="Загрузка планов" />
+      <p v-else class="am-discovery__note" role="status">
+        Пока нет доступных тайтлов с этим фильтром.
+      </p>
+    </LoadSwap>
+
     <button
       v-if="!busy && rows.length < shelfLimit && candidates.length > limit"
       class="am-btn am-btn--text"

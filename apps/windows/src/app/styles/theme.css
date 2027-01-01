@@ -15,6 +15,7 @@
   --am-r-drop: var(--am-r-xl) var(--am-r-s) var(--am-r-xl) var(--am-r-s);
   --am-r-blob: 46% 54% 40% 60% / 52% 44% 56% 48%;
 
+  --am-feature-top: 52px;
   --am-page-gutter: 16px;
   --am-side: 248px;
   --am-side-slim: 84px;
