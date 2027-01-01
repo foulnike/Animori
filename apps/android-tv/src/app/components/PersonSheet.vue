@@ -595,7 +595,7 @@ onBeforeUnmount(() => {
      как поломка. Строка стоит под плитой, а не внутри неё: иначе уехала бы вниз
      вместе с текстом. -->
           <p v-if="shownTab === 'desc' && descSource !== ''" class="am-ps-src">
-            Описание отсюда: {{ descSource }}
+            {{ descSource }}
           </p>
         </template>
       </div>

@@ -1,6 +1,7 @@
 // Внешние ссылки карточки. Редактора нет сознательно: набор источников известен заранее, адреса собираются из номеров и сети не стоят.
 
 import { SHIKI_DOMAINS, SHIKI_PRIMARY } from '@/core/constants'
+import { sourceHost } from '@/core/media-links'
 
 /** Имя узла AniList. Схема добавляется кодом: так же, как у русских зеркал. */
 const ANILIST_HOST = 'anilist.co'
@@ -82,7 +83,7 @@ export function mediaLinks(input: MediaLinksInput): MediaLink[] {
       key: 'shiki',
       text: 'Шикимори',
       url: sourceUrl,
-      hint: 'Открыть страницу Шикимори: описание взято оттуда',
+      hint: 'Шикимори',
     })
   } else if (malId !== null) {
     list.push({
@@ -95,13 +96,14 @@ export function mediaLinks(input: MediaLinksInput): MediaLink[] {
 
   // Описание может прийти не с Шикимори — разметка AniList тоже разбирается. Свою страницу такого источника знать нельзя, поэтому адрес отдаём тот, что пришёл.
   if (sourceUrl !== '' && !fromShiki) {
-    const text = sourceName === '' ? 'Источник описания' : sourceName
+    const text = sourceName || sourceHost(sourceUrl)
+    if (!text) return list
 
     list.push({
       key: 'source',
       text,
       url: sourceUrl,
-      hint: `Описание отсюда: ${sourceName === '' ? sourceUrl : sourceName}`,
+      hint: text,
     })
   }
 
@@ -121,5 +123,5 @@ export function mediaSourceName(input: {
 
   if (atDomain(sourceUrl, SHIKI_DOMAINS)) return 'Шикимори'
 
-  return sourceName === '' ? 'Источник описания' : sourceName
+  return sourceName || sourceHost(sourceUrl)
 }

@@ -51,7 +51,7 @@ export function personLinks(input: PersonLinksInput): PersonLink[] {
       key: 'shiki',
       text: 'Шикимори',
       url: `https://${SHIKI_PRIMARY}/${SHIKI_KIND[input.kind]}/${String(shikiId)}`,
-      hint: 'Открыть страницу Шикимори: описание взято оттуда',
+      hint: 'Шикимори',
     })
   }
 

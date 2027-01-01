@@ -1259,7 +1259,7 @@ onBeforeUnmount(() => wideWindow.removeEventListener('change', updateWide))
             <!-- Вопрос о возрасте стоит под тумблером, а не отдельным окном: уход с экрана его
            закрывает. Поле даты своё: системное на тёмных темах выбивалось из стекла. -->
             <div v-if="askingAge" class="am-age">
-              <p class="am-age__ask">Возрастная группа</p>
+              <p class="am-age__ask">Подтвердите возраст</p>
 
               <div class="am-age__row">
                 <DateField

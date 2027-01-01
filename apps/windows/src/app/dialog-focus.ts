@@ -62,21 +62,24 @@ function syncBackground(): void {
   inerted = want
 }
 
-/** Прошлое значение overflow корня; null — блокировки прокрутки нет. */
-let pageLock: string | null = null
+/** Сохраняем исходные стили до закрытия последнего окна. */
+let pageLock: { overflow: string; gutter: string } | null = null
 
 /** Прокрутка документа: wheel доходит и через inert, поэтому фон блокируется overflow. */
 function syncScrollLock(): void {
   const root = document.documentElement
   if (stack.length > 0) {
     if (pageLock === null) {
-      pageLock = root.style.overflow
+      pageLock = { overflow: root.style.overflow, gutter: root.style.scrollbarGutter }
+      // На коротких страницах и при накладной полосе резервировать место не нужно.
+      if (root.clientWidth < window.innerWidth) root.style.scrollbarGutter = 'stable'
       root.style.overflow = 'hidden'
     }
     return
   }
   if (pageLock !== null) {
-    root.style.overflow = pageLock
+    root.style.overflow = pageLock.overflow
+    root.style.scrollbarGutter = pageLock.gutter
     pageLock = null
   }
 }

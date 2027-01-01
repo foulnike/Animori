@@ -160,6 +160,26 @@ describe('стек окон', () => {
     }
   }
 
+  it.each([0, 10])('сохраняет место под полосу шириной %i до закрытия всех окон', (width) => {
+    const { gal, look } = stack()
+    const page = document.documentElement
+    const original = page.style.scrollbarGutter
+    const size = vi.spyOn(page, 'clientWidth', 'get').mockReturnValue(window.innerWidth - width)
+    try {
+      const releaseGal = holdDialog(gal)
+      const expected = width ? 'stable' : original
+      expect(page.style.scrollbarGutter).toBe(expected)
+      size.mockReturnValue(window.innerWidth)
+      const releaseLook = holdDialog(look)
+      releaseLook()
+      expect(page.style.scrollbarGutter).toBe(expected)
+      releaseGal()
+      expect(page.style.scrollbarGutter).toBe(original)
+    } finally {
+      size.mockRestore()
+    }
+  })
+
   it('закрытие верхнего окна не оживляет фон, пока открыто нижнее', () => {
     const { gal, look } = stack()
     const releaseGal = holdDialog(gal)

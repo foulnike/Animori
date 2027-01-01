@@ -10,6 +10,19 @@ import { installMockBridge, resetMockBridge } from '@core-tests/bridge-module'
 
 vi.mock('@/core/person-link', () => ({ resolveShikiPerson: vi.fn() }))
 
+it.each([
+  ['https://anilist.co/anime/1', '', 'AniList'],
+  ['https://www.example.org/anime/1', '', 'example.org'],
+  ['https://example.org/anime/1', 'Каталог', 'Каталог'],
+])('подписывает источник и подсказку одним названием для %s', (sourceUrl, sourceName, text) => {
+  const links = mediaLinks({ mediaId: 1, malId: null, sourceUrl, sourceName })
+  expect(links.find((link) => link.key === 'source')).toMatchObject({
+    text,
+    hint: text,
+    url: sourceUrl,
+  })
+})
+
 it('открывает персонажа из спойлера и запрашивает подтверждение для соцсетей и источников', async () => {
   const { bridge } = installMockBridge()
   const openExternal = vi.mocked(bridge.shell.openExternal).mockResolvedValue(undefined)

@@ -970,7 +970,7 @@ onMounted(() => {
 
       <SettingsSheet
         :open="detail === 'age'"
-        title="Возрастная группа"
+        title="Подтвердите возраст"
         icon="adult"
         initial-focus="input"
         close-label="Отмена"

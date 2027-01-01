@@ -44,6 +44,18 @@ function atDomain(url: string, domains: readonly string[]): boolean {
   return domains.some((domain) => url.includes(domain))
 }
 
+/** Если каталог не передал подпись, показываем имя сайта без пути к странице. */
+export function sourceHost(url: string): string {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '')
+    if (host === ANILIST_HOST) return 'AniList'
+    if (host === MAL_HOST) return 'MyAnimeList'
+    return host
+  } catch {
+    return ''
+  }
+}
+
 /** Собирает хвост описания. Номер Шикимори считается равным MAL — на этом допущении стоит весь поиск. */
 export function mediaLinks(input: MediaLinksInput): MediaLink[] {
   const list: MediaLink[] = []
@@ -76,7 +88,7 @@ export function mediaLinks(input: MediaLinksInput): MediaLink[] {
       key: 'shiki',
       text: 'Шикимори',
       url: sourceUrl,
-      hint: 'Открыть страницу Шикимори: описание взято оттуда',
+      hint: 'Шикимори',
     })
   } else if (malId !== null) {
     list.push({
@@ -90,13 +102,14 @@ export function mediaLinks(input: MediaLinksInput): MediaLink[] {
   // Описание может прийти не с Шикимори — разметка AniList тоже разбирается. Свою страницу
   // такого источника знать нельзя, поэтому адрес отдаём тот, что пришёл.
   if (sourceUrl !== '' && !fromShiki) {
-    const text = sourceName === '' ? 'Источник описания' : sourceName
+    const text = sourceName || sourceHost(sourceUrl)
+    if (!text) return list
 
     list.push({
       key: 'source',
       text,
       url: sourceUrl,
-      hint: `Описание отсюда: ${sourceName === '' ? sourceUrl : sourceName}`,
+      hint: text,
     })
   }
 

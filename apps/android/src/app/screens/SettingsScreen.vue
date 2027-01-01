@@ -1141,7 +1141,7 @@ onMounted(() => {
         </div>
 
         <div v-if="askingAge" class="am-age">
-          <p class="am-age__ask">Возрастная группа</p>
+          <p class="am-age__ask">Подтвердите возраст</p>
 
           <DateField
             :value="birth"
