@@ -90,7 +90,7 @@ jobs:
       # Компиляция зависимостей Tauri с нуля — это минуты. Кэш привязан к
       # Cargo.lock, который у нас закоммичен, поэтому попадание стабильно.
       - name: Кэш Cargo
-        uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2
+        uses: Swatinem/rust-cache@40880b8e0c0c94957362ab1608d2c2b424e2f026 # v2
         with:
           workspaces: src-tauri
 
