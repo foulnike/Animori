@@ -22,8 +22,8 @@
 ![Claude](https://img.shields.io/badge/Claude-D97757?style=flat-square&logo=claude&logoColor=white)
 
 **[Скачать для Windows](https://github.com/foulnike/Animori/releases/latest)** ·
-**[Скачать APK для Android TV](https://github.com/foulnike/Animori/releases/tag/android-tv-v3.4.3)** ·
-**[Скачать APK для телефона](https://github.com/foulnike/Animori/releases/tag/android-v3.4.4)** ·
+**[Скачать APK для Android TV](https://github.com/foulnike/Animori/releases/tag/android-tv-v3.4.4)** ·
+**[Скачать APK для телефона](https://github.com/foulnike/Animori/releases/tag/android-v3.4.5)** ·
 [Сборка из исходников](#сборка)
 
 </div>
@@ -34,9 +34,9 @@
 
 | Приложение | Версия | Скачать |
 | :--- | :--- | :--- |
-| **Windows** 10/11 | 3.4.4 | [MSI, NSIS и Portable (x64)](https://github.com/foulnike/Animori/releases/latest) |
-| **Android TV** 7.0+ | 3.4.3 | [APK arm64 и armv7](https://github.com/foulnike/Animori/releases/tag/android-tv-v3.4.3) |
-| **Телефон** (Android 7.0+) | 3.4.4 | [APK arm64 и armv7](https://github.com/foulnike/Animori/releases/tag/android-v3.4.4) |
+| **Windows** 10/11 | 3.4.5 | [MSI, NSIS и Portable (x64)](https://github.com/foulnike/Animori/releases/latest) |
+| **Android TV** 7.0+ | 3.4.4 | [APK arm64 и armv7](https://github.com/foulnike/Animori/releases/tag/android-tv-v3.4.4) |
+| **Телефон** (Android 7.0+) | 3.4.5 | [APK arm64 и armv7](https://github.com/foulnike/Animori/releases/tag/android-v3.4.5) |
 
 ## Связь с разработчиком
 
@@ -134,7 +134,7 @@ cd apps/android-tv && npm run tauri -- android dev
 cd apps/android   && npm run tauri -- android dev   # туннель adb: см. apps/android
 ```
 
-Теги выпусков по платформам — `windows-v3.4.4`, `android-tv-v3.4.3` и `android-v3.4.4`.
+Теги выпусков по платформам — `windows-v3.4.5`, `android-tv-v3.4.4` и `android-v3.4.5`.
 
 ## Устройство репозитория
 
