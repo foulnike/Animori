@@ -8,42 +8,40 @@ import { anilistQuery } from './anilist'
 /** Сколько работ просить: полка листается, но бесконечной ей быть незачем. */
 const WORKS_LIMIT = 14
 
-// Сортировка по популярности («главные» у AniList не выражены); вид вписан словом ANIME:
-// карточки манги в приложении нет.
+// characterMedia не принимает type, поэтому проверяем тип тайтла и при разборе.
 const STAFF_WORKS_QUERY = `query ($id: Int!, $perPage: Int!) {
   Staff(id: $id) {
     staffMedia(sort: [POPULARITY_DESC], type: ANIME, page: 1, perPage: $perPage) {
       edges {
         staffRole
-        node {
-          id
-          isAdult
-          tags {
-            name
-            rank
-          }
-          seasonYear
-          title {
-            romaji
-            english
-          }
-          coverImage {
-            large
-            medium
-            color
-          }
-        }
+        node { ...Work }
+      }
+    }
+    characterMedia(sort: [POPULARITY_DESC], page: 1, perPage: $perPage) {
+      edges {
+        characters { id name { full } }
+        node { ...Work }
       }
     }
   }
+}
+fragment Work on Media {
+  id
+  type
+  popularity
+  isAdult
+  tags { name rank }
+  seasonYear
+  title { romaji english }
+  coverImage { large medium color }
 }`
 
 /** Работа автора для полки постеров. */
 export interface StaffWork {
   mediaId: number
   name: string
-  /** Должность в этом тайтле как её назвал сервер, или `null`. */
-  role: string | null
+  roles: string[]
+  voices: { id: number; name: string }[]
   year: number | null
   cover: string | null
   color: string | null
@@ -54,6 +52,8 @@ export interface StaffWork {
 }
 
 interface NodeReply {
+  type?: string
+  popularity?: number | null
   id?: number
   isAdult?: boolean | null
   tags?: Array<TagRankReply | null> | null
@@ -62,11 +62,16 @@ interface NodeReply {
   coverImage?: { large?: string | null; medium?: string | null; color?: string | null } | null
 }
 
+interface WorkEdge {
+  node?: NodeReply | null
+  staffRole?: string | null
+  characters?: Array<{ id: number; name?: { full?: string | null } | null } | null> | null
+}
+
 interface WorksReply {
   Staff?: {
-    staffMedia?: {
-      edges?: Array<{ staffRole?: string | null; node?: NodeReply | null } | null> | null
-    } | null
+    staffMedia?: { edges?: (WorkEdge | null)[] | null } | null
+    characterMedia?: { edges?: (WorkEdge | null)[] | null } | null
   } | null
 }
 
@@ -90,46 +95,44 @@ export async function fetchStaffWorks(personId: number): Promise<StaffWork[]> {
     false,
   )
 
-  const edges = reply.data?.Staff?.staffMedia?.edges
-  if (!Array.isArray(edges)) {
+  const staff = reply.data?.Staff
+  if (!staff) {
     Logger('WARN', `Работы автора ${personId}: пустой ответ`, reply.errors)
     return []
   }
 
+  const edges = [...(staff.staffMedia?.edges ?? []), ...(staff.characterMedia?.edges ?? [])]
+  edges.sort((a, b) => (b?.node?.popularity ?? 0) - (a?.node?.popularity ?? 0))
   const byMedia = new Map<number, StaffWork>()
-
   for (const edge of edges) {
     const node = edge?.node
-    if (!node || typeof node.id !== 'number') continue
+    if (!node || typeof node.id !== 'number' || node.type !== 'ANIME') continue
 
-    const role = textOrNull(edge?.staffRole)
-    const seen = byMedia.get(node.id)
-
-    if (seen) {
-      // Вторая должность в том же тайтле дописывается к первой, а не заводит строку.
-      if (role !== null && seen.role !== null && !seen.role.includes(role)) {
-        seen.role = `${seen.role}, ${role}`
-      } else if (role !== null && seen.role === null) {
-        seen.role = role
+    let work = byMedia.get(node.id)
+    if (!work) {
+      const tags = readTags(node.tags)
+      work = {
+        mediaId: node.id,
+        name: textOrNull(node.title?.romaji) ?? textOrNull(node.title?.english) ?? `#${node.id}`,
+        roles: [],
+        voices: [],
+        year: countOrNull(node.seasonYear),
+        cover: textOrNull(node.coverImage?.large) ?? textOrNull(node.coverImage?.medium),
+        color: textOrNull(node.coverImage?.color),
+        isAdult: node.isAdult === true,
+        regulated: node.isAdult !== true && regulatedByTags(tags),
+        ...(tags ? { tags } : {}),
       }
-      continue
+      byMedia.set(node.id, work)
     }
-
-    const tags = readTags(node.tags)
-    byMedia.set(node.id, {
-      mediaId: node.id,
-      name: textOrNull(node.title?.romaji) ?? textOrNull(node.title?.english) ?? `#${node.id}`,
-      role,
-      year: countOrNull(node.seasonYear),
-      cover: textOrNull(node.coverImage?.large) ?? textOrNull(node.coverImage?.medium),
-      color: textOrNull(node.coverImage?.color),
-      isAdult: node.isAdult === true,
-      regulated: node.isAdult !== true && regulatedByTags(tags),
-      ...(tags ? { tags } : {}),
-    })
+    const role = edge.staffRole?.trim().replace(/\s+/g, ' ')
+    if (role && !work.roles.includes(role)) work.roles.push(role)
+    for (const character of edge.characters ?? []) {
+      const name = character?.name?.full?.trim()
+      if (character && name && !work.voices.some((v) => v.id === character.id)) {
+        work.voices.push({ id: character.id, name })
+      }
+    }
   }
-
-  const works = [...byMedia.values()]
-  Logger('API', `Работы автора ${personId}: граней ${edges.length}, тайтлов ${works.length}`)
-  return works
+  return [...byMedia.values()]
 }

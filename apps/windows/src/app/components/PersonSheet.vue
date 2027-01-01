@@ -12,6 +12,8 @@ import {
   type PersonTarget,
   type StaffCard,
 } from '@/api/anilist-person'
+import { workCredits } from '@/core/work-credits'
+import { CREW_WORDS } from './crew-words'
 import { fetchStaffWorks, type StaffWork } from '@/api/anilist-staff-works'
 import { keepAllowed } from '@/core/adult'
 import { peekRussianName, prefetchRussianNames } from '@/core/media-title'
@@ -160,6 +162,14 @@ function shownWorks(): readonly StaffWork[] {
 }
 
 /** Название работы: русское, когда фон уже добыл, иначе как пришло. */
+function workRole(work: StaffWork): string {
+  return workCredits(
+    work,
+    CREW_WORDS,
+    settings.translateCharacters ? (id) => peekRussianPerson('character', id)?.russian : undefined,
+  )
+}
+
 function workName(work: StaffWork): string {
   return ruWorks.get(work.mediaId) ?? work.name
 }
@@ -597,7 +607,7 @@ onBeforeUnmount(() => {
               <button
                 v-for="work in shownWorks()"
                 :key="work.mediaId"
-                v-tip="work.role ? `${workName(work)} · ${work.role}` : workName(work)"
+                v-tip="[workName(work), workRole(work)].filter(Boolean).join(' · ')"
                 class="am-ps-work"
                 type="button"
                 @click="openWork(work.mediaId)"
@@ -610,6 +620,9 @@ onBeforeUnmount(() => {
                   decoding="async"
                 />
                 <span class="am-ps-work__name">{{ workName(work) }}</span>
+                <span v-if="work.roles.length || work.voices.length" class="am-ps-work__role">{{
+                  workRole(work)
+                }}</span>
                 <span v-if="work.year" class="am-ps-work__year">{{ work.year }}</span>
               </button>
             </div>
@@ -921,12 +934,20 @@ onBeforeUnmount(() => {
    ломала ровный ряд постеров. */
 .am-ps-work__name {
   display: -webkit-box;
+  min-height: 2.6em;
   overflow: hidden;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+.am-ps-work__role {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--am-accent);
+  overflow-wrap: anywhere;
 }
 
 .am-ps-work__year {

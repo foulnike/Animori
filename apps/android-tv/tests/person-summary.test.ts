@@ -115,7 +115,8 @@ it.each<PersonAnswer>([
     {
       mediaId: 1,
       name: 'Работа автора',
-      role: null,
+      roles: ['Director'],
+      voices: [{ id: 42, name: 'Панда' }],
       year: null,
       cover: null,
       color: null,
@@ -149,6 +150,9 @@ it.each<PersonAnswer>([
   button(document, '[role="tab"][aria-selected="false"]').click()
   await nextTick()
   expect(document.querySelector('.am-ps-works')?.textContent).toContain('Работа автора')
+  expect(document.querySelector('.am-ps-work__role')?.textContent).toBe(
+    'Озвучка · Панда · Режиссёр',
+  )
 })
 
 describe('сведения в карточке персонажа', () => {
